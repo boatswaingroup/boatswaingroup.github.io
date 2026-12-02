@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Real Chromium regression tests for Boatswain Home Designer using Selenium."""
 import json
+import struct
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -12,6 +13,39 @@ from selenium.webdriver.support.ui import WebDriverWait
 
 ROOT = Path(__file__).resolve().parents[1]
 ARTIFACTS = ROOT / "artifacts"
+
+
+def write_minimal_glb(path: Path):
+    """Create a tiny valid triangle GLB so model import is tested without a remote asset."""
+    positions = struct.pack("<9f", 0, 0, 0, 1, 0, 0, 0, 1, 0)
+    indices = struct.pack("<3H", 0, 1, 2)
+    binary = positions + indices
+    document = {
+        "asset": {"version": "2.0"},
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": [{"mesh": 0}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}],
+        "buffers": [{"byteLength": len(binary)}],
+        "bufferViews": [
+            {"buffer": 0, "byteOffset": 0, "byteLength": 36, "target": 34962},
+            {"buffer": 0, "byteOffset": 36, "byteLength": 6, "target": 34963},
+        ],
+        "accessors": [
+            {"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+             "min": [0, 0, 0], "max": [1, 1, 0]},
+            {"bufferView": 1, "componentType": 5123, "count": 3, "type": "SCALAR"},
+        ],
+    }
+    json_chunk = json.dumps(document, separators=(",", ":")).encode("utf-8")
+    json_chunk += b" " * ((4 - len(json_chunk) % 4) % 4)
+    binary += b"\\0" * ((4 - len(binary) % 4) % 4)
+    total = 12 + 8 + len(json_chunk) + 8 + len(binary)
+    path.write_bytes(
+        b"glTF" + struct.pack("<II", 2, total)
+        + struct.pack("<I4s", len(json_chunk), b"JSON") + json_chunk
+        + struct.pack("<I4s", len(binary), b"BIN\\0") + binary
+    )
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -170,6 +204,19 @@ try:
     wait.until(lambda d: "3D build animation complete" in d.find_element(By.ID, "animationStatus").text)
     driver.find_element(By.ID, "clearCameraKeyframesBtn").click()
     assert "no keyframes" in driver.find_element(By.ID, "cameraKeyframeSummary").text, "Camera path should be clearable"
+
+    # Import a local GLB fixture and verify that transform controls become available.
+    ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    glb_path = ARTIFACTS / "selenium-triangle.glb"
+    write_minimal_glb(glb_path)
+    driver.find_element(By.ID, "modelFileInput").send_keys(str(glb_path))
+    wait.until(lambda d: d.find_element(By.ID, "assetCount").text == "1 imported model")
+    scale_input = driver.find_element(By.ID, "assetScale")
+    assert scale_input.is_enabled(), "Imported model transform controls should be enabled"
+    scale_input.clear()
+    scale_input.send_keys("1.5")
+    driver.find_element(By.ID, "assetX").clear()
+    driver.find_element(By.ID, "assetX").send_keys("2")
 
     driver.set_window_size(390, 844)
     assert driver.find_element(By.ID, "plan").is_displayed(), "2D canvas should remain visible on mobile"
