@@ -44,7 +44,7 @@ def write_minimal_glb(path: Path):
     path.write_bytes(
         b"glTF" + struct.pack("<II", 2, total)
         + struct.pack("<I4s", len(json_chunk), b"JSON") + json_chunk
-        + struct.pack("<I4s", len(binary), b"BIN\\0") + binary
+        + struct.pack("<I4s", len(binary), b"BIN\0") + binary
     )
 
 
