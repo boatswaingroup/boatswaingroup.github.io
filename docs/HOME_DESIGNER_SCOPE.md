@@ -65,3 +65,20 @@ The connected architectural model now includes a more detailed geometry and vali
 - The area summary now includes void deductions and validation messages. The local/cloud design snapshot stores the resulting versioned derivation.
 
 These are still conceptual geometry calculations. Wall joins are rendered as miter-style patches, not a complete polygon-union/offset CAD kernel; wall finish layers, structural lintels, jamb details, opening clearances, code checks, surveyed dimensions and certified net-area calculations remain out of scope. The area allowance for internal walls remains approximate. Review all dimensions with a qualified architect/engineer before construction.
+
+
+## Polygon geometry engine (PR #29 follow-up)
+
+The Home Designer now loads the pinned ClipperLib 6.4.2 browser build. The connected model uses Clipper's integer-coordinate polygon offset and boolean operations to:
+- offset each wall centreline to a thickness-aware footprint using miter joins and butt ends;
+- union overlapping wall footprints so connected corners, T-junctions and crossings form a single 2D wall region;
+- union enclosed room regions before calculating gross area;
+- validate each declared shaft/stairwell footprint against the enclosed floor region, union accepted voids to prevent double deductions, then subtract the combined void region.
+
+The 2D plan renders the boolean-unioned wall paths when the library is available. A clearly labelled conceptual fallback remains for environments where the third-party library cannot load. The 3D preview still uses simplified wall solids and opening cut-outs; it is not a watertight BIM solid model.
+
+A Chromium Playwright workflow now runs real-browser checks for Clipper availability, L-shaped wall unions, concave room area, overlapping void union, partial/outside void rejection, opening-width validation and a basic canvas interaction. A workflow result must be green before merge; this source change alone does not prove the browser run passed.
+
+ClipperLib is third-party software under the Boost Software License 1.0; see `docs/CLIPPER-LICENSE-NOTICE.md`.
+
+**Limitations remain:** no surveyed dimensions, certified area, code/structural checks, full BIM semantics, material/finish-face modelling, watertight 3D boolean solid, construction documents or professional sign-off. The estimated internal-wall allowance remains approximate.
