@@ -6,6 +6,7 @@ on:
       - 'vendor/clipper-lib-6.4.2.js'
       - 'home-designer.html'
       - 'scripts/test-home-designer-browser.mjs'
+      - 'scripts/test-site.mjs'
       - '.github/workflows/home-designer-browser.yml'
   workflow_dispatch:
 permissions:
@@ -21,6 +22,8 @@ jobs:
           node-version: 22
       - name: Install browser test dependency
         run: npm install --no-save playwright@1.56.1
+      - name: Run Clipper-backed model and static assertions
+        run: node scripts/test-site.mjs
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Run real-browser geometry and interaction tests
