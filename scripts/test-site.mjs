@@ -74,3 +74,38 @@ const splitModel = architecture.buildModel([
   { type: 'wall', x: 5, y: -5, x2: 5, y2: 5 }
 ], 1, 150);
 assert.equal(splitModel.metrics.splitWallSegmentCount, 4, 'Crossing walls should split into four connected segments');
+
+const cornerModel = architecture.buildModel([
+  { type: 'wall', x: 0, y: 0, x2: 8, y2: 0 },
+  { type: 'wall', x: 8, y: 0, x2: 8, y2: 8 }
+], 1, 200);
+assert.equal(cornerModel.wallGeometry.joins.length, 1, 'An L corner should produce one connected wall join');
+assert.equal(cornerModel.wallGeometry.joins[0].kind, 'mitered-corner-or-through', 'An L corner should use a mitered join patch');
+assert.ok(cornerModel.wallGeometry.joins[0].polygon.length >= 3, 'A wall join must have a renderable polygon');
+const openingModel = architecture.buildModel([
+  { type: 'wall', x: 0, y: 0, x2: 3, y2: 0 },
+  { type: 'door', x: 1.5, y: 0, width: 4, height: 2.1, wallIndex: 0 }
+], 1, 150, 3);
+assert.ok(openingModel.issues.some(issue => issue.code === 'OPENING_OUT_OF_BOUNDS'), 'An opening wider than its host wall must be flagged');
+const overlapModel = architecture.buildModel([
+  { type: 'wall', x: 0, y: 0, x2: 8, y2: 0 },
+  { type: 'door', x: 3, y: 0, width: 1.2, height: 2.1, wallIndex: 0 },
+  { type: 'window', x: 3.2, y: 0, width: 1.2, height: 1.1, sill: .9, wallIndex: 0 }
+], 1, 150, 3);
+assert.ok(overlapModel.issues.some(issue => issue.code === 'OPENING_OVERLAP'), 'Overlapping wall openings must be flagged');
+const voidModel = architecture.buildModel([
+  ...squareWalls.slice(0, 4),
+  { type: 'shaft', x: 2, y: 2, x2: 4, y2: 4 }
+], 1, 150);
+assert.equal(voidModel.metrics.voidAreaSqm, 4, 'A 2m x 2m shaft inside a room should deduct 4m²');
+const outsideVoidModel = architecture.buildModel([
+  ...squareWalls.slice(0, 4),
+  { type: 'shaft', x: 12, y: 12, x2: 14, y2: 14 }
+], 1, 150);
+assert.equal(outsideVoidModel.metrics.voidAreaSqm, 0, 'A void outside the enclosed room must not reduce floor area');
+assert.ok(outsideVoidModel.issues.some(issue => issue.code === 'VOID_OUTSIDE_ROOM'), 'An out-of-room shaft must be reported');
+const stairProject = architecture.buildProject({
+  'Ground floor': [...squareWalls.slice(0, 4), { type: 'stairs', x: 2, y: 2, width: 1, run: 4, targetFloor: 'First floor' }],
+  'First floor': squareWalls.slice(0, 4)
+}, 1, 150);
+assert.equal(stairProject.levels['First floor'].metrics.voidAreaSqm, 4, 'A staircase void must be deducted from its destination floor');
