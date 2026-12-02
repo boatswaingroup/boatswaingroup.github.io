@@ -163,13 +163,23 @@ describe('Boatswain Property API', () => {
     const created = await request(app).post('/api/me/design-projects').set('Authorization', `Bearer ${customerToken}`).send(body);
     expect(created.status).toBe(201);
     const id = created.body.project.id as string;
+    const glbFixture = Buffer.alloc(12); glbFixture.write('glTF', 0, 'ascii'); glbFixture.writeUInt32LE(2, 4); glbFixture.writeUInt32LE(12, 8);
+    const uploadedAsset = await request(app).post(`/api/me/design-projects/${id}/assets`).set('Authorization', `Bearer ${customerToken}`).set('Content-Type', 'model/gltf-binary').set('X-Asset-Filename', 'family-home.glb').send(glbFixture);
+    expect(uploadedAsset.status).toBe(201);
+    expect(uploadedAsset.body.asset.fileName).toBe('family-home.glb');
+    expect(uploadedAsset.body.asset.byteSize).toBe(12);
+    expect((await request(app).get(`/api/me/design-projects/${id}/assets`).set('Authorization', `Bearer ${customerToken}`)).body.assets).toHaveLength(1);
+    expect((await request(app).get(`/api/me/design-projects/${id}/assets/${uploadedAsset.body.asset.id}/content`).set('Authorization', `Bearer ${secondCustomerToken}`)).status).toBe(404);
+    const downloadedAsset = await request(app).get(`/api/me/design-projects/${id}/assets/${uploadedAsset.body.asset.id}/content`).set('Authorization', `Bearer ${customerToken}`);
+    expect(downloadedAsset.status).toBe(200);
+    expect(downloadedAsset.body).toEqual(glbFixture);
     const ownList = await request(app).get('/api/me/design-projects').set('Authorization', `Bearer ${customerToken}`);
     const otherList = await request(app).get('/api/me/design-projects').set('Authorization', `Bearer ${secondCustomerToken}`);
     expect(ownList.body.projects.some((p: { id: string }) => p.id === id)).toBe(true);
     expect(otherList.body.projects.some((p: { id: string }) => p.id === id)).toBe(false);
     expect((await request(app).get(`/api/me/design-projects/${id}`).set('Authorization', `Bearer ${secondCustomerToken}`)).status).toBe(404);
     const updated = await request(app).put(`/api/me/design-projects/${id}`).set('Authorization', `Bearer ${customerToken}`)
-      .send({ ...body, title: 'Updated family home', document: { ...body.document, level: 'First floor' } });
+      .send({ ...body, title: 'Updated family home', document: { ...body.document, level: 'First floor', assetRefs: [{ id: uploadedAsset.body.asset.id, fileName: uploadedAsset.body.asset.fileName }] } });
     expect(updated.status).toBe(200);
     expect(updated.body.versionNumber).toBe(2);
     expect((await request(app).put(`/api/me/design-projects/${id}`).set('Authorization', `Bearer ${secondCustomerToken}`).send(body)).status).toBe(404);
@@ -186,6 +196,8 @@ describe('Boatswain Property API', () => {
     const loaded = await request(app).get(`/api/me/design-projects/${id}`).set('Authorization', `Bearer ${customerToken}`);
     expect(loaded.body.project.versions).toHaveLength(2);
     expect(loaded.body.project.versions[0].document.floors['First floor'][1].type).toBe('stairwell');
+    expect(loaded.body.project.versions[0].document.assetRefs[0].id).toBe(uploadedAsset.body.asset.id);
+    expect(loaded.body.project.assets[0].checksum).toBe(uploadedAsset.body.asset.checksum);
     expect(loaded.body.project.versions[0].document.architecture.levels['First floor'].metrics.voidAreaSqm).toBe(4);
     expect(loaded.body.project.versions[1].document.level).toBe('Ground floor');
     expect(loaded.body.project.estimates).toHaveLength(2);
