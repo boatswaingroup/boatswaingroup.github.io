@@ -20,30 +20,30 @@
   const polygonArea=pts=>Math.abs(area(pts));
   const pointInPolygon=(p,pts)=>{let inside=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if(((a.y>p.y)!==(b.y>p.y))&&(p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x))inside=!inside;}return inside;};
   const rectPoints=(x,y,w,d)=>[{x:x-w/2,y:y-d/2},{x:x+w/2,y:y-d/2},{x:x+w/2,y:y+d/2},{x:x-w/2,y:y+d/2}];
-  function openingBounds(items,walls){
+  function openingBounds(items,walls,scale=1,wallHeight=3){
     const issues=[],byWall=new Map();
     const openings=items.filter(i=>i.type==='door'||i.type==='window').map(o=>{
       const wall=walls.find(w=>w.id===o.wallId),length=wall?Math.hypot(wall.x2-wall.x,wall.y2-wall.y):0;
-      const width=Number(o.width)|| (o.type==='door'?.9:1.2),t=Number(o.t)||0,center=t*length,from=center-width/2,to=center+width/2;
-      const record={id:o.id,type:o.type,wallId:o.wallId||null,t,width,height:Number(o.height)||(o.type==='door'?2.1:1.1),sill:Number(o.sill)||(o.type==='window'?.9:0),hosted:!!wall,valid:!!wall&&width>0&&from>=-EPS&&to<=length+EPS,from:Math.max(0,from),to:Math.min(length,to)};
+      const width=Number(o.width)|| (o.type==='door'?.9:1.2),widthGrid=width/scale,t=Number(o.t)||0,center=t*length,from=center-widthGrid/2,to=center+widthGrid/2,height=Number(o.height)||(o.type==='door'?2.1:1.1),sill=Number(o.sill)||(o.type==='window'?.9:0);
+      const record={id:o.id,type:o.type,wallId:o.wallId||null,t,width,height,sill,hosted:!!wall,valid:!!wall&&width>0&&from>=-EPS&&to<=length+EPS&&sill>=0&&height>0&&sill+height<=wallHeight+EPS,from:Math.max(0,from),to:Math.min(length,to)};
       if(!wall)issues.push({code:'OPENING_UNHOSTED',elementId:o.id,message:'Opening is not attached to a wall.'});
-      else if(width<=0||from< -EPS||to>length+EPS)issues.push({code:'OPENING_OUT_OF_BOUNDS',elementId:o.id,wallId:wall.id,message:'Opening is wider than its host wall or extends beyond a wall end.'});
+      else if(width<=0||from< -EPS||to>length+EPS)issues.push({code:'OPENING_OUT_OF_BOUNDS',elementId:o.id,wallId:wall.id,message:'Opening is wider than its host wall or extends beyond a wall end.'});\n      else if(sill<0||height<=0||sill+height>wallHeight+EPS)issues.push({code:'OPENING_HEIGHT_INVALID',elementId:o.id,wallId:wall.id,message:'Opening sill and height must fit within the configured wall height.'});
       const list=byWall.get(wall?.id)||[];list.push(record);byWall.set(wall?.id,list);return record;
     });
     for(const [wallId,list] of byWall){list.sort((a,b)=>a.from-b.from);for(let i=1;i<list.length;i++)if(list[i].from<list[i-1].to-EPS){list[i].valid=false;list[i-1].valid=false;issues.push({code:'OPENING_OVERLAP',wallId,elements:[list[i-1].id,list[i].id],message:'Openings overlap on the same wall.'});}}
     return {openings,issues};
   }
-  function wallGeometry(walls,thickness){
+  function wallGeometry(walls,thickness,graphNodes=[]){
     const half=thickness/2,nodes=new Map();
     walls.forEach(w=>{for(const p of [{x:w.x,y:w.y},{x:w.x2,y:w.y2}]){const k=key(p),n=nodes.get(k)||{x:p.x,y:p.y,degree:0,incident:[]};n.degree++;n.incident.push(w.id);nodes.set(k,n);}});
     const segments=walls.map(w=>{const dx=w.x2-w.x,dy=w.y2-w.y,len=Math.hypot(dx,dy),nx=-dy/len*half,ny=dx/len*half;
       const polygon=[{x:w.x+nx,y:w.y+ny},{x:w.x2+nx,y:w.y2+ny},{x:w.x2-nx,y:w.y2-ny},{x:w.x-nx,y:w.y-ny}];
       return {wallId:w.id,length:len,centerline:{start:{x:w.x,y:w.y},end:{x:w.x2,y:w.y2}},polygon};
     });
-    const joins=[...nodes.entries()].filter(([,n])=>n.degree>1).map(([id,n])=>({nodeId:id,kind:n.degree===2?'corner-or-through':'junction',degree:n.degree,incidentWallIds:[...new Set(n.incident)],polygon:rectPoints(n.x,n.y,thickness,thickness)}));
+    const joins=graphNodes.filter(n=>n.edges.length>1).map(n=>({nodeId:n.key,kind:n.edges.length===2?'corner-or-through':'junction',degree:n.edges.length,polygon:rectPoints(n.x,n.y,thickness,thickness)}));
     return {thickness,segments,joins,nodes:[...nodes.entries()].map(([id,n])=>({id,x:n.x,y:n.y,degree:n.degree}))};
   }
-  function buildModel(items,gridMetres=1,thicknessMm=150){
+  function buildModel(items,gridMetres=1,thicknessMm=150,wallHeightMetres=3){
     sync(items);
     const walls=items.filter(i=>i.type==='wall'&&Math.hypot(i.x2-i.x,i.y2-i.y)>EPS);
     const split=walls.map(w=>({wall:w,points:[{x:w.x,y:w.y,t:0},{x:w.x2,y:w.y2,t:1}]}));
@@ -67,12 +67,12 @@
       while(!visited.has(cur)&&guard++<edges.length*2+4){visited.add(cur);const node=nodes.get(u);poly.push({x:node.x,y:node.y});const around=nodes.get(v)?.edges||[],back=around.indexOf(u);if(back<0||!around.length)break;const next=around[(back-1+around.length)%around.length];u=v;v=next;cur=u+'>'+v;if(cur===first)break;}
       if(cur===first&&poly.length>=3){const signed=area(poly);if(signed>EPS){const centroid=poly.reduce((o,p)=>({x:o.x+p.x/poly.length,y:o.y+p.y/poly.length}),{x:0,y:0});faces.push({id:'room-'+poly.map(key).join('|'),points:poly,areaGridSq:signed,centroid});}}
     }
-    const topology=openingBounds(items,walls),thickness=(Number(thicknessMm)||150)/1000/(Number(gridMetres)||1);
-    const geometry=wallGeometry(walls,thickness),scale=Number(gridMetres)||1;
+    const scale=Number(gridMetres)||1,topology=openingBounds(items,walls,scale,Number(wallHeightMetres)||3),thickness=(Number(thicknessMm)||150)/1000/(Number(gridMetres)||1);
+    const geometry=wallGeometry(walls,thickness,[...nodes.values()]);
     const gross=faces.reduce((sum,r)=>sum+r.areaGridSq,0)*scale*scale;
     const shaftItems=items.filter(i=>['shaft','stairwell','void'].includes(i.type));
     const shaftRecords=shaftItems.map(i=>{const pts=Array.isArray(i.points)?i.points:rectPoints((Number(i.x)+Number(i.x2))/2,(Number(i.y)+Number(i.y2))/2,Math.abs(Number(i.x2)-Number(i.x)),Math.abs(Number(i.y2)-Number(i.y)));return {id:i.id||null,type:i.type,points:pts,areaSqm:polygonArea(pts)*scale*scale};});
-    const deductions=[...shaftRecords].filter(d=>d.areaSqm>0);
+    const candidates=[...shaftRecords].filter(d=>d.areaSqm>0),validDeductions=candidates.filter(d=>faces.some(r=>d.points.every(p=>pointInPolygon(p,r.points)))),deductions=validDeductions;
     const voidArea=deductions.reduce((sum,d)=>sum+d.areaSqm,0);
     const netGross=Math.max(0,gross-voidArea);
     const roomPerimeters=faces.reduce((sum,r)=>sum+r.points.reduce((v,p,i)=>v+Math.hypot(p.x-r.points[(i+1)%r.points.length].x,p.y-r.points[(i+1)%r.points.length].y),0),0)*scale;
@@ -82,7 +82,7 @@
     const issues=[...topology.issues,...deductions.filter(d=>!overlap.includes(d)).map(d=>({code:'VOID_OUTSIDE_ROOM',elementId:d.id,message:'Shaft or stairwell void is outside detected enclosed room geometry.'}))];
     return {schemaVersion:2,wallNodes:[...nodes.values()].map(({key,x,y})=>({id:key,x,y})),wallSegments:edges.map(e=>({wallId:e.wallId,startNodeId:e.a,endNodeId:e.b})),wallGeometry:geometry,rooms:faces.map(r=>({...r,areaSqm:r.areaGridSq*scale*scale})),openings:topology.openings,voids:deductions,metrics:{grossFloorAreaSqm:gross,voidAreaSqm:voidArea,areaAfterVoidsSqm:netGross,estimatedInternalWallAllowanceSqm:internalAllowance,netFloorAreaSqm:net,connectedWallCount:walls.length,splitWallSegmentCount:edges.length,enclosedRoomCount:faces.length,openingIssueCount:topology.issues.length},issues,limitations:['Wall strips include simple square junction patches; exact polygon union and mitred finish-face intersections are not computed.','Opening widths are validated and reported; out-of-bounds or overlapping openings remain visible as issues and should be corrected.','Shaft and stairwell deductions use declared plan footprints and require correct floor-level placement.','Internal wall allowance is an approximate perimeter-based allowance, not a certified net-area calculation.']};
   }
-  function buildProject(floors,gridMetres=1,thicknessMm=150){const source=floors||{},names=Object.keys(source),index={'Ground floor':0,'First floor':1,'Second floor':2},prepared={};for(const [name,list] of Object.entries(source)){prepared[name]=Array.isArray(list)?list.map(i=>({...i})):[];}for(const [from,list] of Object.entries(source)){for(const st of (Array.isArray(list)?list:[]).filter(i=>i.type==='stairs'&&i.targetFloor)){const target=st.targetFloor;if(!prepared[target])prepared[target]=[];const w=Number(st.width)||1,d=Number(st.run)||4.2;prepared[target].push({id:'stair-void-'+(st.id||from+'-'+st.x+'-'+st.y),type:'stairwell',x:st.x,y:st.y,x2:Number(st.x)+w,y2:Number(st.y)+d,sourceFloor:from});}}const byFloor={};for(const [name,items] of Object.entries(prepared))byFloor[name]=buildModel(items,gridMetres,thicknessMm);return {schemaVersion:2,levels:byFloor,metrics:Object.entries(byFloor).reduce((a,[name,m])=>{a[name]=m.metrics;return a;},{})};}
+  function buildProject(floors,gridMetres=1,thicknessMm=150,wallHeightMetres=3){const source=floors||{},names=Object.keys(source),index={'Ground floor':0,'First floor':1,'Second floor':2},prepared={};for(const [name,list] of Object.entries(source)){prepared[name]=Array.isArray(list)?list.map(i=>({...i})):[];}for(const [from,list] of Object.entries(source)){for(const st of (Array.isArray(list)?list:[]).filter(i=>i.type==='stairs'&&i.targetFloor)){const target=st.targetFloor;if(!prepared[target])prepared[target]=[];const w=Number(st.width)||1,d=Number(st.run)||4.2;prepared[target].push({id:'stair-void-'+(st.id||from+'-'+st.x+'-'+st.y),type:'stairwell',x:st.x,y:st.y,x2:Number(st.x)+w,y2:Number(st.y)+d,sourceFloor:from});}}const byFloor={};for(const [name,items] of Object.entries(prepared))byFloor[name]=buildModel(items,gridMetres,thicknessMm,wallHeightMetres);return {schemaVersion:2,levels:byFloor,metrics:Object.entries(byFloor).reduce((a,[name,m])=>{a[name]=m.metrics;return a;},{})};}
   window.BoatswainArchitecture={sync,buildModel,buildProject,polygonArea:pts=>Math.abs(area(pts))};
   window.dispatchEvent(new Event('boatswain:architecture-ready'));
 })();
