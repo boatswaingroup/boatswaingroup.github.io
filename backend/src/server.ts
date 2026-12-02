@@ -477,6 +477,133 @@ app.post('/api/plots/:plotId/reservations', authenticate, asyncRoute(async (req,
   return res.status(201).json({ reservation: result, message: 'Plot held for 20 minutes. No payment has been taken.' });
 }));
 
+
+const designProjectSchema = z.object({
+  title: z.string().trim().min(2).max(120),
+  description: z.string().trim().max(2000).optional(),
+  estateId: z.string().cuid().nullable().optional(),
+  plotId: z.string().cuid().nullable().optional(),
+  document: z.record(z.unknown())
+});
+const constructionEstimateSchema = z.object({
+  floorAreaSqm: z.number().int().positive().max(100000),
+  rateNairaPerSqm: z.number().int().min(0).max(1000000000),
+  contingencyPercent: z.number().min(0).max(100).default(10),
+  assumptions: z.record(z.unknown()).default({})
+});
+
+async function validateDesignLocation(estateId?: string | null, plotId?: string | null) {
+  if (plotId && !estateId) return false;
+  if (estateId) {
+    const estate = await prisma.estate.findFirst({ where: { id: estateId, published: true }, select: { id: true } });
+    if (!estate) return false;
+  }
+  if (plotId) {
+    const plot = await prisma.plot.findFirst({ where: { id: plotId, estateId: estateId!, status: PlotStatus.AVAILABLE }, select: { id: true } });
+    if (!plot) return false;
+  }
+  return true;
+}
+
+app.get('/api/me/design-projects', authenticate, asyncRoute(async (req, res) => {
+  const projects = await prisma.designProject.findMany({
+    where: { customerId: req.user!.id },
+    orderBy: { updatedAt: 'desc' },
+    take: 100,
+    include: { _count: { select: { versions: true, estimates: true } }, estate: { select: { name: true, location: true } }, plot: { select: { plotCode: true } } }
+  });
+  return res.json({ projects });
+}));
+
+app.post('/api/me/design-projects', authenticate, asyncRoute(async (req, res) => {
+  const parsed = designProjectSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid design project', details: parsed.error.flatten() });
+  if (!(await validateDesignLocation(parsed.data.estateId, parsed.data.plotId))) {
+    return res.status(400).json({ error: 'Choose a published estate and an available plot belonging to that estate.' });
+  }
+  const project = await prisma.$transaction(async tx => {
+    const created = await tx.designProject.create({ data: {
+      customerId: req.user!.id,
+      title: parsed.data.title,
+      description: parsed.data.description ?? '',
+      estateId: parsed.data.estateId ?? null,
+      plotId: parsed.data.plotId ?? null
+    }});
+    await tx.designVersion.create({ data: { projectId: created.id, versionNumber: 1, document: parsed.data.document as Prisma.InputJsonValue } });
+    return created;
+  });
+  return res.status(201).json({ project, versionNumber: 1 });
+}));
+
+app.get('/api/me/design-projects/:projectId', authenticate, asyncRoute(async (req, res) => {
+  const project = await prisma.designProject.findFirst({
+    where: { id: req.params.projectId, customerId: req.user!.id },
+    include: {
+      versions: { orderBy: { versionNumber: 'desc' }, take: 30 },
+      estimates: { orderBy: { createdAt: 'desc' }, take: 30 },
+      estate: { select: { name: true, location: true } },
+      plot: { select: { plotCode: true, sizeSqm: true } }
+    }
+  });
+  if (!project) return res.status(404).json({ error: 'Design project not found' });
+  return res.json({ project: { ...project, estimates: project.estimates.map(item => ({
+    ...item, ratePerSqmKobo: item.ratePerSqmKobo.toString(), baseAmountKobo: item.baseAmountKobo.toString(), totalEstimateKobo: item.totalEstimateKobo.toString()
+  })) } });
+}));
+
+app.put('/api/me/design-projects/:projectId', authenticate, asyncRoute(async (req, res) => {
+  const parsed = designProjectSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid design project update', details: parsed.error.flatten() });
+  if (!(await validateDesignLocation(parsed.data.estateId, parsed.data.plotId))) {
+    return res.status(400).json({ error: 'Choose a published estate and an available plot belonging to that estate.' });
+  }
+  const saved = await prisma.$transaction(async tx => {
+    const existing = await tx.designProject.findFirst({ where: { id: req.params.projectId, customerId: req.user!.id }, select: { id: true } });
+    if (!existing) return null;
+    const latest = await tx.designVersion.findFirst({ where: { projectId: existing.id }, orderBy: { versionNumber: 'desc' }, select: { versionNumber: true } });
+    const project = await tx.designProject.update({ where: { id: existing.id }, data: {
+      title: parsed.data.title,
+      description: parsed.data.description ?? '',
+      estateId: parsed.data.estateId ?? null,
+      plotId: parsed.data.plotId ?? null
+    }});
+    const version = await tx.designVersion.create({ data: {
+      projectId: project.id, versionNumber: (latest?.versionNumber ?? 0) + 1,
+      document: parsed.data.document as Prisma.InputJsonValue
+    }});
+    return { project, versionNumber: version.versionNumber };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  if (!saved) return res.status(404).json({ error: 'Design project not found' });
+  return res.json(saved);
+}));
+
+app.post('/api/me/design-projects/:projectId/estimates', authenticate, asyncRoute(async (req, res) => {
+  const parsed = constructionEstimateSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid estimate assumptions', details: parsed.error.flatten() });
+  const project = await prisma.designProject.findFirst({ where: { id: req.params.projectId, customerId: req.user!.id }, select: { id: true } });
+  if (!project) return res.status(404).json({ error: 'Design project not found' });
+  const ratePerSqmKobo = BigInt(parsed.data.rateNairaPerSqm) * 100n;
+  const baseAmountKobo = BigInt(parsed.data.floorAreaSqm) * ratePerSqmKobo;
+  const contingencyBasisPts = Math.round(parsed.data.contingencyPercent * 100);
+  const contingencyKobo = (baseAmountKobo * BigInt(contingencyBasisPts) + 9999n) / 10000n;
+  const totalEstimateKobo = baseAmountKobo + contingencyKobo;
+  const estimate = await prisma.constructionEstimate.create({ data: {
+    projectId: project.id,
+    floorAreaSqm: parsed.data.floorAreaSqm,
+    ratePerSqmKobo,
+    baseAmountKobo,
+    contingencyBasisPts,
+    totalEstimateKobo,
+    assumptions: parsed.data.assumptions as Prisma.InputJsonValue
+  }});
+  return res.status(201).json({ estimate: {
+    ...estimate,
+    ratePerSqmKobo: estimate.ratePerSqmKobo.toString(),
+    baseAmountKobo: estimate.baseAmountKobo.toString(),
+    totalEstimateKobo: estimate.totalEstimateKobo.toString()
+  }, notice: 'Indicative planning estimate only; not a contractor quotation or approved Boatswain price.' });
+}));
+
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
   console.error('API request failed', error);
   return res.status(500).json({ error: 'An unexpected server error occurred' });
