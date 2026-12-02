@@ -102,6 +102,9 @@
     sync(items);
     const walls=items.filter(i=>i.type==='wall'&&Math.hypot(i.x2-i.x,i.y2-i.y)>EPS);
     const normalization=normalizeWallNetwork(walls,0.02);
+    // Re-anchor openings after endpoint normalization so their stable wallId/t coordinates
+    // remain authoritative and their rendered x/y positions follow the normalized host.
+    sync(items);
     const split=walls.map(w=>({wall:w,points:[{x:w.x,y:w.y,t:0},{x:w.x2,y:w.y2,t:1}]}));
     for(let i=0;i<split.length;i++)for(let j=i+1;j<split.length;j++){
       const a=split[i],b=split[j],p={x:a.wall.x,y:a.wall.y},r={x:a.wall.x2-a.wall.x,y:a.wall.y2-a.wall.y},q={x:b.wall.x,y:b.wall.y},v={x:b.wall.x2-b.wall.x,y:b.wall.y2-b.wall.y};
