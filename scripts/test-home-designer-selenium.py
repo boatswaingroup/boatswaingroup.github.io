@@ -145,6 +145,16 @@ try:
       click(140,140); click(252,140);
     """, canvas)
     assert driver.find_element(By.ID, "wallCount").text == "1", "Canvas wall placement should work"
+
+    # Exercise the new 3D build-animation action in a real browser.
+    animation_button = driver.find_element(By.ID, "start3dAnimation")
+    assert animation_button.is_displayed() and animation_button.is_enabled(), "3D animation action should be available"
+    animation_button.click()
+    assert driver.find_element(By.ID, "walkView").is_displayed(), "Starting animation should switch to the 3D view"
+    status = driver.find_element(By.ID, "animationStatus")
+    assert "Building animation started" in status.text, "Animation should report that the build sequence started"
+    wait.until(lambda d: "3D build animation complete" in d.find_element(By.ID, "animationStatus").text)
+
     driver.set_window_size(390, 844)
     assert driver.find_element(By.ID, "plan").is_displayed(), "2D canvas should remain visible on mobile"
     mobile_overflow = driver.execute_script("return document.documentElement.scrollWidth > window.innerWidth + 1")
