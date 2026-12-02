@@ -570,7 +570,9 @@ app.post('/api/me/design-projects/:projectId/assets', authenticate, designAssetU
   if (!project) return res.status(404).json({ error: 'Design project not found' });
   if (!Buffer.isBuffer(req.body) || req.body.length < 12) return res.status(400).json({ error: 'Upload a valid binary GLB file.' });
   if (req.body.length > MAX_DESIGN_ASSET_BYTES) return res.status(413).json({ error: 'GLB assets are limited to 15 MB each.' });
-  if (req.body.subarray(0, 4).toString('ascii') !== 'glTF') return res.status(415).json({ error: 'Only binary .glb assets are supported for customer cloud storage.' });
+  if (req.body.subarray(0, 4).toString('ascii') !== 'glTF' || req.body.readUInt32LE(8) !== req.body.length) return res.status(415).json({ error: 'Upload a complete, valid binary .glb file.' });
+  const usage = await prisma.designAsset.aggregate({ where: { projectId: project.id }, _count: { _all: true }, _sum: { byteSize: true } });
+  if (usage._count._all >= 40 || (usage._sum.byteSize ?? 0) + req.body.length > 100 * 1024 * 1024) return res.status(413).json({ error: 'A customer project can store up to 40 GLB assets and 100 MB in total.' });
   const checksum = createHash('sha256').update(req.body).digest('hex');
   const existing = await prisma.designAsset.findFirst({ where: { projectId: project.id, checksum }, select: { id: true, fileName: true, mimeType: true, byteSize: true, checksum: true, createdAt: true } });
   if (existing) return res.status(200).json({ asset: existing, reused: true });
@@ -652,7 +654,7 @@ app.post('/api/me/design-projects/:projectId/estimates', authenticate, asyncRout
 
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
   console.error('API request failed', error);
-  const statusCode = error && typeof error === 'object' && 'statusCode' in error && typeof error.statusCode === 'number' ? error.statusCode : 500;
+  const statusCode = error && typeof error === 'object' && 'statusCode' in error && typeof error.statusCode === 'number' ? error.statusCode : error && typeof error === 'object' && 'status' in error && typeof error.status === 'number' ? error.status : 500;
   const message = statusCode >= 400 && statusCode < 500 && error instanceof Error ? error.message : 'An unexpected server error occurred';
   return res.status(statusCode).json({ error: message });
 });
