@@ -28,11 +28,11 @@
     if(!Array.isArray(points)||points.length<3)return 'POLYGON_TOO_FEW_POINTS';
     if(points.some(p=>!Number.isFinite(Number(p?.x))||!Number.isFinite(Number(p?.y))))return 'POLYGON_NON_FINITE_COORDINATE';
     for(let i=0;i<points.length;i++)if(Math.hypot(points[i].x-points[(i+1)%points.length].x,points[i].y-points[(i+1)%points.length].y)<=EPS)return 'POLYGON_DUPLICATE_ADJACENT_POINT';
-    if(polygonArea(points)<=EPS)return 'POLYGON_ZERO_AREA';
     for(let i=0;i<points.length;i++)for(let j=i+1;j<points.length;j++){
       if(j===i||j===(i+1)%points.length||i===(j+1)%points.length)continue;
       if(segmentIntersection(points[i],points[(i+1)%points.length],points[j],points[(j+1)%points.length]))return 'POLYGON_SELF_INTERSECTION';
     }
+    if(polygonArea(points)<=EPS)return 'POLYGON_ZERO_AREA';
     return null;
   }
   const pointInPolygon=(p,pts)=>{let inside=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if(((a.y>p.y)!==(b.y>p.y))&&(p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x))inside=!inside;}return inside;};
@@ -89,14 +89,28 @@
     return {thickness,segments,joins,nodes:[...nodes.entries()].map(([id,n])=>({id,x:n.x,y:n.y,degree:n.degree})),unionPaths:unionPaths?.map(fromClipperPath)||null,engine:unionPaths?'clipper-lib-6.4.2':'fallback-conceptual'};
 
   }
+  function normalizeWallNetwork(walls,tolerance=0.02){
+    const endpoints=[];walls.forEach((w,index)=>{endpoints.push({wall:w,index,end:0,p:{x:Number(w.x),y:Number(w.y)}},{wall:w,index,end:1,p:{x:Number(w.x2),y:Number(w.y2)}});});
+    const ordered=[...endpoints].sort((a,b)=>a.p.x-b.p.x||a.p.y-b.p.y||a.index-b.index||a.end-b.end);
+    for(const endpoint of ordered){let nearest=null,nearestDistance=tolerance+EPS;for(const candidate of ordered){if(candidate===endpoint||candidate.index===endpoint.index)continue;const d=Math.hypot(endpoint.p.x-candidate.p.x,endpoint.p.y-candidate.p.y);if(d<nearestDistance){nearest=candidate;nearestDistance=d;}}if(nearest){endpoint.p.x=nearest.p.x;endpoint.p.y=nearest.p.y;}}
+    // Snap a dangling endpoint onto a nearby segment interior (T-junction), never to a segment endpoint.
+    for(const endpoint of endpoints){for(const wall of walls){if(wall===endpoint.wall)continue;const ax=Number(wall.x),ay=Number(wall.y),dx=Number(wall.x2)-ax,dy=Number(wall.y2)-ay,len2=dx*dx+dy*dy;if(len2<=EPS)continue;const t=((endpoint.p.x-ax)*dx+(endpoint.p.y-ay)*dy)/len2;if(t<=EPS||t>=1-EPS)continue;const px=ax+t*dx,py=ay+t*dy;if(Math.hypot(endpoint.p.x-px,endpoint.p.y-py)<=tolerance){endpoint.p.x=px;endpoint.p.y=py;}}}
+    endpoints.forEach(e=>{if(e.end===0){e.wall.x=e.p.x;e.wall.y=e.p.y;}else{e.wall.x2=e.p.x;e.wall.y2=e.p.y;}});
+    return {tolerance,endpointCount:endpoints.length};
+  }
   function buildModel(items,gridMetres=1,thicknessMm=150,wallHeightMetres=3){
     sync(items);
     const walls=items.filter(i=>i.type==='wall'&&Math.hypot(i.x2-i.x,i.y2-i.y)>EPS);
+    const normalization=normalizeWallNetwork(walls,0.02);
     const split=walls.map(w=>({wall:w,points:[{x:w.x,y:w.y,t:0},{x:w.x2,y:w.y2,t:1}]}));
     for(let i=0;i<split.length;i++)for(let j=i+1;j<split.length;j++){
       const a=split[i],b=split[j],p={x:a.wall.x,y:a.wall.y},r={x:a.wall.x2-a.wall.x,y:a.wall.y2-a.wall.y},q={x:b.wall.x,y:b.wall.y},v={x:b.wall.x2-b.wall.x,y:b.wall.y2-b.wall.y};
-      const den=r.x*v.y-r.y*v.x;if(Math.abs(den)<EPS)continue;
-      const qmp={x:q.x-p.x,y:q.y-p.y},t=(qmp.x*v.y-qmp.y*v.x)/den,u=(qmp.x*r.y-qmp.y*r.x)/den;
+      const den=r.x*v.y-r.y*v.x,qmp={x:q.x-p.x,y:q.y-p.y};
+      if(Math.abs(den)<EPS){
+        if(Math.abs(qmp.x*r.y-qmp.y*r.x)<=EPS){const rr=r.x*r.x+r.y*r.y,vv=v.x*v.x+v.y*v.y;if(rr>EPS&&vv>EPS){for(const pt of [{x:b.wall.x,y:b.wall.y},{x:b.wall.x2,y:b.wall.y2}]){const t=((pt.x-p.x)*r.x+(pt.y-p.y)*r.y)/rr;if(t>EPS&&t<1-EPS)a.points.push({...pt,t});}for(const pt of [{x:a.wall.x,y:a.wall.y},{x:a.wall.x2,y:a.wall.y2}]){const u=((pt.x-q.x)*v.x+(pt.y-q.y)*v.y)/vv;if(u>EPS&&u<1-EPS)b.points.push({...pt,t:u});}}}
+        continue;
+      }
+      const t=(qmp.x*v.y-qmp.y*v.x)/den,u=(qmp.x*r.y-qmp.y*r.x)/den;
       if(t>=-EPS&&t<=1+EPS&&u>=-EPS&&u<=1+EPS){const pt={x:p.x+t*r.x,y:p.y+t*r.y};a.points.push({...pt,t});b.points.push({...pt,t:u});}
     }
     const nodes=new Map(),edges=[];
@@ -140,9 +154,9 @@
     const internalAllowance=Math.min(netGross,roomPerimeters*(Number(thicknessMm)||150)/1000*.5);
     const net=Math.max(0,netGross-internalAllowance);
     const issues=[...topology.issues,...polygonIssues,...voidIssues];
-    return {schemaVersion:2,wallNodes:[...nodes.values()].map(({key,x,y})=>({id:key,x,y})),wallSegments:edges.map(e=>({wallId:e.wallId,startNodeId:e.a,endNodeId:e.b})),wallGeometry:geometry,rooms:roomFaces.map(r=>({...r,areaSqm:r.areaGridSq*scale*scale})),openings:topology.openings,voids:deductions.map(({path,...d})=>d),metrics:{grossFloorAreaSqm:gross,voidAreaSqm:voidArea,areaAfterVoidsSqm:netGross,estimatedInternalWallAllowanceSqm:internalAllowance,netFloorAreaSqm:net,connectedWallCount:walls.length,splitWallSegmentCount:edges.length,enclosedRoomCount:roomFaces.length,openingIssueCount:topology.issues.length,geometryEngine:geometry.engine},issues,limitations:[clipperAvailable()?'Wall thickness is offset with Clipper and wall footprints are boolean-unioned; this is still a 2D concept model, not a certified CAD/BIM deliverable.':'Clipper geometry engine is unavailable; displayed wall geometry and area fall back to conceptual calculations.','Opening widths are validated and reported; out-of-bounds or overlapping openings remain visible as issues and should be corrected.','Shaft and stairwell deductions use declared footprints; overlapping voids are unioned before deduction.','Internal wall allowance is an approximate perimeter-based allowance, not a certified net-area calculation.']};
+    return {schemaVersion:2,normalization,wallNodes:[...nodes.values()].map(({key,x,y})=>({id:key,x,y})),wallSegments:edges.map(e=>({wallId:e.wallId,startNodeId:e.a,endNodeId:e.b})),wallGeometry:geometry,rooms:roomFaces.map(r=>({...r,areaSqm:r.areaGridSq*scale*scale})),openings:topology.openings,voids:deductions.map(({path,...d})=>d),metrics:{grossFloorAreaSqm:gross,voidAreaSqm:voidArea,areaAfterVoidsSqm:netGross,estimatedInternalWallAllowanceSqm:internalAllowance,netFloorAreaSqm:net,connectedWallCount:walls.length,splitWallSegmentCount:edges.length,enclosedRoomCount:roomFaces.length,openingIssueCount:topology.issues.length,geometryEngine:geometry.engine},issues,limitations:[clipperAvailable()?'Wall thickness is offset with Clipper and wall footprints are boolean-unioned; this is still a 2D concept model, not a certified CAD/BIM deliverable.':'Clipper geometry engine is unavailable; displayed wall geometry and area fall back to conceptual calculations.','Opening widths are validated and reported; out-of-bounds or overlapping openings remain visible as issues and should be corrected.','Shaft and stairwell deductions use declared footprints; overlapping voids are unioned before deduction.','Internal wall allowance is an approximate perimeter-based allowance, not a certified net-area calculation.']};
   }
   function buildProject(floors,gridMetres=1,thicknessMm=150,wallHeightMetres=3){const source=floors||{},prepared={};for(const [name,list] of Object.entries(source)){prepared[name]=Array.isArray(list)?list.map(i=>({...i})):[];}for(const [from,list] of Object.entries(source)){for(const st of (Array.isArray(list)?list:[]).filter(i=>i.type==='stairs'&&i.targetFloor)){const target=st.targetFloor;if(!prepared[target])prepared[target]=[];const w=Number(st.width)||1,d=Number(st.run)||4.2;prepared[target].push({id:'stair-void-'+(st.id||from+'-'+st.x+'-'+st.y),type:'stairwell',x:st.x,y:st.y,x2:Number(st.x)+w,y2:Number(st.y)+d,sourceFloor:from});}}const byFloor={};for(const [name,items] of Object.entries(prepared))byFloor[name]=buildModel(items,gridMetres,thicknessMm,wallHeightMetres);return {schemaVersion:2,levels:byFloor,metrics:Object.entries(byFloor).reduce((a,[name,m])=>{a[name]=m.metrics;return a;},{})};}
-  window.BoatswainArchitecture={sync,buildModel,buildProject,polygonArea:pts=>Math.abs(area(pts))};
+  window.BoatswainArchitecture={sync,buildModel,buildProject,normalizeWallNetwork,polygonArea:pts=>Math.abs(area(pts))};
   window.dispatchEvent(new Event('boatswain:architecture-ready'));
 })();
