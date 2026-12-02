@@ -284,6 +284,7 @@ model DesignProject {
   description String             @default("")
   status      DesignProjectStatus @default(DRAFT)
   versions    DesignVersion[]
+  assets      DesignAsset[]
   estimates   ConstructionEstimate[]
   createdAt   DateTime           @default(now())
   updatedAt   DateTime           @updatedAt
@@ -299,6 +300,20 @@ model DesignVersion {
   document      Json
   createdAt     DateTime     @default(now())
   @@unique([projectId, versionNumber])
+  @@index([projectId, createdAt])
+}
+
+model DesignAsset {
+  id        String        @id @default(cuid())
+  projectId String
+  project   DesignProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  fileName  String
+  mimeType  String        @default("model/gltf-binary")
+  byteSize  Int
+  checksum  String
+  data      Bytes
+  createdAt DateTime      @default(now())
+  @@unique([projectId, checksum])
   @@index([projectId, createdAt])
 }
 
