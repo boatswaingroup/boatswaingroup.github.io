@@ -41,6 +41,20 @@
     dirs.forEach(d=>{points.push({x:node.x-d.y*half,y:node.y+d.x*half},{x:node.x+d.y*half,y:node.y-d.x*half});});
     return convexHull(points);
   }
+  const CLIPPER_SCALE=100000;
+  function clipperAvailable(){return !!(window.ClipperLib?.Clipper&&window.ClipperLib?.ClipperOffset);}
+  function toClipperPath(points){return points.filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y)).map(p=>({X:Math.round(p.x*CLIPPER_SCALE),Y:Math.round(p.y*CLIPPER_SCALE)}));}
+  function fromClipperPath(path){return path.map(p=>({x:p.X/CLIPPER_SCALE,y:p.Y/CLIPPER_SCALE}));}
+  function clipperArea(paths){const C=window.ClipperLib;if(!C||!paths?.length)return 0;return Math.abs(paths.reduce((sum,path)=>sum+C.Clipper.Area(path),0))/(CLIPPER_SCALE*CLIPPER_SCALE);}
+  function clipperBoolean(subjectPaths,clipPaths=[],operation='union'){
+    const C=window.ClipperLib;if(!C?.Clipper)return null;const engine=new C.Clipper(),solution=new C.Paths();
+    if(subjectPaths?.length)engine.AddPaths(subjectPaths,C.PolyType.ptSubject,true);
+    if(clipPaths?.length)engine.AddPaths(clipPaths,C.PolyType.ptClip,true);
+    const kind=operation==='difference'?C.ClipType.ctDifference:operation==='intersection'?C.ClipType.ctIntersection:C.ClipType.ctUnion;
+    const ok=engine.Execute(kind,solution,C.PolyFillType.pftNonZero,C.PolyFillType.pftNonZero);
+    return ok?solution:[];
+  }
+  function polygonRegionArea(polygons,scale=1){const paths=polygons.map(toClipperPath).filter(p=>p.length>=3),merged=clipperBoolean(paths,[],'union');return merged?clipperArea(merged)*scale*scale:null;}
   function wallGeometry(walls,thickness,graphNodes=[]){
     const half=thickness/2,nodes=new Map();
     walls.forEach(w=>{for(const p of [{x:w.x,y:w.y},{x:w.x2,y:w.y2}]){const k=key(p),n=nodes.get(k)||{x:p.x,y:p.y,degree:0,incident:[]};n.degree++;n.incident.push(w.id);nodes.set(k,n);}});
@@ -49,7 +63,14 @@
       return {wallId:w.id,length:len,centerline:{start:{x:w.x,y:w.y},end:{x:w.x2,y:w.y2}},polygon};
     });
     const joins=graphNodes.filter(n=>n.edges.length>1).map(n=>({nodeId:n.key,kind:n.edges.length===2?'mitered-corner-or-through':'mitered-junction',degree:n.edges.length,polygon:miterPatch(n,graphNodes,thickness)})).filter(j=>j.polygon.length>=3);
-    return {thickness,segments,joins,nodes:[...nodes.entries()].map(([id,n])=>({id,x:n.x,y:n.y,degree:n.degree}))};
+    let unionPaths=null;
+    if(clipperAvailable()){
+      const offsetter=new window.ClipperLib.ClipperOffset(2,0.25),raw=[];
+      walls.forEach(w=>{const path=toClipperPath([{x:w.x,y:w.y},{x:w.x2,y:w.y2}]);if(path.length!==2)return;const one=new window.ClipperLib.ClipperOffset(2,0.25),out=new window.ClipperLib.Paths();one.AddPath(path,window.ClipperLib.JoinType.jtMiter,window.ClipperLib.EndType.etOpenButt);one.Execute(out,half*CLIPPER_SCALE);raw.push(...out);});
+      unionPaths=clipperBoolean(raw,[],'union')||[];
+    }
+    return {thickness,segments,joins,nodes:[...nodes.entries()].map(([id,n])=>({id,x:n.x,y:n.y,degree:n.degree})),unionPaths:unionPaths?.map(fromClipperPath)||null,engine:unionPaths?'clipper-lib-6.4.2':'fallback-conceptual'};
+
   }
   function buildModel(items,gridMetres=1,thicknessMm=150,wallHeightMetres=3){
     sync(items);
@@ -77,18 +98,29 @@
     }
     const scale=Number(gridMetres)||1,topology=openingBounds(items,walls,scale,Number(wallHeightMetres)||3),thickness=(Number(thicknessMm)||150)/1000/(Number(gridMetres)||1);
     const geometry=wallGeometry(walls,thickness,[...nodes.values()]);
-    const gross=faces.reduce((sum,r)=>sum+r.areaGridSq,0)*scale*scale;
+    const facePaths=faces.map(r=>toClipperPath(r.points)),floorUnion=clipperAvailable()?clipperBoolean(facePaths,[],'union'):null;
+    const gross=floorUnion?clipperArea(floorUnion)*scale*scale:faces.reduce((sum,r)=>sum+r.areaGridSq,0)*scale*scale;
     const shaftItems=items.filter(i=>['shaft','stairwell','void'].includes(i.type));
     const shaftRecords=shaftItems.map(i=>{const pts=Array.isArray(i.points)?i.points:rectPoints((Number(i.x)+Number(i.x2))/2,(Number(i.y)+Number(i.y2))/2,Math.abs(Number(i.x2)-Number(i.x)),Math.abs(Number(i.y2)-Number(i.y)));return {id:i.id||null,type:i.type,points:pts,areaSqm:polygonArea(pts)*scale*scale};});
-    const candidates=[...shaftRecords].filter(d=>d.areaSqm>0),validDeductions=candidates.filter(d=>faces.some(r=>d.points.every(p=>pointInPolygon(p,r.points)))),deductions=validDeductions;
-    const voidArea=deductions.reduce((sum,d)=>sum+d.areaSqm,0);
-    const netGross=Math.max(0,gross-voidArea);
+    const deductions=[],voidIssues=[];
+    for(const d of shaftRecords.filter(x=>x.areaSqm>0)){
+      if(floorUnion){
+        const path=toClipperPath(d.points),outside=clipperBoolean([path],floorUnion,'difference'),inside=clipperBoolean([path],floorUnion,'intersection');
+        const outsideArea=clipperArea(outside)*scale*scale,insideArea=clipperArea(inside)*scale*scale;
+        if(outsideArea<=Math.max(1e-5,d.areaSqm*1e-7)&&Math.abs(insideArea-d.areaSqm)<=Math.max(1e-5,d.areaSqm*1e-7))deductions.push({...d,path});
+        else voidIssues.push({code:'VOID_OUTSIDE_ROOM',elementId:d.id,message:'The complete shaft or stairwell footprint must be inside the enclosed floor region; partial footprints are not deducted.'});
+      }else if(faces.some(r=>d.points.every(p=>pointInPolygon(p,r.points))))deductions.push(d);
+      else voidIssues.push({code:'VOID_OUTSIDE_ROOM',elementId:d.id,message:'Shaft or stairwell void is outside detected enclosed room geometry.'});
+    }
+    const validVoidUnion=floorUnion?clipperBoolean(deductions.map(d=>d.path),[],'union'):null;
+    const remainingRegion=floorUnion?clipperBoolean(floorUnion,validVoidUnion||[],'difference'):null;
+    const netGross=remainingRegion?clipperArea(remainingRegion)*scale*scale:Math.max(0,gross-deductions.reduce((sum,d)=>sum+d.areaSqm,0));
+    const voidArea=Math.max(0,gross-netGross);
     const roomPerimeters=faces.reduce((sum,r)=>sum+r.points.reduce((v,p,i)=>v+Math.hypot(p.x-r.points[(i+1)%r.points.length].x,p.y-r.points[(i+1)%r.points.length].y),0),0)*scale;
     const internalAllowance=Math.min(netGross,roomPerimeters*(Number(thicknessMm)||150)/1000*.5);
     const net=Math.max(0,netGross-internalAllowance);
-    const overlap=deductions.filter(d=>faces.some(r=>pointInPolygon(d.points[0],r.points)));
-    const issues=[...topology.issues,...deductions.filter(d=>!overlap.includes(d)).map(d=>({code:'VOID_OUTSIDE_ROOM',elementId:d.id,message:'Shaft or stairwell void is outside detected enclosed room geometry.'}))];
-    return {schemaVersion:2,wallNodes:[...nodes.values()].map(({key,x,y})=>({id:key,x,y})),wallSegments:edges.map(e=>({wallId:e.wallId,startNodeId:e.a,endNodeId:e.b})),wallGeometry:geometry,rooms:faces.map(r=>({...r,areaSqm:r.areaGridSq*scale*scale})),openings:topology.openings,voids:deductions,metrics:{grossFloorAreaSqm:gross,voidAreaSqm:voidArea,areaAfterVoidsSqm:netGross,estimatedInternalWallAllowanceSqm:internalAllowance,netFloorAreaSqm:net,connectedWallCount:walls.length,splitWallSegmentCount:edges.length,enclosedRoomCount:faces.length,openingIssueCount:topology.issues.length},issues,limitations:['Wall strips use mitered corner/junction patches; exact polygon union and finish-face intersections are not computed.','Opening widths are validated and reported; out-of-bounds or overlapping openings remain visible as issues and should be corrected.','Shaft and stairwell deductions use declared plan footprints and require correct floor-level placement.','Internal wall allowance is an approximate perimeter-based allowance, not a certified net-area calculation.']};
+    const issues=[...topology.issues,...voidIssues];
+    return {schemaVersion:2,wallNodes:[...nodes.values()].map(({key,x,y})=>({id:key,x,y})),wallSegments:edges.map(e=>({wallId:e.wallId,startNodeId:e.a,endNodeId:e.b})),wallGeometry:geometry,rooms:faces.map(r=>({...r,areaSqm:r.areaGridSq*scale*scale})),openings:topology.openings,voids:deductions.map(({path,...d})=>d),metrics:{grossFloorAreaSqm:gross,voidAreaSqm:voidArea,areaAfterVoidsSqm:netGross,estimatedInternalWallAllowanceSqm:internalAllowance,netFloorAreaSqm:net,connectedWallCount:walls.length,splitWallSegmentCount:edges.length,enclosedRoomCount:faces.length,openingIssueCount:topology.issues.length},issues,limitations:[clipperAvailable()?'Wall thickness is offset with Clipper and wall footprints are boolean-unioned; this is still a 2D concept model, not a certified CAD/BIM deliverable.':'Clipper geometry engine is unavailable; displayed wall geometry and area fall back to conceptual calculations.','Opening widths are validated and reported; out-of-bounds or overlapping openings remain visible as issues and should be corrected.','Shaft and stairwell deductions use declared footprints; overlapping voids are unioned before deduction.','Internal wall allowance is an approximate perimeter-based allowance, not a certified net-area calculation.']};
   }
   function buildProject(floors,gridMetres=1,thicknessMm=150,wallHeightMetres=3){const source=floors||{},prepared={};for(const [name,list] of Object.entries(source)){prepared[name]=Array.isArray(list)?list.map(i=>({...i})):[];}for(const [from,list] of Object.entries(source)){for(const st of (Array.isArray(list)?list:[]).filter(i=>i.type==='stairs'&&i.targetFloor)){const target=st.targetFloor;if(!prepared[target])prepared[target]=[];const w=Number(st.width)||1,d=Number(st.run)||4.2;prepared[target].push({id:'stair-void-'+(st.id||from+'-'+st.x+'-'+st.y),type:'stairwell',x:st.x,y:st.y,x2:Number(st.x)+w,y2:Number(st.y)+d,sourceFloor:from});}}const byFloor={};for(const [name,items] of Object.entries(prepared))byFloor[name]=buildModel(items,gridMetres,thicknessMm,wallHeightMetres);return {schemaVersion:2,levels:byFloor,metrics:Object.entries(byFloor).reduce((a,[name,m])=>{a[name]=m.metrics;return a;},{})};}
   window.BoatswainArchitecture={sync,buildModel,buildProject,polygonArea:pts=>Math.abs(area(pts))};
