@@ -47,6 +47,14 @@ Press Ctrl+C to stop the frontend and API. PostgreSQL stays running with its per
 
 Override ports with `WEB_PORT` and `API_PORT`, or supply a custom `DATABASE_URL`, before starting.
 
+## Home Designer and customer design projects
+
+The upgrade branch adds a linked Home Designer at `home-designer.html`. It supports independent ground/first/second-floor concept layers, basic 2D walls/doors/windows/room labels/furniture markers, a lightweight stacked Three.js walkthrough, browser-local drafts, JSON export and CSV estimate scenarios.
+
+The backend adds customer-owned `DesignProject`, numbered `DesignVersion` snapshots and `ConstructionEstimate` records. Authenticated endpoints scope all project reads and writes to the signed-in customer. Estimate amounts use integer kobo arithmetic and preserve the customer's assumptions. The additive migration does not alter the existing property reservation or payment-ledger tables.
+
+Cloud saving requires a configured API URL, a signed-in customer session and a database-enabled API deployment. The Render staging API and database configuration must be verified and the migration applied before this can be activated for public customers. The current room area is a placeholder allowance and estimates are user-entered scenarios, not approved quotations or BOQs. The 3D view is a concept massing preview, not a construction-ready model.
+
 ## Interactive estate and farm experience
 
 The landing page includes an illustrative Three.js estate/farm scene with orbit controls, selectable demonstration plots, a four-stage development timeline and a WebXR VR entry point where the browser and headset support immersive VR. The scene is a product prototype, not a cadastral survey or live inventory. Exact plot geometry, availability, pricing and reservations must come from approved Boatswain inventory before sales use.
