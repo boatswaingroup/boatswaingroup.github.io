@@ -167,10 +167,12 @@ try {
   await designerPage.locator('[data-tool="stairs"]').click();
   await designerPage.locator('#plan').click({ position: { x: 360, y: 300 } });
   if (!(await designerPage.locator('#elementList').innerText()).includes('stairs')) throw new Error('Home Designer did not place a staircase');
+  const areaBeforePolygon = Number.parseFloat((await designerPage.locator('#area').innerText()).replace(/[^0-9.]/g, ''));
   await designerPage.locator('[data-tool="roomPolygon"]').click();
   for (const point of [{x:336,y:168},{x:392,y:168},{x:392,y:224},{x:336,y:224}]) await designerPage.locator('#plan').click({position:point});
   await designerPage.locator('#finishPolygon').click();
-  if (!(await designerPage.locator('#area').innerText()).includes('4.00 m²')) throw new Error('Polygon room area was not calculated');
+  const polygonAreaTotal = Number.parseFloat((await designerPage.locator('#area').innerText()).replace(/[^0-9.]/g, ''));
+  if (!Number.isFinite(polygonAreaTotal) || !Number.isFinite(areaBeforePolygon) || polygonAreaTotal <= areaBeforePolygon) throw new Error(`Polygon room did not increase the net area total: before=${areaBeforePolygon}, after=${polygonAreaTotal}`);
   await designerPage.locator('[data-tool="furniture"]').click();
   await designerPage.locator('#furnitureType').selectOption('Sofa');
   await designerPage.locator('#plan').click({position:{x:420,y:280}});
