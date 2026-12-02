@@ -49,7 +49,7 @@ Override ports with `WEB_PORT` and `API_PORT`, or supply a custom `DATABASE_URL`
 
 ## Home Designer and customer design projects
 
-The upgrade branch adds a linked Home Designer at `home-designer.html`. It supports independent ground/first/second-floor concept layers, basic 2D walls/doors/windows/room labels/furniture markers, a lightweight stacked Three.js walkthrough, browser-local drafts, JSON export and CSV estimate scenarios.
+The upgrade branch adds a linked Home Designer at `home-designer.html`. It supports independent ground/first/second-floor concept layers, dimensioned wall segments, two-corner rectangular room boundaries with area calculated from the selected grid scale to two decimal places, configurable wall height/thickness, stair objects, furniture placement, gable/flat roof concepts, a scaled stacked Three.js walkthrough, browser-local drafts, JSON export and CSV estimate scenarios. Irregular polygons, wall deductions and structural/BIM validation are not included.
 
 The backend adds customer-owned `DesignProject`, numbered `DesignVersion` snapshots and `ConstructionEstimate` records. Authenticated endpoints scope all project reads and writes to the signed-in customer. Estimate amounts use integer kobo arithmetic and preserve the customer's assumptions. The additive migration does not alter the existing property reservation or payment-ledger tables.
 
