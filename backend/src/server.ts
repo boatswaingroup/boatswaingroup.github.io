@@ -499,7 +499,7 @@ async function validateDesignLocation(estateId?: string | null, plotId?: string 
     if (!estate) return false;
   }
   if (plotId) {
-    const plot = await prisma.plot.findFirst({ where: { id: plotId, estateId: estateId!, status: PlotStatus.AVAILABLE }, select: { id: true } });
+    const plot = await prisma.plot.findFirst({ where: { id: plotId, estateId: estateId!, status: { not: PlotStatus.WITHDRAWN } }, select: { id: true } });
     if (!plot) return false;
   }
   return true;
