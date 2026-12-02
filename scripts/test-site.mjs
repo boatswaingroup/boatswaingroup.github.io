@@ -128,6 +128,17 @@ const explicitConcaveModel = architecture.buildModel([
 ], 1, 150);
 assert.equal(explicitConcaveModel.metrics.grossFloorAreaSqm, 20, 'An explicit concave room polygon should be included in the floor region');
 assert.equal(explicitConcaveModel.metrics.voidAreaSqm, 1, 'A contained shaft should be deducted from an explicit polygon room');
+const selfCrossingRoom = architecture.buildModel([
+  { type: 'roomPolygon', points: [{x:0,y:0},{x:4,y:4},{x:0,y:4},{x:4,y:0}] }
+], 1, 150);
+assert.equal(selfCrossingRoom.metrics.grossFloorAreaSqm, 0, 'A self-intersecting room boundary must not contribute floor area');
+assert.ok(selfCrossingRoom.issues.some(issue => issue.code === 'POLYGON_SELF_INTERSECTION'), 'A self-intersecting room boundary must be reported');
+const repeatedVertexVoid = architecture.buildModel([
+  ...squareWalls.slice(0, 4),
+  { type: 'shaft', points: [{x:2,y:2},{x:4,y:2},{x:4,y:2},{x:2,y:4}] }
+], 1, 150);
+assert.equal(repeatedVertexVoid.metrics.voidAreaSqm, 0, 'A void with a repeated adjacent vertex must not be deducted');
+assert.ok(repeatedVertexVoid.issues.some(issue => issue.code === 'VOID_POLYGON_DUPLICATE_ADJACENT_POINT'), 'An invalid void boundary must be reported');
 const overlappingVoids = architecture.buildModel([
   ...squareWalls.slice(0, 4),
   { type: 'shaft', x: 2, y: 2, x2: 4, y2: 4 },
