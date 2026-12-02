@@ -27,7 +27,7 @@ CREATE TABLE "ConstructionEstimate" (
   "id" TEXT NOT NULL,
   "projectId" TEXT NOT NULL,
   "currency" TEXT NOT NULL DEFAULT 'NGN',
-  "floorAreaSqm" INTEGER NOT NULL,
+  "floorAreaSqm" DECIMAL(12,2) NOT NULL,
   "ratePerSqmKobo" BIGINT NOT NULL,
   "baseAmountKobo" BIGINT NOT NULL,
   "contingencyBasisPts" INTEGER NOT NULL DEFAULT 1000,
