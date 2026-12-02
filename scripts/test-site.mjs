@@ -148,6 +148,47 @@ const stairProject = architecture.buildProject({
 }, 1, 150);
 assert.equal(stairProject.levels['First floor'].metrics.voidAreaSqm, 4, 'A staircase void must be deducted from its destination floor');
 
+const overlappingRoomRegions = architecture.buildModel([
+  { type: 'roomArea', x: 0, y: 0, x2: 10, y2: 10 },
+  { type: 'roomArea', x: 5, y: 0, x2: 15, y2: 10 }
+], 1, 150);
+assert.equal(overlappingRoomRegions.metrics.grossFloorAreaSqm, 150, 'Overlapping room boundaries must be unioned instead of double-counted');
+assert.equal(overlappingRoomRegions.metrics.estimatedInternalWallAllowanceSqm, 3.75, 'The wall allowance must use the perimeter of the merged room region, not overlapping source perimeters');
+const courtyardRegion = architecture.buildModel([
+  { type: 'roomArea', x: 0, y: 0, x2: 10, y2: 2 },
+  { type: 'roomArea', x: 0, y: 8, x2: 10, y2: 10 },
+  { type: 'roomArea', x: 0, y: 2, x2: 2, y2: 8 },
+  { type: 'roomArea', x: 8, y: 2, x2: 10, y2: 8 }
+], 1, 150);
+assert.equal(courtyardRegion.metrics.grossFloorAreaSqm, 64, 'Polygon holes must subtract from the floor-region area instead of being added');
+const sixMetreWalls = [
+  { type: 'wall', x: 0, y: 0, x2: 6, y2: 0 },
+  { type: 'wall', x: 6, y: 0, x2: 6, y2: 6 },
+  { type: 'wall', x: 6, y: 6, x2: 0, y2: 6 },
+  { type: 'wall', x: 0, y: 6, x2: 0, y2: 0 }
+];
+const multiFloorProject = architecture.buildProject({
+  'Ground floor': [
+    ...squareWalls.slice(0, 4),
+    { type: 'stairs', id: 'ground-stair-a', x: 2, y: 2, width: 1, run: 4, targetFloor: 'First floor' },
+    { type: 'stairs', id: 'ground-stair-b', x: 2, y: 2, width: 1, run: 4, targetFloor: 'First floor' }
+  ],
+  'First floor': [
+    ...squareWalls.slice(0, 4),
+    { type: 'stairs', id: 'first-stair', x: 2, y: 2, width: 1, run: 4, targetFloor: 'Second floor' }
+  ],
+  'Second floor': sixMetreWalls
+}, 1, 150);
+assert.equal(multiFloorProject.levels['Ground floor'].metrics.grossFloorAreaSqm, 100, 'Ground-floor area must be calculated independently');
+assert.equal(multiFloorProject.levels['Ground floor'].metrics.voidAreaSqm, 0, 'A stair flight must not deduct a void from its source floor');
+assert.equal(multiFloorProject.levels['First floor'].metrics.grossFloorAreaSqm, 100, 'First-floor gross area must be independent of other floors');
+assert.equal(multiFloorProject.levels['First floor'].metrics.voidAreaSqm, 4, 'Duplicate overlapping stair transfers must be unioned and deducted once');
+assert.equal(multiFloorProject.levels['First floor'].metrics.areaAfterVoidsSqm, 96, 'First-floor area after stairwell deduction must be correct');
+assert.equal(multiFloorProject.levels['Second floor'].metrics.grossFloorAreaSqm, 36, 'Second-floor gross area must use its own wall geometry');
+assert.equal(multiFloorProject.levels['Second floor'].metrics.voidAreaSqm, 4, 'The second-floor stairwell must be deducted from its destination floor');
+assert.equal(multiFloorProject.levels['Second floor'].metrics.areaAfterVoidsSqm, 32, 'Second-floor area after stairwell deduction must be correct');
+
+
 
 const adjacentRoomModel = architecture.buildModel([
   ...squareWalls.slice(0, 4),
