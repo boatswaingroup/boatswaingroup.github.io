@@ -66,7 +66,7 @@ try {
   assert.equal(results.partialVoidArea, 0, 'A partly external void must not be deducted');
   assert.ok(results.partialVoidIssue, 'A partly external void must be flagged');
   assert.ok(results.openingIssue, 'An oversized opening must be flagged');
-  assert.ok(await page.locator('#plan').count(), 'The 2D designer canvas must render');
+  assert.ok(await page.locator('#plan').count(), 'The 2D designer canvas must render');\n  assert.ok((await page.locator('#modelIssues').innerText()).includes('ClipperLib 6.4.2'), 'The UI must report the active polygon engine rather than silently using its fallback');
   await page.locator('[data-tool="wall"]').click();
   await page.locator('#plan').click({ position: { x: 140, y: 140 } });
   await page.locator('#plan').click({ position: { x: 252, y: 140 } });
