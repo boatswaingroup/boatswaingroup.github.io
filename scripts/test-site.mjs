@@ -54,7 +54,7 @@ console.log('Boatswain static-site checks passed: six property cards, enquiry ha
 
 const architectureSource = await fs.readFile(new URL('../architectural-model.js', import.meta.url), 'utf8');
 const architectureWindow = { dispatchEvent() {} };
-runInNewContext(architectureSource, { window: architectureWindow, globalThis: architectureWindow, Math, Date, Event });
+runInNewContext(architectureSource, { window: architectureWindow, globalThis: architectureWindow, Math, Date, Event: class { constructor(type) { this.type = type; } } });
 const architecture = architectureWindow.BoatswainArchitecture;
 assert.ok(architecture, 'Connected architectural model must initialise');
 const squareWalls = [
