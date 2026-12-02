@@ -146,7 +146,23 @@ try {
   await dashboardPage.waitForFunction(() => document.getElementById('authMessage')?.textContent.includes('restored'));
   if (!(await dashboardPage.locator('#loginForm').isVisible())) throw new Error('Successful reset did not return the customer to sign-in');
   await dashboardPage.close();
-  console.log('Browser smoke test passed: catalogue, property detail, payment planner, customer statement, forgot-password request and reset-link completion.');
+  const designerPage = await browser.newPage();
+  await designerPage.goto(pathToFileURL(path.resolve('home-designer.html')).href);
+  if (!(await designerPage.locator('#plan').count())) throw new Error('Home Designer 2D plan canvas is missing');
+  await designerPage.locator('#plan').click({ position: { x: 140, y: 140 } });
+  await designerPage.locator('#plan').click({ position: { x: 252, y: 140 } });
+  if ((await designerPage.locator('#wallCount').innerText()) !== '1') throw new Error('Home Designer did not create a wall segment');
+  await designerPage.locator('#level').selectOption('First floor');
+  await designerPage.locator('[data-room="Bedroom"]').click();
+  await designerPage.locator('#plan').click({ position: { x: 280, y: 252 } });
+  if (!(await designerPage.locator('#elementList').innerText()).includes('Bedroom')) throw new Error('Home Designer did not place a room label on the first floor');
+  await designerPage.locator('#saveBtn').click();
+  await designerPage.reload();
+  if (!(await designerPage.locator('#elementList').innerText()).includes('Bedroom')) throw new Error('Home Designer did not restore the saved floor-level draft');
+  await designerPage.locator('#walkViewBtn').click();
+  if (!(await designerPage.locator('#walkView').isVisible())) throw new Error('Home Designer 3D walkthrough view did not open');
+  await designerPage.close();
+  console.log('Browser smoke test passed: catalogue, property detail, payment planner, customer statement, account recovery and Home Designer floor-plan workflow.'); catalogue, property detail, payment planner, customer statement, forgot-password request and reset-link completion.');
 } finally {
   await browser.close();
 }
