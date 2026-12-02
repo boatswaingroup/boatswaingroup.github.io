@@ -486,7 +486,7 @@ const designProjectSchema = z.object({
   document: z.record(z.unknown())
 });
 const constructionEstimateSchema = z.object({
-  floorAreaSqm: z.number().int().positive().max(100000),
+  floorAreaSqm: z.number().positive().max(100000).refine(value => Math.abs(value * 100 - Math.round(value * 100)) < 0.000001, 'Floor area must be precise to two decimal places'),
   rateNairaPerSqm: z.number().int().min(0).max(1000000000),
   contingencyPercent: z.number().min(0).max(100).default(10),
   assumptions: z.record(z.unknown()).default({})
@@ -583,7 +583,8 @@ app.post('/api/me/design-projects/:projectId/estimates', authenticate, asyncRout
   const project = await prisma.designProject.findFirst({ where: { id: req.params.projectId, customerId: req.user!.id }, select: { id: true } });
   if (!project) return res.status(404).json({ error: 'Design project not found' });
   const ratePerSqmKobo = BigInt(parsed.data.rateNairaPerSqm) * 100n;
-  const baseAmountKobo = BigInt(parsed.data.floorAreaSqm) * ratePerSqmKobo;
+  const areaHundredths = BigInt(Math.round(parsed.data.floorAreaSqm * 100));
+  const baseAmountKobo = (areaHundredths * ratePerSqmKobo + 50n) / 100n;
   const contingencyBasisPts = Math.round(parsed.data.contingencyPercent * 100);
   const contingencyKobo = (baseAmountKobo * BigInt(contingencyBasisPts) + 9999n) / 10000n;
   const totalEstimateKobo = baseAmountKobo + contingencyKobo;
