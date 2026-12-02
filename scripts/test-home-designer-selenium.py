@@ -239,7 +239,7 @@ try:
     wait.until(lambda d: any(marker in d.find_element(By.ID, "sceneExportStatus").text for marker in ("Scene GLB exported", "GLB export failed")))
     export_status = driver.find_element(By.ID, "sceneExportStatus").text
     assert "Scene GLB exported" in export_status, "Scene export should produce a binary GLB: " + export_status
-    assert "illustrative animation" in driver.find_element(By.ID, "buildStageLabel").text
+    assert "floor-by-floor illustrative assembly" in driver.find_element(By.ID, "buildStageLabel").text
 
     driver.set_window_size(390, 844)
     assert driver.find_element(By.ID, "house3d").is_displayed(), "3D canvas should remain visible on mobile"
