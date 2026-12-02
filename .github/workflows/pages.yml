@@ -27,6 +27,8 @@ jobs:
           set -euo pipefail
           mkdir -p public-site
           cp index.html public-site/index.html
+          cp home-designer.html public-site/home-designer.html
+          cp architectural-model.js public-site/architectural-model.js
           cp 404.html public-site/404.html
           touch public-site/.nojekyll
           test ! -e public-site/backend
