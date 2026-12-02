@@ -48,4 +48,5 @@
   }
   function buildProject(floors,gridMetres=1,thicknessMm=150){const byFloor={};for(const [name,items] of Object.entries(floors||{}))byFloor[name]=buildModel(Array.isArray(items)?items:[],gridMetres,thicknessMm);return {schemaVersion:1,levels:byFloor,metrics:Object.entries(byFloor).reduce((a,[name,m])=>{a[name]=m.metrics;return a;},{})};}
   window.BoatswainArchitecture={sync,buildModel,buildProject,polygonArea:pts=>Math.abs(area(pts))};
+  window.dispatchEvent(new Event('boatswain:architecture-ready'));
 })();
