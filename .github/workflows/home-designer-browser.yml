@@ -1,5 +1,12 @@
 name: Home Designer browser geometry tests
 on:
+  push:
+    branches: [codex/boatswain-experience-upgrade]
+    paths:
+      - 'architectural-model.js'
+      - 'home-designer.html'
+      - 'scripts/test-home-designer-browser.mjs'
+      - '.github/workflows/home-designer-browser.yml'
   pull_request:
     paths:
       - 'architectural-model.js'
