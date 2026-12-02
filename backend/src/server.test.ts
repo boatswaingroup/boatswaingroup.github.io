@@ -174,7 +174,11 @@ describe('Boatswain Property API', () => {
     expect((await request(app).post(`/api/me/design-projects/${id}/assets`).set('Authorization', `Bearer ${customerToken}`).set('Content-Type', 'model/gltf-binary').send(Buffer.alloc(12))).status).toBe(415);
     expect((await request(app).get(`/api/me/design-projects/${id}/assets`).set('Authorization', `Bearer ${customerToken}`)).body.assets).toHaveLength(1);
     expect((await request(app).get(`/api/me/design-projects/${id}/assets/${uploadedAsset.body.asset.id}/content`).set('Authorization', `Bearer ${secondCustomerToken}`)).status).toBe(404);
-    const downloadedAsset = await request(app).get(`/api/me/design-projects/${id}/assets/${uploadedAsset.body.asset.id}/content`).set('Authorization', `Bearer ${customerToken}`);
+    const downloadedAsset = await request(app).get(`/api/me/design-projects/${id}/assets/${uploadedAsset.body.asset.id}/content`).set('Authorization', `Bearer ${customerToken}`).buffer(true).parse((response, callback) => {
+      const chunks: Buffer[] = [];
+      response.on('data', chunk => chunks.push(Buffer.from(chunk)));
+      response.on('end', () => callback(null, Buffer.concat(chunks)));
+    });
     expect(downloadedAsset.status).toBe(200);
     expect(downloadedAsset.body).toEqual(glbFixture);
     const ownList = await request(app).get('/api/me/design-projects').set('Authorization', `Bearer ${customerToken}`);
