@@ -145,6 +145,10 @@ try:
       click(140,140); click(252,140);
     """, canvas)
     assert driver.find_element(By.ID, "wallCount").text == "1", "Canvas wall placement should work"
+    driver.set_window_size(390, 844)
+    assert driver.find_element(By.ID, "plan").is_displayed(), "2D canvas should remain visible on mobile"
+    mobile_overflow = driver.execute_script("return document.documentElement.scrollWidth > window.innerWidth + 1")
+    assert not mobile_overflow, "Mobile layout should not introduce horizontal page overflow"
     browser_errors = driver.execute_script("return window.__browserErrors || []")
     assert not browser_errors, "Browser JavaScript errors: " + " | ".join(browser_errors)
     print("Selenium + Chromium Home Designer tests passed: " + json.dumps(results, sort_keys=True))
