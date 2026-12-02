@@ -95,15 +95,17 @@ if(canvas){
  const floor=new THREE.Mesh(new THREE.PlaneGeometry(50,40),new THREE.MeshStandardMaterial({color:'#c8d5c2'}));floor.rotation.x=-Math.PI/2;floor.position.y=-.08;scene.add(floor);
  const grid=new THREE.GridHelper(50,50,'#9aaa9b','#dce4db');grid.position.y=-.05;scene.add(grid);
  let house=new THREE.Group();scene.add(house);
- function rebuild(items=[]){while(house.children.length){const child=house.children.pop();child.geometry?.dispose();if(child.material?.dispose)child.material.dispose();}
+ function rebuild(doc={}){while(house.children.length){const child=house.children[0];house.remove(child);child.geometry?.dispose();if(child.material?.dispose)child.material.dispose();}
   const wallMat=new THREE.MeshStandardMaterial({color:'#eee9dc',roughness:.9}),edgeMat=new THREE.MeshStandardMaterial({color:'#9b7655'}),glass=new THREE.MeshStandardMaterial({color:'#75aeb8',metalness:.15,roughness:.25});
-  const scale=.65;
-  for(const item of items){const x=(item.x-14)*scale,z=(item.y-9)*scale;
-   if(item.type==='wall'){const x2=(item.x2-14)*scale,z2=(item.y2-9)*scale,dx=x2-x,dz=z2-z,len=Math.hypot(dx,dz);if(len<.05)continue;const mesh=new THREE.Mesh(new THREE.BoxGeometry(len,2.8,.18),wallMat);mesh.position.set((x+x2)/2,1.4,(z+z2)/2);mesh.rotation.y=-Math.atan2(dz,dx);house.add(mesh);}
-   if(item.type==='door'){const d=new THREE.Mesh(new THREE.BoxGeometry(1.1,2.1,.08),edgeMat);d.position.set(x,.95,z);house.add(d);}
-   if(item.type==='window'){const w=new THREE.Mesh(new THREE.BoxGeometry(1.5,1,.1),glass);w.position.set(x,1.7,z);house.add(w);}
-   if(item.type==='room'){const marker=new THREE.Mesh(new THREE.BoxGeometry(2.2,.08,1.5),new THREE.MeshStandardMaterial({color:'#d8c7a6'}));marker.position.set(x,.05,z);house.add(marker);}
-  }
+  const scale=.65,floors=doc.floors&&typeof doc.floors==='object'?doc.floors:{[doc.level||'Ground floor']:doc.items||[]};
+  Object.entries(floors).forEach(([level,items],floorIndex)=>{const baseY=floorIndex*3.1;const slab=new THREE.Mesh(new THREE.BoxGeometry(19,.16,12),new THREE.MeshStandardMaterial({color:floorIndex%2?'#c9d5c9':'#d9d1bf'}));slab.position.y=baseY;house.add(slab);
+   for(const item of (Array.isArray(items)?items:[])){const x=(item.x-14)*scale,z=(item.y-9)*scale;
+    if(item.type==='wall'){const x2=(item.x2-14)*scale,z2=(item.y2-9)*scale,dx=x2-x,dz=z2-z,len=Math.hypot(dx,dz);if(len<.05)continue;const mesh=new THREE.Mesh(new THREE.BoxGeometry(len,2.8,.18),wallMat);mesh.position.set((x+x2)/2,baseY+1.4,(z+z2)/2);mesh.rotation.y=-Math.atan2(dz,dx);house.add(mesh);}
+    if(item.type==='door'){const d=new THREE.Mesh(new THREE.BoxGeometry(1.1,2.1,.08),edgeMat);d.position.set(x,baseY+.95,z);house.add(d);}
+    if(item.type==='window'){const w=new THREE.Mesh(new THREE.BoxGeometry(1.5,1,.1),glass);w.position.set(x,baseY+1.7,z);house.add(w);}
+    if(item.type==='room'){const marker=new THREE.Mesh(new THREE.BoxGeometry(2.2,.08,1.5),new THREE.MeshStandardMaterial({color:'#d8c7a6'}));marker.position.set(x,baseY+.15,z);house.add(marker);}
+   }
+  });
  }
  function frame(){const r=canvas.getBoundingClientRect();const w=Math.max(320,r.width),h=Math.max(300,Math.min(560,w*.66));if(canvas.width!==Math.round(w*devicePixelRatio)||canvas.height!==Math.round(h*devicePixelRatio)){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}camera.position.set(Math.sin(yaw)*Math.cos(pitch)*distance,Math.sin(pitch)*distance,Math.cos(yaw)*Math.cos(pitch)*distance);camera.lookAt(0,0,0);renderer.render(scene,camera);requestAnimationFrame(frame)}
  canvas.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointerup',()=>drag=false);canvas.addEventListener('pointercancel',()=>drag=false);canvas.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;yaw-=dx*.006;pitch=Math.max(.15,Math.min(1.25,pitch+dy*.004))});canvas.addEventListener('wheel',e=>{e.preventDefault();distance=Math.max(12,Math.min(75,distance+e.deltaY*.025))},{passive:false});
