@@ -24,7 +24,7 @@ The public site links to `home-designer.html`, a responsive concept-planning wor
 The migration is additive. It creates new design tables and relations without changing Customer authentication, Estate/Plot inventory, Reservation, PaymentPlan, Payment, PaymentEvent or LedgerEntry records.
 
 ## Limitations and launch gates
-- Measured room area currently supports rectangular boundaries only. Irregular polygons, automatic wall-loop detection, wall deductions, voids, balconies and stairwell openings are not yet calculated.
+- Room boundaries support rectangles and arbitrary simple polygons; closed wall loops are detected automatically. Wall footprints and enclosed floor regions use Clipper boolean geometry, and valid internal voids are unioned before deduction. The internal-wall allowance remains approximate; balconies and complex multi-level slab relationships need further modelling.
 - The estimate is a user-entered scenario, not a market survey, BOQ, contractor quotation or approved Boatswain price.
 - The 3D view now includes scaled walls, room pads, stair treads, furniture blocks and selectable roof concepts. It remains a conceptual model, not a detailed BIM model, structural simulation or surveyed building.
 - Cloud saving requires the API URL, a valid customer sign-in session and an operational database. The production/staging API must be configured and the additive migration applied before this feature can be used by customers.
@@ -33,7 +33,7 @@ The migration is additive. It creates new design tables and relations without ch
 - No customer construction milestone approvals, contractor procurement, payment initiation or receipts are enabled by this feature.
 
 ## Next engineering stages
-1. Wall-network topology, robust snapping and junction cleanup; subtract wall thickness, voids, stairwells and overlapping spaces from net floor area.
+1. Strengthen polygon and wall-network validation, collinear-wall normalization, robust snapping, and floor-region boundary handling.
 2. Parametric door/window sizes, collision-aware first-person walkthrough, detailed furniture assets and reviewed CC0/licensed material libraries.
 3. Quantity-surveyor-reviewed BOQ line items, region/date price sources, labour/material breakdown and versioned estimate approvals.
 4. Customer project milestones, progress evidence and permission-controlled document sharing.
@@ -77,7 +77,7 @@ The Home Designer now loads the pinned, locally vendored ClipperLib 6.4.2 browse
 
 The 2D plan renders the boolean-unioned wall paths when the library is available. A clearly labelled conceptual fallback remains for environments where the third-party library cannot load. The 3D preview still uses simplified wall solids and opening cut-outs; it is not a watertight BIM solid model.
 
-A Chromium Playwright workflow now runs real-browser checks for Clipper availability, L-shaped wall unions, concave room area, overlapping void union, partial/outside void rejection, opening-width validation and a basic canvas interaction. A workflow result must be green before merge; this source change alone does not prove the browser run passed.
+A Selenium + Google Chrome workflow now runs real-browser checks for Clipper availability, L-shaped wall unions, concave room area, overlapping void union, partial/outside void rejection, opening-width validation and a basic canvas interaction. A workflow result must be green before merge; this source change alone does not prove the browser run passed.
 
 ClipperLib is third-party software under the Boost Software License 1.0; see `docs/CLIPPER-LICENSE-NOTICE.md`.
 
@@ -87,3 +87,10 @@ ClipperLib is third-party software under the Boost Software License 1.0; see `do
 ## Permanent measurement and engineering notice
 
 The Home Designer interface displays a persistent notice that its dimensions and floor areas are preliminary concept estimates only. They are not surveyed measurements, certified floor-area calculations, structural engineering, code approval or construction documents. A qualified architect, surveyor and engineer must verify the design, site dimensions and requirements before construction.
+
+
+## Polygon boundary validation
+
+Explicit room and void polygons are checked before they enter area calculations. Boundaries with fewer than three vertices, non-finite coordinates, repeated adjacent points, zero area or self-intersections are rejected from area/void calculations and surfaced as structured model issues. Valid room polygons continue through Clipper region union and valid voids are checked against the complete enclosed floor region before deduction.
+
+This validation prevents malformed drawn boundaries from silently creating misleading area totals. It does not replace professional review of surveyed geometry, boundary ownership, structural conditions or building-code compliance.
