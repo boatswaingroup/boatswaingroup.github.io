@@ -518,6 +518,7 @@ app.get('/api/me/design-projects', authenticate, asyncRoute(async (req, res) => 
 app.post('/api/me/design-projects', authenticate, asyncRoute(async (req, res) => {
   const parsed = designProjectSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Invalid design project', details: parsed.error.flatten() });
+  if (Array.isArray(parsed.data.document.assetRefs) && parsed.data.document.assetRefs.length) return res.status(400).json({ error: 'Upload project assets first, then save a new version that references them.' });
   if (!(await validateDesignLocation(parsed.data.estateId, parsed.data.plotId))) {
     return res.status(400).json({ error: 'Choose a published estate and an available plot belonging to that estate.' });
   }
