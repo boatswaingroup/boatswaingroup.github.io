@@ -94,3 +94,10 @@ The Home Designer interface displays a persistent notice that its dimensions and
 Explicit room and void polygons are checked before they enter area calculations. Boundaries with fewer than three vertices, non-finite coordinates, repeated adjacent points, zero area or self-intersections are rejected from area/void calculations and surfaced as structured model issues. Valid room polygons continue through Clipper region union and valid voids are checked against the complete enclosed floor region before deduction.
 
 This validation prevents malformed drawn boundaries from silently creating misleading area totals. It does not replace professional review of surveyed geometry, boundary ownership, structural conditions or building-code compliance.
+
+
+## Multi-floor area and overlapping region regression
+
+The area engine now measures the perimeter of the merged floor region when applying its approximate internal-wall allowance. This avoids charging overlapping source room boundaries twice. Regression coverage includes overlapping room boundaries, courtyard-shaped regions with polygon holes, independent floor measurements, stairwell transfers between successive levels, and coincident stair footprints that must be deducted only once.
+
+Polygon holes are treated as exclusions from the gross floor region. Area totals remain conceptual estimates; the internal-wall allowance is not a certified measurement.
