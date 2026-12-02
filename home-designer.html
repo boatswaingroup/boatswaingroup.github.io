@@ -89,7 +89,7 @@ document.getElementById('walkViewBtn').addEventListener('click',()=>{document.ge
 window.addEventListener('boatswain:design-updated',()=>{});
 
 function download(name,content,type){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([content],{type}));a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
-document.getElementById('level').addEventListener('change',e=>{const previous=Object.keys(state.floorItems).find(k=>Array.isArray(state.floorItems[k])&&state.floorItems[k]===state.items);if(previous)state.floorItems[previous]=state.items;state.items=Array.isArray(state.floorItems[e.target.value])?state.floorItems[e.target.value]:[];state.pending=null;state.history=[];draw()});
+document.getElementById('level').addEventListener('change',e=>{const previous=Object.keys(state.floorItems).find(k=>Array.isArray(state.floorItems[k])&&state.floorItems[k]===state.items);if(previous)state.floorItems[previous]=state.items;state.items=Array.isArray(state.floorItems[e.target.value])?state.floorItems[e.target.value]:[];state.pending=null;state.history=[];document.getElementById('stairTarget').value=e.target.value==='Ground floor'?'First floor':'Second floor';document.querySelector('[data-tool="stairs"]').disabled=e.target.value==='Second floor';draw()});
 document.getElementById('rate').addEventListener('input',updateSummary);document.getElementById('contingency').addEventListener('input',updateSummary);document.getElementById('gridSize').addEventListener('change',draw);['wallHeight','wallThickness','roofStyle','wallFinish','floorFinish'].forEach(id=>document.getElementById(id).addEventListener('change',()=>window.dispatchEvent(new CustomEvent('boatswain:design-updated',{detail:designDocument()}))));draw();
 })();
 </script>
