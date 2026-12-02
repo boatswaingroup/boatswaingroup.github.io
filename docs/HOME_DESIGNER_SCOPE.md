@@ -39,3 +39,16 @@ The migration is additive. It creates new design tables and relations without ch
 4. Customer project milestones, progress evidence and permission-controlled document sharing.
 
 Do not treat concept geometry or estimates as construction instructions, a survey, a legal representation or a sales commitment.
+
+
+## Connected architectural model (next engineering layer)
+
+The Home Designer now derives a shared architectural model from the wall network on each floor:
+
+- Wall segments receive stable IDs. Door and window openings refer to their host wall by ID, with legacy `wallIndex` data upgraded in place.
+- Wall intersections and T-junctions are split into connected graph segments; closed planar wall loops are traced into derived room faces.
+- When closed wall loops exist, measured floor area is derived from those room faces. An estimated internal-wall allowance is shown separately; open/incomplete layouts continue to use the user's room-boundary shapes as a fallback.
+- The 2D plan overlays derived enclosed-room faces and the 3D preview uses those faces for floor surfaces. Openings are segmented out of their host walls in the 3D model.
+- The saved design document includes a versioned `architecture` derivation containing wall nodes, split wall segments, rooms, openings and area metrics. The editable wall/element records remain the source geometry.
+
+Known limits: this remains a conceptual 2D/3D model. Collinear duplicate wall merging, robust polygon boolean operations, wall-core/finish layers, structural validation, surveyed dimensions, fire/egress rules, code compliance, and certified net floor-area measurement are not implemented. The internal-wall allowance is approximate and must not be used for legal, valuation, or construction certification.
