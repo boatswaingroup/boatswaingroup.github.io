@@ -218,6 +218,21 @@ try:
     driver.find_element(By.ID, "assetX").clear()
     driver.find_element(By.ID, "assetX").send_keys("2")
 
+    # Exercise local reusable asset storage, lighting/weather presets and GLB scene export.
+    wait.until(lambda d: len(d.find_elements(By.CSS_SELECTOR, "#assetLibrarySelect option")) > 1)
+    library = driver.find_element(By.ID, "assetLibrarySelect")
+    assert "selenium-triangle.glb" in library.text, "Imported GLB should be saved to the local asset library"
+    driver.find_element(By.ID, "environmentPreset").send_keys("night")
+    driver.find_element(By.ID, "weatherPreset").send_keys("rain")
+    assert "Night" in driver.find_element(By.ID, "environmentStatus").text
+    assert "Rain" in driver.find_element(By.ID, "environmentStatus").text
+    library.find_elements(By.TAG_NAME, "option")[1].click()
+    driver.find_element(By.ID, "restoreLibraryAsset").click()
+    wait.until(lambda d: d.find_element(By.ID, "assetCount").text == "2 imported models")
+    driver.find_element(By.ID, "exportSceneGlb").click()
+    wait.until(lambda d: "Scene GLB exported" in d.find_element(By.ID, "animationStatus").text)
+    assert "illustrative animation" in driver.find_element(By.ID, "buildStageLabel").text
+
     driver.set_window_size(390, 844)
     assert driver.find_element(By.ID, "house3d").is_displayed(), "3D canvas should remain visible on mobile"
     mobile_overflow = driver.execute_script("return document.documentElement.scrollWidth > window.innerWidth + 1")
