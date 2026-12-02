@@ -52,3 +52,16 @@ The Home Designer now derives a shared architectural model from the wall network
 - The saved design document includes a versioned `architecture` derivation containing wall nodes, split wall segments, rooms, openings and area metrics. The editable wall/element records remain the source geometry.
 
 Known limits: this remains a conceptual 2D/3D model. Collinear duplicate wall merging, robust polygon boolean operations, wall-core/finish layers, structural validation, surveyed dimensions, fire/egress rules, code compliance, and certified net floor-area measurement are not implemented. The internal-wall allowance is approximate and must not be used for legal, valuation, or construction certification.
+
+
+## Wall thickness, junctions, openings and void measurements
+
+The connected architectural model now includes a more detailed geometry and validation pass:
+
+- Wall centerlines generate thickness-aware plan polygons. Intersections are split into a graph, and connected corners/T-junctions receive calculated miter-style join patches; the 2D plan and 3D preview render these joins.
+- Door/window openings are checked against their host-wall length, wall height and sill-height combination. Openings that extend past wall ends, exceed wall height or overlap another opening are reported in the designer; invalid openings are not cut into the 3D wall preview.
+- A new Shaft / void tool marks rectangular shafts on a floor. Their footprint is deducted only when the entire void lies inside a detected enclosed room; out-of-room voids are reported and not deducted.
+- Stair footprints are transferred to the selected destination floor as stairwell voids, and the void is deducted from that destination floor's measured area.
+- The area summary now includes void deductions and validation messages. The local/cloud design snapshot stores the resulting versioned derivation.
+
+These are still conceptual geometry calculations. Wall joins are rendered as miter-style patches, not a complete polygon-union/offset CAD kernel; wall finish layers, structural lintels, jamb details, opening clearances, code checks, surveyed dimensions and certified net-area calculations remain out of scope. The area allowance for internal walls remains approximate. Review all dimensions with a qualified architect/engineer before construction.
