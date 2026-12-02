@@ -158,6 +158,11 @@
 const modal=document.getElementById('accountModal'),toast=document.getElementById('toast');
 const apiBase=document.querySelector('meta[name="boatswain-api-url"]')?.content.trim().replace(/\/$/,'')||'';
 let accessToken=null,currentCustomer=null;
+document.addEventListener('click',event=>{
+  const link=event.target.closest('a[href="./home-designer.html"]');
+  if(link&&accessToken){try{sessionStorage.setItem('boatswain-design-access-token',accessToken)}catch{}}
+});
+
 function notify(msg){toast.textContent=msg;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),3800)}
 function openModal(){modal.classList.add('open');document.body.style.overflow='hidden';configureAccount()}
 function closeModal(){modal.classList.remove('open');document.body.style.overflow=''}
