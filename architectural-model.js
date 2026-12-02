@@ -27,7 +27,8 @@
       const width=Number(o.width)|| (o.type==='door'?.9:1.2),widthGrid=width/scale,t=Number(o.t)||0,center=t*length,from=center-widthGrid/2,to=center+widthGrid/2,height=Number(o.height)||(o.type==='door'?2.1:1.1),sill=Number(o.sill)||(o.type==='window'?.9:0);
       const record={id:o.id,type:o.type,wallId:o.wallId||null,t,width,height,sill,hosted:!!wall,valid:!!wall&&width>0&&from>=-EPS&&to<=length+EPS&&sill>=0&&height>0&&sill+height<=wallHeight+EPS,from:Math.max(0,from),to:Math.min(length,to)};
       if(!wall)issues.push({code:'OPENING_UNHOSTED',elementId:o.id,message:'Opening is not attached to a wall.'});
-      else if(width<=0||from< -EPS||to>length+EPS)issues.push({code:'OPENING_OUT_OF_BOUNDS',elementId:o.id,wallId:wall.id,message:'Opening is wider than its host wall or extends beyond a wall end.'});\n      else if(sill<0||height<=0||sill+height>wallHeight+EPS)issues.push({code:'OPENING_HEIGHT_INVALID',elementId:o.id,wallId:wall.id,message:'Opening sill and height must fit within the configured wall height.'});
+      else if(width<=0||from< -EPS||to>length+EPS)issues.push({code:'OPENING_OUT_OF_BOUNDS',elementId:o.id,wallId:wall.id,message:'Opening is wider than its host wall or extends beyond a wall end.'});\
+      else if(sill<0||height<=0||sill+height>wallHeight+EPS)issues.push({code:'OPENING_HEIGHT_INVALID',elementId:o.id,wallId:wall.id,message:'Opening sill and height must fit within the configured wall height.'});
       const list=byWall.get(wall?.id)||[];list.push(record);byWall.set(wall?.id,list);return record;
     });
     for(const [wallId,list] of byWall){list.sort((a,b)=>a.from-b.from);for(let i=1;i<list.length;i++)if(list[i].from<list[i-1].to-EPS){list[i].valid=false;list[i-1].valid=false;issues.push({code:'OPENING_OVERLAP',wallId,elements:[list[i-1].id,list[i].id],message:'Openings overlap on the same wall.'});}}
