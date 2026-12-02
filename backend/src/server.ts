@@ -652,7 +652,9 @@ app.post('/api/me/design-projects/:projectId/estimates', authenticate, asyncRout
 
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
   console.error('API request failed', error);
-  return res.status(500).json({ error: 'An unexpected server error occurred' });
+  const statusCode = error && typeof error === 'object' && 'statusCode' in error && typeof error.statusCode === 'number' ? error.statusCode : 500;
+  const message = statusCode >= 400 && statusCode < 500 && error instanceof Error ? error.message : 'An unexpected server error occurred';
+  return res.status(statusCode).json({ error: message });
 });
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
