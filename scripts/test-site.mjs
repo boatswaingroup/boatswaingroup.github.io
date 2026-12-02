@@ -77,6 +77,18 @@ const splitModel = architecture.buildModel([
   { type: 'wall', x: 5, y: -5, x2: 5, y2: 5 }
 ], 1, 150);
 assert.equal(splitModel.metrics.splitWallSegmentCount, 4, 'Crossing walls should split into four connected segments');
+const snappedJoin = architecture.buildModel([
+  { type: 'wall', id: 'snap-main', x: 0, y: 0, x2: 8, y2: 0 },
+  { type: 'wall', id: 'snap-branch', x: 4.01, y: 0.008, x2: 4.01, y2: 4 }
+], 1, 150);
+assert.ok(snappedJoin.wallNodes.some(n => Math.abs(n.x - 4) < 1e-8 && Math.abs(n.y) < 1e-8), 'A near-miss T-junction should snap to the main wall');
+assert.equal(snappedJoin.metrics.splitWallSegmentCount, 3, 'A snapped T-junction should split the host wall and retain the branch');
+const collinearOverlap = architecture.buildModel([
+  { type: 'wall', x: 0, y: 0, x2: 8, y2: 0 },
+  { type: 'wall', x: 3, y: 0, x2: 10, y2: 0 }
+], 1, 150);
+assert.ok(collinearOverlap.wallNodes.some(n => Math.abs(n.x - 3) < 1e-8 && Math.abs(n.y) < 1e-8), 'An overlapping collinear wall should contribute a split node');
+assert.ok(collinearOverlap.wallNodes.some(n => Math.abs(n.x - 8) < 1e-8 && Math.abs(n.y) < 1e-8), 'The end of an overlapping collinear wall should contribute a split node');
 
 const cornerModel = architecture.buildModel([
   { type: 'wall', x: 0, y: 0, x2: 8, y2: 0 },
