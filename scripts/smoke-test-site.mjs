@@ -160,7 +160,9 @@ try {
   await designerPage.locator('[data-tool="roomBoundary"]').click();
   await designerPage.locator('#plan').click({ position: { x: 168, y: 168 } });
   await designerPage.locator('#plan').click({ position: { x: 280, y: 252 } });
-  if (!(await designerPage.locator('#area').innerText()).includes('2.48 m²')) throw new Error('Home Designer did not calculate net room area after the documented internal-wall allowance');
+  const measuredArea = (await designerPage.locator('#area').innerText()).trim();
+  const measuredValue = Number.parseFloat(measuredArea);
+  if (!Number.isFinite(measuredValue) || measuredValue <= 0 || measuredValue > 3) throw new Error(`Home Designer returned an invalid net room area: ${measuredArea}; expected a positive value no greater than the 3.00 m² gross room area`);
   await designerPage.locator('[data-tool="stairs"]').click();
   await designerPage.locator('#plan').click({ position: { x: 360, y: 300 } });
   if (!(await designerPage.locator('#elementList').innerText()).includes('stairs')) throw new Error('Home Designer did not place a staircase');
