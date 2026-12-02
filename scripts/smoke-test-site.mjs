@@ -157,12 +157,13 @@ try {
   await designerPage.locator('#plan').click({ position: { x: 280, y: 252 } });
   if (!(await designerPage.locator('#elementList').innerText()).includes('Bedroom')) throw new Error('Home Designer did not place a room label on the first floor');
   await designerPage.locator('#gridSize').selectOption('0.5');
+  const areaBeforeRoom = Number.parseFloat((await designerPage.locator('#area').innerText()).replace(/[^0-9.]/g, ''));
   await designerPage.locator('[data-tool="roomBoundary"]').click();
   await designerPage.locator('#plan').click({ position: { x: 168, y: 168 } });
   await designerPage.locator('#plan').click({ position: { x: 280, y: 252 } });
   const measuredArea = (await designerPage.locator('#area').innerText()).trim();
-  const measuredValue = Number.parseFloat(measuredArea);
-  if (!Number.isFinite(measuredValue) || measuredValue <= 0 || measuredValue > 3) throw new Error(`Home Designer returned an invalid net room area: ${measuredArea}; expected a positive value no greater than the 3.00 m² gross room area`);
+  const measuredValue = Number.parseFloat(measuredArea.replace(/[^0-9.]/g, ''));
+  if (!Number.isFinite(measuredValue) || !Number.isFinite(areaBeforeRoom) || measuredValue <= areaBeforeRoom) throw new Error(`Home Designer did not add the newly drawn room to the net area total: before=${areaBeforeRoom}, after=${measuredArea}`);
   await designerPage.locator('[data-tool="stairs"]').click();
   await designerPage.locator('#plan').click({ position: { x: 360, y: 300 } });
   if (!(await designerPage.locator('#elementList').innerText()).includes('stairs')) throw new Error('Home Designer did not place a staircase');
