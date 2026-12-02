@@ -9,7 +9,7 @@
     const walls=items.filter(i=>i.type==='wall');
     walls.forEach(w=>{if(!w.id)w.id=uid();});
     items.forEach(it=>{if(it.type==='door'||it.type==='window'){
-      const wall=it.wallId?walls.find(w=>w.id===it.wallId):walls[it.wallIndex];
+      const wall=it.wallId?walls.find(w=>w.id===it.wallId):items[it.wallIndex];
       if(wall){it.wallId=wall.id;const dx=wall.x2-wall.x,dy=wall.y2-wall.y,len2=dx*dx+dy*dy;
         if(len2>EPS){it.t=Math.max(0,Math.min(1,((it.x-wall.x)*dx+(it.y-wall.y)*dy)/len2));it.x=wall.x+dx*it.t;it.y=wall.y+dy*it.t;it.wallIndex=items.indexOf(wall);}
       }else{delete it.wallId;it.unhosted=true;delete it.wallIndex;}
