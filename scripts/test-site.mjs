@@ -109,3 +109,14 @@ const stairProject = architecture.buildProject({
   'First floor': squareWalls.slice(0, 4)
 }, 1, 150);
 assert.equal(stairProject.levels['First floor'].metrics.voidAreaSqm, 4, 'A staircase void must be deducted from its destination floor');
+
+const movedWall = { type: 'wall', x: 0, y: 0, x2: 10, y2: 0 };
+const anchoredDoor = { type: 'door', x: 2, y: 0, width: 1, height: 2.1, wallIndex: 0 };
+const anchorItems = [movedWall, anchoredDoor];
+architecture.sync(anchorItems);
+const originalDoorT = anchoredDoor.t;
+movedWall.x = 5;
+movedWall.x2 = 15;
+architecture.sync(anchorItems);
+assert.equal(anchoredDoor.t, originalDoorT, 'A hosted opening should preserve its normalized wall position when the wall moves');
+assert.equal(anchoredDoor.x, 7, 'A hosted opening should follow its moved wall at the preserved normalized position');
