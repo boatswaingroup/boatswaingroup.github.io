@@ -199,6 +199,10 @@ try:
     # Move the playhead back near the start so a fast CI frame cannot finish the animation before pause is asserted.
     driver.execute_script("""const slider=document.getElementById('animationTimeline');slider.value='10';slider.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('animationSpeed').value='0.5';document.getElementById('animationSpeed').dispatchEvent(new Event('change',{bubbles:true}));""")
     play_button = driver.find_element(By.ID, "animationPlayBtn")
+    # The timeline may already be paused if the first animation completed during keyframe capture.
+    if play_button.text != "Pause":
+        play_button.click()
+        wait.until(lambda d: d.find_element(By.ID, "animationPlayBtn").text == "Pause")
     play_button.click()
     assert play_button.text == "Play", "Timeline playback should pause"
     play_button.click()
