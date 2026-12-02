@@ -1,0 +1,26 @@
+name: Home Designer browser geometry tests
+on:
+  pull_request:
+    paths:
+      - 'architectural-model.js'
+      - 'home-designer.html'
+      - 'scripts/test-home-designer-browser.mjs'
+      - '.github/workflows/home-designer-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser-geometry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install browser test dependency
+        run: npm install --no-save playwright@1.56.1
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run real-browser geometry and interaction tests
+        run: node scripts/test-home-designer-browser.mjs
