@@ -171,7 +171,7 @@ try {
   await designerPage.locator('#walkViewBtn').click();
   if (!(await designerPage.locator('#walkView').isVisible())) throw new Error('Home Designer 3D walkthrough view did not open');
   await designerPage.close();
-  console.log('Browser smoke test passed: catalogue, property detail, payment planner, customer statement, account recovery and Home Designer floor-plan workflow.'); catalogue, property detail, payment planner, customer statement, forgot-password request and reset-link completion.');
+  console.log('Browser smoke test passed: catalogue, property detail, payment planner, customer statement, account recovery, measured room areas, stair placement and Home Designer walkthrough.');
 } finally {
   await browser.close();
 }
