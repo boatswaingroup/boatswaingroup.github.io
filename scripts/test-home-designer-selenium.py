@@ -146,14 +146,30 @@ try:
     """, canvas)
     assert driver.find_element(By.ID, "wallCount").text == "1", "Canvas wall placement should work"
 
-    # Exercise the new 3D build-animation action in a real browser.
+    # Exercise the 3D animation studio, timeline and camera path in a real browser.
     animation_button = driver.find_element(By.ID, "start3dAnimation")
     assert animation_button.is_displayed() and animation_button.is_enabled(), "3D animation action should be available"
     animation_button.click()
     assert driver.find_element(By.ID, "walkView").is_displayed(), "Starting animation should switch to the 3D view"
     status = driver.find_element(By.ID, "animationStatus")
-    assert "Building animation started" in status.text, "Animation should report that the build sequence started"
+    wait.until(lambda d: "3D build animation" in d.find_element(By.ID, "animationStatus").text)
+    driver.find_element(By.ID, "addCameraKeyframeBtn").click()
+    assert "1 keyframe" in driver.find_element(By.ID, "cameraKeyframeSummary").text, "Camera keyframe should be recorded"
+    driver.execute_script("""
+      const slider=document.getElementById('animationTimeline');
+      slider.value='50';
+      slider.dispatchEvent(new Event('input',{bubbles:true}));
+    """)
+    driver.find_element(By.ID, "addCameraKeyframeBtn").click()
+    assert "2 keyframes" in driver.find_element(By.ID, "cameraKeyframeSummary").text, "Second camera keyframe should extend the camera path"
+    play_button = driver.find_element(By.ID, "animationPlayBtn")
+    play_button.click()
+    assert play_button.text == "Play", "Timeline playback should pause"
+    play_button.click()
+    assert play_button.text == "Pause", "Timeline playback should resume"
     wait.until(lambda d: "3D build animation complete" in d.find_element(By.ID, "animationStatus").text)
+    driver.find_element(By.ID, "clearCameraKeyframesBtn").click()
+    assert "no keyframes" in driver.find_element(By.ID, "cameraKeyframeSummary").text, "Camera path should be clearable"
 
     driver.set_window_size(390, 844)
     assert driver.find_element(By.ID, "plan").is_displayed(), "2D canvas should remain visible on mobile"
