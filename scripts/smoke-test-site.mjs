@@ -156,6 +156,7 @@ try {
   await designerPage.locator('[data-room="Bedroom"]').click();
   await designerPage.locator('#plan').click({ position: { x: 280, y: 252 } });
   if (!(await designerPage.locator('#elementList').innerText()).includes('Bedroom')) throw new Error('Home Designer did not place a room label on the first floor');
+  await designerPage.locator('#gridSize').selectOption('0.5');
   await designerPage.locator('[data-tool="roomBoundary"]').click();
   await designerPage.locator('#plan').click({ position: { x: 168, y: 168 } });
   await designerPage.locator('#plan').click({ position: { x: 280, y: 252 } });
