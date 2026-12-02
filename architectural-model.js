@@ -33,6 +33,13 @@
     for(const [wallId,list] of byWall){list.sort((a,b)=>a.from-b.from);for(let i=1;i<list.length;i++)if(list[i].from<list[i-1].to-EPS){list[i].valid=false;list[i-1].valid=false;issues.push({code:'OPENING_OVERLAP',wallId,elements:[list[i-1].id,list[i].id],message:'Openings overlap on the same wall.'});}}
     return {openings,issues};
   }
+  function convexHull(points){const pts=[...new Map(points.map(p=>[key(p),p])).values()].sort((a,b)=>a.x-b.x||a.y-b.y);if(pts.length<=2)return pts;const half=[];for(const p of pts){while(half.length>=2&&cross(half[half.length-2],half[half.length-1],p)<=EPS)half.pop();half.push(p);}const lower=half.slice();half.length=0;for(let i=pts.length-1;i>=0;i--){const p=pts[i];while(half.length>=2&&cross(half[half.length-2],half[half.length-1],p)<=EPS)half.pop();half.push(p);}half.pop();lower.pop();return lower.concat(half);}
+  function miterPatch(node,graphNodes,thickness){const half=thickness/2,neighbors=node.edges.map(id=>graphNodes.find(n=>n.key===id)).filter(Boolean),dirs=neighbors.map(n=>{const dx=n.x-node.x,dy=n.y-node.y,len=Math.hypot(dx,dy)||1;return {x:dx/len,y:dy/len};}),points=[];
+    const intersect=(p,d,q,e)=>{const den=d.x*e.y-d.y*e.x;if(Math.abs(den)<EPS)return null;const t=((q.x-p.x)*e.y-(q.y-p.y)*e.x)/den;return {x:p.x+t*d.x,y:p.y+t*d.y};};
+    for(let i=0;i<dirs.length;i++)for(let j=i+1;j<dirs.length;j++)for(const a of [-1,1])for(const b of [-1,1]){const d=dirs[i],e=dirs[j],n1={x:-d.y*a,y:d.x*a},n2={x:-e.y*b,y:e.x*b},p={x:node.x+n1.x*half,y:node.y+n1.y*half},q={x:node.x+n2.x*half,y:node.y+n2.y*half},hit=intersect(p,d,q,e);if(hit&&Math.hypot(hit.x-node.x,hit.y-node.y)<=half*4)points.push(hit);}
+    dirs.forEach(d=>{points.push({x:node.x-d.y*half,y:node.y+d.x*half},{x:node.x+d.y*half,y:node.y-d.x*half});});
+    return convexHull(points);
+  }
   function wallGeometry(walls,thickness,graphNodes=[]){
     const half=thickness/2,nodes=new Map();
     walls.forEach(w=>{for(const p of [{x:w.x,y:w.y},{x:w.x2,y:w.y2}]){const k=key(p),n=nodes.get(k)||{x:p.x,y:p.y,degree:0,incident:[]};n.degree++;n.incident.push(w.id);nodes.set(k,n);}});
@@ -40,7 +47,7 @@
       const polygon=[{x:w.x+nx,y:w.y+ny},{x:w.x2+nx,y:w.y2+ny},{x:w.x2-nx,y:w.y2-ny},{x:w.x-nx,y:w.y-ny}];
       return {wallId:w.id,length:len,centerline:{start:{x:w.x,y:w.y},end:{x:w.x2,y:w.y2}},polygon};
     });
-    const joins=graphNodes.filter(n=>n.edges.length>1).map(n=>({nodeId:n.key,kind:n.edges.length===2?'corner-or-through':'junction',degree:n.edges.length,polygon:rectPoints(n.x,n.y,thickness,thickness)}));
+    const joins=graphNodes.filter(n=>n.edges.length>1).map(n=>({nodeId:n.key,kind:n.edges.length===2?'mitered-corner-or-through':'mitered-junction',degree:n.edges.length,polygon:miterPatch(n,graphNodes,thickness)})).filter(j=>j.polygon.length>=3);
     return {thickness,segments,joins,nodes:[...nodes.entries()].map(([id,n])=>({id,x:n.x,y:n.y,degree:n.degree}))};
   }
   function buildModel(items,gridMetres=1,thicknessMm=150,wallHeightMetres=3){
