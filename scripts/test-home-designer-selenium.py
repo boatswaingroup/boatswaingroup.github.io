@@ -39,7 +39,7 @@ def write_minimal_glb(path: Path):
     }
     json_chunk = json.dumps(document, separators=(",", ":")).encode("utf-8")
     json_chunk += b" " * ((4 - len(json_chunk) % 4) % 4)
-    binary += b"\\0" * ((4 - len(binary) % 4) % 4)
+    binary += b"\0" * ((4 - len(binary) % 4) % 4)
     total = 12 + 8 + len(json_chunk) + 8 + len(binary)
     path.write_bytes(
         b"glTF" + struct.pack("<II", 2, total)
