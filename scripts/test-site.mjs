@@ -52,9 +52,12 @@ assert.ok(html.includes('Not currently open for payment'), 'Coming-soon listing 
 assert.ok(html.includes('This website does not store the form'), 'Form data handling must be disclosed');
 console.log('Boatswain static-site checks passed: six property cards, enquiry handoff, contact details and disclosures.');
 
+const clipperSource = await fs.readFile(new URL('../vendor/clipper-lib-6.4.2.js', import.meta.url), 'utf8');
 const architectureSource = await fs.readFile(new URL('../architectural-model.js', import.meta.url), 'utf8');
 const architectureWindow = { dispatchEvent() {} };
-runInNewContext(architectureSource, { window: architectureWindow, globalThis: architectureWindow, Math, Date, Event: class { constructor(type) { this.type = type; } } });
+const architectureSandbox = { window: architectureWindow, globalThis: architectureWindow, Math, Date, document: {}, navigator: { userAgent: 'Node.js test', appName: 'Netscape' }, Event: class { constructor(type) { this.type = type; } } };
+runInNewContext(clipperSource + '\n' + architectureSource, architectureSandbox);
+assert.equal(architectureWindow.ClipperLib?.version, '6.4.2.2', 'The pinned ClipperLib engine must initialise in the test runtime');
 const architecture = architectureWindow.BoatswainArchitecture;
 assert.ok(architecture, 'Connected architectural model must initialise');
 const squareWalls = [
@@ -80,7 +83,9 @@ const cornerModel = architecture.buildModel([
   { type: 'wall', x: 8, y: 0, x2: 8, y2: 8 }
 ], 1, 200);
 assert.equal(cornerModel.wallGeometry.joins.length, 1, 'An L corner should produce one connected wall join');
-assert.equal(cornerModel.wallGeometry.joins[0].kind, 'mitered-corner-or-through', 'An L corner should use a mitered join patch');
+assert.equal(cornerModel.wallGeometry.joins[0].kind, 'mitered-corner-or-through', 'An L corner should retain its topology join marker');
+assert.equal(cornerModel.wallGeometry.engine, 'clipper-lib-6.4.2', 'Wall footprints must use the polygon offset/union engine');
+assert.ok(cornerModel.wallGeometry.unionPaths?.length, 'Connected wall footprints must be boolean-unioned');
 assert.ok(cornerModel.wallGeometry.joins[0].polygon.length >= 3, 'A wall join must have a renderable polygon');
 const openingModel = architecture.buildModel([
   { type: 'wall', x: 0, y: 0, x2: 3, y2: 0 },
@@ -109,6 +114,26 @@ const stairProject = architecture.buildProject({
   'First floor': squareWalls.slice(0, 4)
 }, 1, 150);
 assert.equal(stairProject.levels['First floor'].metrics.voidAreaSqm, 4, 'A staircase void must be deducted from its destination floor');
+
+
+const adjacentRoomModel = architecture.buildModel([
+  ...squareWalls.slice(0, 4),
+  { type: 'wall', x: 5, y: 0, x2: 5, y2: 10 }
+], 1, 150);
+assert.equal(adjacentRoomModel.metrics.enclosedRoomCount, 2, 'A shared partition should preserve two adjacent rooms');
+assert.equal(adjacentRoomModel.metrics.grossFloorAreaSqm, 100, 'Adjacent room polygons should be unioned without double-counting');
+const explicitConcaveModel = architecture.buildModel([
+  { type: 'roomPolygon', points: [{x:0,y:0},{x:6,y:0},{x:6,y:2},{x:2,y:2},{x:2,y:6},{x:0,y:6}] },
+  { type: 'shaft', x: .5, y: .5, x2: 1.5, y2: 1.5 }
+], 1, 150);
+assert.equal(explicitConcaveModel.metrics.grossFloorAreaSqm, 20, 'An explicit concave room polygon should be included in the floor region');
+assert.equal(explicitConcaveModel.metrics.voidAreaSqm, 1, 'A contained shaft should be deducted from an explicit polygon room');
+const overlappingVoids = architecture.buildModel([
+  ...squareWalls.slice(0, 4),
+  { type: 'shaft', x: 2, y: 2, x2: 4, y2: 4 },
+  { type: 'shaft', x: 3, y: 2, x2: 5, y2: 4 }
+], 1, 150);
+assert.equal(overlappingVoids.metrics.voidAreaSqm, 6, 'Overlapping shafts must be unioned before area deduction');
 
 const movedWall = { type: 'wall', x: 0, y: 0, x2: 10, y2: 0 };
 const anchoredDoor = { type: 'door', x: 2, y: 0, width: 1, height: 2.1, wallIndex: 0 };
