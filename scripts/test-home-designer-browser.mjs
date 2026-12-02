@@ -40,7 +40,7 @@ try {
       {type:'wall',x:0,y:0,x2:4,y2:0},{type:'wall',x:4,y:0,x2:4,y2:4}
     ], 1, 200);
     const lRoom = A.buildModel(concave, 1, 200);
-    const twoRooms = A.buildModel([...square, {type:'wall',x:5,y:0,x2:5,y2:10}],1,150);\n    const voids = A.buildModel([...square,
+    const twoRooms = A.buildModel([...square, {type:'wall',x:5,y:0,x2:5,y2:10}],1,150);\n    const explicitConcave = A.buildModel([{type:'roomPolygon',points:[{x:0,y:0},{x:6,y:0},{x:6,y:2},{x:2,y:2},{x:2,y:6},{x:0,y:6}]},{type:'shaft',x:.5,y:.5,x2:1.5,y2:1.5}],1,150);\n    const voids = A.buildModel([...square,
       {type:'shaft',x:2,y:2,x2:4,y2:4},
       {type:'shaft',x:3,y:2,x2:5,y2:4}
     ], 1, 150);
@@ -52,7 +52,7 @@ try {
     return {
       engine:lJoin.wallGeometry.engine,
       unionPaths:lJoin.wallGeometry.unionPaths?.length || 0,
-      concaveArea:lRoom.rooms.reduce((n,r)=>n+r.areaSqm,0),\n      adjacentRoomCount:twoRooms.metrics.enclosedRoomCount,\n      adjacentGrossArea:twoRooms.metrics.grossFloorAreaSqm,
+      concaveArea:lRoom.rooms.reduce((n,r)=>n+r.areaSqm,0),\n      adjacentRoomCount:twoRooms.metrics.enclosedRoomCount,\n      adjacentGrossArea:twoRooms.metrics.grossFloorAreaSqm,\n      explicitConcaveArea:explicitConcave.metrics.grossFloorAreaSqm,\n      explicitRoomVoidArea:explicitConcave.metrics.voidAreaSqm,
       voidArea:voids.metrics.voidAreaSqm,
       partialVoidArea:partialVoid.metrics.voidAreaSqm,
       partialVoidIssue:partialVoid.issues.some(i=>i.code==='VOID_OUTSIDE_ROOM'),
@@ -60,7 +60,7 @@ try {
     };
   });
   assert.equal(results.engine, 'clipper-lib-6.4.2', 'The real polygon offset/union engine must load in the browser');
-  assert.ok(results.unionPaths > 0, 'Connected wall paths must be boolean-unioned');\n  assert.equal(results.adjacentRoomCount, 2, 'A shared partition must preserve both adjacent rooms');\n  assert.equal(results.adjacentGrossArea, 100, 'Adjacent room polygons must be unioned without double-counting the shared boundary');
+  assert.ok(results.unionPaths > 0, 'Connected wall paths must be boolean-unioned');\n  assert.equal(results.adjacentRoomCount, 2, 'A shared partition must preserve both adjacent rooms');\n  assert.equal(results.adjacentGrossArea, 100, 'Adjacent room polygons must be unioned without double-counting the shared boundary');\n  assert.equal(results.explicitConcaveArea, 20, 'An explicitly drawn concave room polygon must enter the floor-area union');\n  assert.equal(results.explicitRoomVoidArea, 1, 'A shaft inside an explicitly drawn irregular room must be deducted');
   assert.equal(results.concaveArea, 20, 'Concave L-shaped room area must be preserved');
   assert.equal(results.voidArea, 6, 'Overlapping shafts must be unioned before floor deduction');
   assert.equal(results.partialVoidArea, 0, 'A partly external void must not be deducted');
