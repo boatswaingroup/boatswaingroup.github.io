@@ -3,9 +3,11 @@
 The public site links to `home-designer.html`, a responsive concept-planning workspace.
 
 ## Implemented in this upgrade
-- Grid-based 2D concept plans with wall segments, doors, windows, room labels, measured rectangular room boundaries, stairs and selectable furniture markers.
+- Grid-based 2D plans with wall segments, attached door/window openings, room labels, rectangular and arbitrary polygon room boundaries, stairs and selectable furniture.
+- Polygon room area uses the shoelace formula in grid coordinates; furniture can be selected, dragged and rotated in 15-degree increments.
+- Doors and windows snap to nearby wall segments and become gaps in the 3D wall mesh, with fitted door leaves and glazed window assemblies.
 - Room area is calculated from the two-corner room boundary and the selected metre-per-grid scale, to two decimal places. Wall lengths are labelled in metres.
-- Configurable wall height and thickness, gable/flat/hip roof concepts, and a more detailed Three.js model with floor slabs, room pads, furniture blocks and stair treads.
+- Configurable wall height and thickness, gable/flat roof concepts, selectable interior wall/floor finishes, a Three.js interior preview, connected stair flights with matching upper-floor slab openings, furniture blocks and WASD walk mode.
 - Independent Ground, First and Second floor plan layers. Each level retains its own element list when switching.
 - Undo, remove, clear and zoom controls; browser-local draft save; JSON design and CSV estimate export.
 - A lightweight Three.js walkthrough preview that stacks the saved floor layers and supports orbit and zoom.
@@ -27,12 +29,12 @@ The migration is additive. It creates new design tables and relations without ch
 - The 3D view now includes scaled walls, room pads, stair treads, furniture blocks and selectable roof concepts. It remains a conceptual model, not a detailed BIM model, structural simulation or surveyed building.
 - Cloud saving requires the API URL, a valid customer sign-in session and an operational database. The production/staging API must be configured and the additive migration applied before this feature can be used by customers.
 - The browser-local draft is still available independently of cloud sync.
-- Doors and windows are still represented as surface markers rather than true wall openings. Stairs are conceptual treads, not code-checked stair geometry. Roof forms are visual concepts, not engineered roof framing.
+- Door/window openings are created only when placed close enough to an existing wall; unattached markers remain visual objects. Stair flights and openings are conceptual and not code-checked. Walk mode is basic keyboard navigation without collision detection. Roof forms are visual concepts, not engineered roof framing.
 - No customer construction milestone approvals, contractor procurement, payment initiation or receipts are enabled by this feature.
 
 ## Next engineering stages
-1. Arbitrary room polygons, snapping and wall-junction cleanup; subtract wall thickness, voids and stairwell openings from net floor area.
-2. Detailed 3D components, staircases, roof, windows/doors as openings, materials and reviewed CC0/licensed assets.
+1. Wall-network topology, robust snapping and junction cleanup; subtract wall thickness, voids, stairwells and overlapping spaces from net floor area.
+2. Parametric door/window sizes, collision-aware first-person walkthrough, detailed furniture assets and reviewed CC0/licensed material libraries.
 3. Quantity-surveyor-reviewed BOQ line items, region/date price sources, labour/material breakdown and versioned estimate approvals.
 4. Customer project milestones, progress evidence and permission-controlled document sharing.
 
