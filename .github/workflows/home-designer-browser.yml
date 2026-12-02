@@ -1,4 +1,4 @@
-name: Home Designer browser geometry tests
+name: Home Designer Selenium Chromium geometry tests
 on:
   push:
     branches: [codex/boatswain-experience-upgrade]
@@ -6,32 +6,42 @@ on:
       - 'architectural-model.js'
       - 'vendor/clipper-lib-6.4.2.js'
       - 'home-designer.html'
-      - 'scripts/test-home-designer-browser.mjs'
+      - 'scripts/test-home-designer-selenium.py'
       - 'scripts/test-site.mjs'
       - '.github/workflows/home-designer-browser.yml'
   pull_request:
     paths:
       - 'architectural-model.js'
+      - 'vendor/clipper-lib-6.4.2.js'
       - 'home-designer.html'
-      - 'scripts/test-home-designer-browser.mjs'
+      - 'scripts/test-home-designer-selenium.py'
+      - 'scripts/test-site.mjs'
       - '.github/workflows/home-designer-browser.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  browser-geometry:
+  selenium-chromium-geometry:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install browser test dependency
-        run: npm install --no-save playwright@1.56.1
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Google Chrome
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+      - name: Install Selenium
+        run: python -m pip install --upgrade selenium
       - name: Run Clipper-backed model and static assertions
         run: node scripts/test-site.mjs
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
-      - name: Run real-browser geometry and interaction tests
-        run: node scripts/test-home-designer-browser.mjs
+      - name: Run real Chromium geometry and interaction tests with Selenium
+        run: python scripts/test-home-designer-selenium.py
