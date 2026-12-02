@@ -4,6 +4,7 @@ on:
     branches: [codex/boatswain-experience-upgrade]
     paths:
       - 'architectural-model.js'
+      - 'vendor/clipper-lib-6.4.2.js'
       - 'home-designer.html'
       - 'scripts/test-home-designer-browser.mjs'
       - '.github/workflows/home-designer-browser.yml'
