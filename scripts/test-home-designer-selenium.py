@@ -35,14 +35,14 @@ driver = None
 try:
     driver = webdriver.Chrome(options=options)
     browser_errors = []
-    driver.execute_script("""
+    driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": """
       window.addEventListener('error', e => {
         (window.__browserErrors ||= []).push(e.message || String(e.error));
       });
       window.addEventListener('unhandledrejection', e => {
         (window.__browserErrors ||= []).push(String(e.reason));
       });
-    """)
+    """})
     driver.get("http://127.0.0.1:4173/home-designer.html")
     wait = WebDriverWait(driver, 30)
     wait.until(lambda d: d.execute_script(
