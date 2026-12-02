@@ -219,7 +219,7 @@ try:
     driver.find_element(By.ID, "assetX").send_keys("2")
 
     driver.set_window_size(390, 844)
-    assert driver.find_element(By.ID, "plan").is_displayed(), "2D canvas should remain visible on mobile"
+    assert driver.find_element(By.ID, "house3d").is_displayed(), "3D canvas should remain visible on mobile"
     mobile_overflow = driver.execute_script("return document.documentElement.scrollWidth > window.innerWidth + 1")
     assert not mobile_overflow, "Mobile layout should not introduce horizontal page overflow"
     browser_errors = driver.execute_script("return window.__browserErrors || []")
