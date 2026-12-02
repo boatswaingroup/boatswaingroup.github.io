@@ -196,6 +196,8 @@ try:
     """)
     driver.find_element(By.ID, "addCameraKeyframeBtn").click()
     assert "2 keyframes" in driver.find_element(By.ID, "cameraKeyframeSummary").text, "Second camera keyframe should extend the camera path"
+    # Move the playhead back near the start so a fast CI frame cannot finish the animation before pause is asserted.
+    driver.execute_script("""const slider=document.getElementById('animationTimeline');slider.value='10';slider.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('animationSpeed').value='0.5';document.getElementById('animationSpeed').dispatchEvent(new Event('change',{bubbles:true}));""")
     play_button = driver.find_element(By.ID, "animationPlayBtn")
     play_button.click()
     assert play_button.text == "Play", "Timeline playback should pause"
