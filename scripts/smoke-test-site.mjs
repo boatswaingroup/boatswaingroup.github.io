@@ -175,6 +175,11 @@ try {
   await designerPage.locator('#plan').click({position:{x:420,y:280}});
   if (await designerPage.locator('#rotateBtn').isDisabled()) throw new Error('Furniture selection did not enable rotation');
   await designerPage.locator('#rotateBtn').click();
+  const planBox = await designerPage.locator('#plan').boundingBox();
+  await designerPage.mouse.move(planBox.x + 420, planBox.y + 280);
+  await designerPage.mouse.down();
+  await designerPage.mouse.move(planBox.x + 448, planBox.y + 280);
+  await designerPage.mouse.up();
   await designerPage.locator('#level').selectOption('Ground floor');
   await designerPage.locator('[data-tool="door"]').click();
   await designerPage.locator('#plan').click({position:{x:196,y:140}});
@@ -182,6 +187,7 @@ try {
   await designerPage.locator('#wallFinish').selectOption('sage');
   await designerPage.locator('#floorFinish').selectOption('tile');
   await designerPage.locator('#roofStyle').selectOption('flat');
+  await designerPage.locator('#level').selectOption('First floor');
   await designerPage.locator('#saveBtn').click();
   await designerPage.reload();
   if (!(await designerPage.locator('#elementList').innerText()).includes('Bedroom')) throw new Error('Home Designer did not restore the saved floor-level draft');
