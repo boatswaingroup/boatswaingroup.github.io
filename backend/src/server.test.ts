@@ -158,7 +158,7 @@ describe('Boatswain Property API', () => {
   });
 
   it('stores versioned design projects per customer and creates an indicative estimate', async () => {
-    const body = { title: 'Test family home', description: 'A concept design', document: { schemaVersion: 1, level: 'Ground floor', items: [{ type: 'wall', x: 1, y: 1, x2: 4, y2: 1 }] } };
+    const body = { title: 'Test family home', description: 'A concept design', document: { schemaVersion: 3, level: 'Ground floor', gridMetres: 1, items: [{ type: 'wall', id: 'ground-wall', x: 1, y: 1, x2: 4, y2: 1 }], floors: { 'Ground floor': [{ type: 'wall', id: 'ground-wall', x: 1, y: 1, x2: 4, y2: 1 }], 'First floor': [{ type: 'wall', id: 'first-wall', x: 1, y: 1, x2: 4, y2: 1 }, { type: 'stairwell', id: 'first-stair-void', x: 2, y: 2, x2: 3, y2: 6 }] }, architecture: { schemaVersion: 2, levels: { 'Ground floor': { metrics: { grossFloorAreaSqm: 100, voidAreaSqm: 0 } }, 'First floor': { metrics: { grossFloorAreaSqm: 100, voidAreaSqm: 4 } } } } } };
     expect((await request(app).post('/api/me/design-projects').send(body)).status).toBe(401);
     const created = await request(app).post('/api/me/design-projects').set('Authorization', `Bearer ${customerToken}`).send(body);
     expect(created.status).toBe(201);
@@ -172,6 +172,7 @@ describe('Boatswain Property API', () => {
       .send({ ...body, title: 'Updated family home', document: { ...body.document, level: 'First floor' } });
     expect(updated.status).toBe(200);
     expect(updated.body.versionNumber).toBe(2);
+    expect((await request(app).put(`/api/me/design-projects/${id}`).set('Authorization', `Bearer ${secondCustomerToken}`).send(body)).status).toBe(404);
     const estimate = await request(app).post(`/api/me/design-projects/${id}/estimates`).set('Authorization', `Bearer ${customerToken}`)
       .send({ floorAreaSqm: 120, rateNairaPerSqm: 250000, contingencyPercent: 10, assumptions: { source: 'customer-entered scenario' } });
     expect(estimate.status).toBe(201);
@@ -184,6 +185,9 @@ describe('Boatswain Property API', () => {
     expect(decimalEstimate.body.estimate.totalEstimateKobo).toBe('3313750000');
     const loaded = await request(app).get(`/api/me/design-projects/${id}`).set('Authorization', `Bearer ${customerToken}`);
     expect(loaded.body.project.versions).toHaveLength(2);
+    expect(loaded.body.project.versions[0].document.floors['First floor'][1].type).toBe('stairwell');
+    expect(loaded.body.project.versions[0].document.architecture.levels['First floor'].metrics.voidAreaSqm).toBe(4);
+    expect(loaded.body.project.versions[1].document.level).toBe('Ground floor');
     expect(loaded.body.project.estimates).toHaveLength(2);
     expect(loaded.body.project.estimates.map((item: { floorAreaSqm: string }) => Number(item.floorAreaSqm)).sort((a: number, b: number) => a - b)).toEqual([120, 120.5]);
   });
