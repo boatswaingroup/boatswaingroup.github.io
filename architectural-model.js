@@ -18,6 +18,23 @@
     return items;
   }
   const polygonArea=pts=>Math.abs(area(pts));
+  function segmentIntersection(a,b,c,d){
+    const orient=(p,q,r)=>cross(p,q,r);
+    const on=(p,q,r)=>Math.abs(orient(p,q,r))<=EPS&&q.x>=Math.min(p.x,r.x)-EPS&&q.x<=Math.max(p.x,r.x)+EPS&&q.y>=Math.min(p.y,r.y)-EPS&&q.y<=Math.max(p.y,r.y)+EPS;
+    const o1=orient(a,b,c),o2=orient(a,b,d),o3=orient(c,d,a),o4=orient(c,d,b);
+    return (o1>EPS&&o2< -EPS||o1< -EPS&&o2>EPS)&&(o3>EPS&&o4< -EPS||o3< -EPS&&o4>EPS)||on(a,c,b)||on(a,d,b)||on(c,a,d)||on(c,b,d);
+  }
+  function validatePolygon(points){
+    if(!Array.isArray(points)||points.length<3)return 'POLYGON_TOO_FEW_POINTS';
+    if(points.some(p=>!Number.isFinite(Number(p?.x))||!Number.isFinite(Number(p?.y))))return 'POLYGON_NON_FINITE_COORDINATE';
+    for(let i=0;i<points.length;i++)if(Math.hypot(points[i].x-points[(i+1)%points.length].x,points[i].y-points[(i+1)%points.length].y)<=EPS)return 'POLYGON_DUPLICATE_ADJACENT_POINT';
+    if(polygonArea(points)<=EPS)return 'POLYGON_ZERO_AREA';
+    for(let i=0;i<points.length;i++)for(let j=i+1;j<points.length;j++){
+      if(j===i||j===(i+1)%points.length||i===(j+1)%points.length)continue;
+      if(segmentIntersection(points[i],points[(i+1)%points.length],points[j],points[(j+1)%points.length]))return 'POLYGON_SELF_INTERSECTION';
+    }
+    return null;
+  }
   const pointInPolygon=(p,pts)=>{let inside=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if(((a.y>p.y)!==(b.y>p.y))&&(p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x))inside=!inside;}return inside;};
   const rectPoints=(x,y,w,d)=>[{x:x-w/2,y:y-d/2},{x:x+w/2,y:y-d/2},{x:x+w/2,y:y+d/2},{x:x-w/2,y:y+d/2}];
   function openingBounds(items,walls,scale=1,wallHeight=3){
@@ -98,12 +115,13 @@
     }
     const scale=Number(gridMetres)||1,topology=openingBounds(items,walls,scale,Number(wallHeightMetres)||3),thickness=(Number(thicknessMm)||150)/1000/(Number(gridMetres)||1);
     const geometry=wallGeometry(walls,thickness,[...nodes.values()]);
-    const explicitRooms=items.filter(i=>i.type==='roomArea'||i.type==='roomPolygon').map(i=>{const pts=i.type==='roomPolygon'?(Array.isArray(i.points)?i.points:[]):rectPoints((Number(i.x)+Number(i.x2))/2,(Number(i.y)+Number(i.y2))/2,Math.abs(Number(i.x2)-Number(i.x)),Math.abs(Number(i.y2)-Number(i.y)));const a=polygonArea(pts);return {id:i.id||'room-'+key(pts[0]||{x:0,y:0}),points:pts,areaGridSq:a,centroid:pts.reduce((o,p)=>({x:o.x+p.x/Math.max(1,pts.length),y:o.y+p.y/Math.max(1,pts.length)}),{x:0,y:0}),source:'explicit-boundary'};}).filter(r=>r.points.length>=3&&r.areaGridSq>EPS);
+    const polygonIssues=[];
+    const explicitRooms=items.filter(i=>i.type==='roomArea'||i.type==='roomPolygon').map(i=>{const pts=i.type==='roomPolygon'?(Array.isArray(i.points)?i.points:[]):rectPoints((Number(i.x)+Number(i.x2))/2,(Number(i.y)+Number(i.y2))/2,Math.abs(Number(i.x2)-Number(i.x)),Math.abs(Number(i.y2)-Number(i.y)));const invalid=validatePolygon(pts),a=polygonArea(pts);if(invalid){polygonIssues.push({code:invalid,elementId:i.id||null,message:'Room boundary is invalid; close the polygon without crossing or repeating vertices.'});return null;}return {id:i.id||'room-'+key(pts[0]),points:pts,areaGridSq:a,centroid:pts.reduce((o,p)=>({x:o.x+p.x/Math.max(1,pts.length),y:o.y+p.y/Math.max(1,pts.length)}),{x:0,y:0}),source:'explicit-boundary'};}).filter(Boolean);
     const roomFaces=[...faces,...explicitRooms];
     const facePaths=roomFaces.map(r=>toClipperPath(r.points)),floorUnion=clipperAvailable()?clipperBoolean(facePaths,[],'union'):null;
     const gross=floorUnion?clipperArea(floorUnion)*scale*scale:roomFaces.reduce((sum,r)=>sum+r.areaGridSq,0)*scale*scale;
     const shaftItems=items.filter(i=>['shaft','stairwell','void'].includes(i.type));
-    const shaftRecords=shaftItems.map(i=>{const pts=Array.isArray(i.points)?i.points:rectPoints((Number(i.x)+Number(i.x2))/2,(Number(i.y)+Number(i.y2))/2,Math.abs(Number(i.x2)-Number(i.x)),Math.abs(Number(i.y2)-Number(i.y)));return {id:i.id||null,type:i.type,points:pts,areaSqm:polygonArea(pts)*scale*scale};});
+    const shaftRecords=shaftItems.map(i=>{const pts=Array.isArray(i.points)?i.points:rectPoints((Number(i.x)+Number(i.x2))/2,(Number(i.y)+Number(i.y2))/2,Math.abs(Number(i.x2)-Number(i.x)),Math.abs(Number(i.y2)-Number(i.y))),invalid=validatePolygon(pts);if(invalid)polygonIssues.push({code:'VOID_'+invalid,elementId:i.id||null,message:'Void boundary is invalid; it must be a closed, non-crossing polygon with distinct vertices.'});return {id:i.id||null,type:i.type,points:pts,areaSqm:polygonArea(pts)*scale*scale,valid:!invalid};}).filter(d=>d.valid);
     const deductions=[],voidIssues=[];
     for(const d of shaftRecords.filter(x=>x.areaSqm>0)){
       if(floorUnion){
@@ -121,7 +139,7 @@
     const roomPerimeters=roomFaces.reduce((sum,r)=>sum+r.points.reduce((v,p,i)=>v+Math.hypot(p.x-r.points[(i+1)%r.points.length].x,p.y-r.points[(i+1)%r.points.length].y),0),0)*scale;
     const internalAllowance=Math.min(netGross,roomPerimeters*(Number(thicknessMm)||150)/1000*.5);
     const net=Math.max(0,netGross-internalAllowance);
-    const issues=[...topology.issues,...voidIssues];
+    const issues=[...topology.issues,...polygonIssues,...voidIssues];
     return {schemaVersion:2,wallNodes:[...nodes.values()].map(({key,x,y})=>({id:key,x,y})),wallSegments:edges.map(e=>({wallId:e.wallId,startNodeId:e.a,endNodeId:e.b})),wallGeometry:geometry,rooms:roomFaces.map(r=>({...r,areaSqm:r.areaGridSq*scale*scale})),openings:topology.openings,voids:deductions.map(({path,...d})=>d),metrics:{grossFloorAreaSqm:gross,voidAreaSqm:voidArea,areaAfterVoidsSqm:netGross,estimatedInternalWallAllowanceSqm:internalAllowance,netFloorAreaSqm:net,connectedWallCount:walls.length,splitWallSegmentCount:edges.length,enclosedRoomCount:roomFaces.length,openingIssueCount:topology.issues.length,geometryEngine:geometry.engine},issues,limitations:[clipperAvailable()?'Wall thickness is offset with Clipper and wall footprints are boolean-unioned; this is still a 2D concept model, not a certified CAD/BIM deliverable.':'Clipper geometry engine is unavailable; displayed wall geometry and area fall back to conceptual calculations.','Opening widths are validated and reported; out-of-bounds or overlapping openings remain visible as issues and should be corrected.','Shaft and stairwell deductions use declared footprints; overlapping voids are unioned before deduction.','Internal wall allowance is an approximate perimeter-based allowance, not a certified net-area calculation.']};
   }
   function buildProject(floors,gridMetres=1,thicknessMm=150,wallHeightMetres=3){const source=floors||{},prepared={};for(const [name,list] of Object.entries(source)){prepared[name]=Array.isArray(list)?list.map(i=>({...i})):[];}for(const [from,list] of Object.entries(source)){for(const st of (Array.isArray(list)?list:[]).filter(i=>i.type==='stairs'&&i.targetFloor)){const target=st.targetFloor;if(!prepared[target])prepared[target]=[];const w=Number(st.width)||1,d=Number(st.run)||4.2;prepared[target].push({id:'stair-void-'+(st.id||from+'-'+st.x+'-'+st.y),type:'stairwell',x:st.x,y:st.y,x2:Number(st.x)+w,y2:Number(st.y)+d,sourceFloor:from});}}const byFloor={};for(const [name,items] of Object.entries(prepared))byFloor[name]=buildModel(items,gridMetres,thicknessMm,wallHeightMetres);return {schemaVersion:2,levels:byFloor,metrics:Object.entries(byFloor).reduce((a,[name,m])=>{a[name]=m.metrics;return a;},{})};}
