@@ -69,7 +69,7 @@ These are still conceptual geometry calculations. Wall joins are rendered as mit
 
 ## Polygon geometry engine (PR #29 follow-up)
 
-The Home Designer now loads the pinned ClipperLib 6.4.2 browser build. The connected model uses Clipper's integer-coordinate polygon offset and boolean operations to:
+The Home Designer now loads the pinned, locally vendored ClipperLib 6.4.2 browser build. The connected model uses Clipper's integer-coordinate polygon offset and boolean operations to:
 - offset each wall centreline to a thickness-aware footprint using miter joins and butt ends;
 - union overlapping wall footprints so connected corners, T-junctions and crossings form a single 2D wall region;
 - union enclosed room regions before calculating gross area;
