@@ -82,3 +82,8 @@ A Chromium Playwright workflow now runs real-browser checks for Clipper availabi
 ClipperLib is third-party software under the Boost Software License 1.0; see `docs/CLIPPER-LICENSE-NOTICE.md`.
 
 **Limitations remain:** no surveyed dimensions, certified area, code/structural checks, full BIM semantics, material/finish-face modelling, watertight 3D boolean solid, construction documents or professional sign-off. The estimated internal-wall allowance remains approximate.
+
+
+## Permanent measurement and engineering notice
+
+The Home Designer interface displays a persistent notice that its dimensions and floor areas are preliminary concept estimates only. They are not surveyed measurements, certified floor-area calculations, structural engineering, code approval or construction documents. A qualified architect, surveyor and engineer must verify the design, site dimensions and requirements before construction.
