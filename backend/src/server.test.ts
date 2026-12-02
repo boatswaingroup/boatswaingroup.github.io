@@ -157,6 +157,31 @@ describe('Boatswain Property API', () => {
     expect(otherPlans.body.paymentPlans).toHaveLength(0);
   });
 
+  it('stores versioned design projects per customer and creates an indicative estimate', async () => {
+    const body = { title: 'Test family home', description: 'A concept design', document: { schemaVersion: 1, level: 'Ground floor', items: [{ type: 'wall', x: 1, y: 1, x2: 4, y2: 1 }] } };
+    expect((await request(app).post('/api/me/design-projects').send(body)).status).toBe(401);
+    const created = await request(app).post('/api/me/design-projects').set('Authorization', `Bearer ${customerToken}`).send(body);
+    expect(created.status).toBe(201);
+    const id = created.body.project.id as string;
+    const ownList = await request(app).get('/api/me/design-projects').set('Authorization', `Bearer ${customerToken}`);
+    const otherList = await request(app).get('/api/me/design-projects').set('Authorization', `Bearer ${secondCustomerToken}`);
+    expect(ownList.body.projects.some((p: { id: string }) => p.id === id)).toBe(true);
+    expect(otherList.body.projects.some((p: { id: string }) => p.id === id)).toBe(false);
+    expect((await request(app).get(`/api/me/design-projects/${id}`).set('Authorization', `Bearer ${secondCustomerToken}`)).status).toBe(404);
+    const updated = await request(app).put(`/api/me/design-projects/${id}`).set('Authorization', `Bearer ${customerToken}`)
+      .send({ ...body, title: 'Updated family home', document: { ...body.document, level: 'First floor' } });
+    expect(updated.status).toBe(200);
+    expect(updated.body.versionNumber).toBe(2);
+    const estimate = await request(app).post(`/api/me/design-projects/${id}/estimates`).set('Authorization', `Bearer ${customerToken}`)
+      .send({ floorAreaSqm: 120, rateNairaPerSqm: 250000, contingencyPercent: 10, assumptions: { source: 'customer-entered scenario' } });
+    expect(estimate.status).toBe(201);
+    expect(estimate.body.estimate.baseAmountKobo).toBe('3000000000');
+    expect(estimate.body.estimate.totalEstimateKobo).toBe('3300000000');
+    const loaded = await request(app).get(`/api/me/design-projects/${id}`).set('Authorization', `Bearer ${customerToken}`);
+    expect(loaded.body.project.versions).toHaveLength(2);
+    expect(loaded.body.project.estimates).toHaveLength(1);
+  });
+
   it('releases expired plot holds when public inventory is read', async () => {
     const created = await prisma.plot.create({ data: {
       estateId, plotCode: 'TEST-EXPIRED', sizeSqm: 300, priceKobo: 350000000n
