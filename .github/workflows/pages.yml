@@ -29,6 +29,8 @@ jobs:
           cp index.html public-site/index.html
           cp home-designer.html public-site/home-designer.html
           cp architectural-model.js public-site/architectural-model.js
+          mkdir -p public-site/vendor
+          cp vendor/clipper-lib-6.4.2.js public-site/vendor/clipper-lib-6.4.2.js
           cp 404.html public-site/404.html
           touch public-site/.nojekyll
           test ! -e public-site/backend
