@@ -510,7 +510,7 @@ app.get('/api/me/design-projects', authenticate, asyncRoute(async (req, res) => 
     where: { customerId: req.user!.id },
     orderBy: { updatedAt: 'desc' },
     take: 100,
-    include: { _count: { select: { versions: true, estimates: true } }, estate: { select: { name: true, location: true } }, plot: { select: { plotCode: true } } }
+    include: { _count: { select: { versions: true, estimates: true, assets: true } }, estate: { select: { name: true, location: true } }, plot: { select: { plotCode: true } } }
   });
   return res.json({ projects });
 }));
@@ -540,6 +540,7 @@ app.get('/api/me/design-projects/:projectId', authenticate, asyncRoute(async (re
     where: { id: req.params.projectId, customerId: req.user!.id },
     include: {
       versions: { orderBy: { versionNumber: 'desc' }, take: 30 },
+      assets: { orderBy: { createdAt: 'desc' }, select: { id: true, fileName: true, mimeType: true, byteSize: true, checksum: true, createdAt: true } },
       estimates: { orderBy: { createdAt: 'desc' }, take: 30 },
       estate: { select: { name: true, location: true } },
       plot: { select: { plotCode: true, sizeSqm: true } }
@@ -551,6 +552,45 @@ app.get('/api/me/design-projects/:projectId', authenticate, asyncRoute(async (re
   })) } });
 }));
 
+
+const MAX_DESIGN_ASSET_BYTES = 15 * 1024 * 1024;
+const designAssetUpload = express.raw({ type: ['model/gltf-binary', 'application/octet-stream'], limit: MAX_DESIGN_ASSET_BYTES });
+function safeAssetFileName(value: string | undefined): string {
+  const name = (value || 'scene.glb').replace(/[\\/\\\\\u0000-\u001f]/g, '-').trim().slice(0, 180);
+  return name.toLowerCase().endsWith('.glb') ? name : name + '.glb';
+}
+app.get('/api/me/design-projects/:projectId/assets', authenticate, asyncRoute(async (req, res) => {
+  const project = await prisma.designProject.findFirst({ where: { id: req.params.projectId, customerId: req.user!.id }, select: { id: true } });
+  if (!project) return res.status(404).json({ error: 'Design project not found' });
+  const assets = await prisma.designAsset.findMany({ where: { projectId: project.id }, orderBy: { createdAt: 'desc' }, select: { id: true, fileName: true, mimeType: true, byteSize: true, checksum: true, createdAt: true } });
+  return res.json({ assets });
+}));
+app.post('/api/me/design-projects/:projectId/assets', authenticate, designAssetUpload, asyncRoute(async (req, res) => {
+  const project = await prisma.designProject.findFirst({ where: { id: req.params.projectId, customerId: req.user!.id }, select: { id: true } });
+  if (!project) return res.status(404).json({ error: 'Design project not found' });
+  if (!Buffer.isBuffer(req.body) || req.body.length < 12) return res.status(400).json({ error: 'Upload a valid binary GLB file.' });
+  if (req.body.length > MAX_DESIGN_ASSET_BYTES) return res.status(413).json({ error: 'GLB assets are limited to 15 MB each.' });
+  if (req.body.subarray(0, 4).toString('ascii') !== 'glTF') return res.status(415).json({ error: 'Only binary .glb assets are supported for customer cloud storage.' });
+  const checksum = createHash('sha256').update(req.body).digest('hex');
+  const existing = await prisma.designAsset.findFirst({ where: { projectId: project.id, checksum }, select: { id: true, fileName: true, mimeType: true, byteSize: true, checksum: true, createdAt: true } });
+  if (existing) return res.status(200).json({ asset: existing, reused: true });
+  const asset = await prisma.designAsset.create({ data: { projectId: project.id, fileName: safeAssetFileName(req.header('x-asset-filename') || undefined), mimeType: 'model/gltf-binary', byteSize: req.body.length, checksum, data: req.body }, select: { id: true, fileName: true, mimeType: true, byteSize: true, checksum: true, createdAt: true } });
+  return res.status(201).json({ asset, reused: false });
+}));
+app.get('/api/me/design-projects/:projectId/assets/:assetId/content', authenticate, asyncRoute(async (req, res) => {
+  const asset = await prisma.designAsset.findFirst({ where: { id: req.params.assetId, projectId: req.params.projectId, project: { customerId: req.user!.id } }, select: { fileName: true, mimeType: true, data: true } });
+  if (!asset) return res.status(404).json({ error: 'Design asset not found' });
+  res.setHeader('Content-Type', asset.mimeType);
+  res.setHeader('Content-Length', asset.data.length);
+  res.setHeader('Content-Disposition', 'attachment; filename="' + safeAssetFileName(asset.fileName).replace(/"/g, '') + '"');
+  return res.send(Buffer.from(asset.data));
+}));
+app.delete('/api/me/design-projects/:projectId/assets/:assetId', authenticate, asyncRoute(async (req, res) => {
+  const deleted = await prisma.designAsset.deleteMany({ where: { id: req.params.assetId, projectId: req.params.projectId, project: { customerId: req.user!.id } } });
+  if (!deleted.count) return res.status(404).json({ error: 'Design asset not found' });
+  return res.json({ ok: true });
+}));
+
 app.put('/api/me/design-projects/:projectId', authenticate, asyncRoute(async (req, res) => {
   const parsed = designProjectSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Invalid design project update', details: parsed.error.flatten() });
@@ -560,6 +600,11 @@ app.put('/api/me/design-projects/:projectId', authenticate, asyncRoute(async (re
   const saved = await prisma.$transaction(async tx => {
     const existing = await tx.designProject.findFirst({ where: { id: req.params.projectId, customerId: req.user!.id }, select: { id: true } });
     if (!existing) return null;
+    const assetRefs = Array.isArray(parsed.data.document.assetRefs) ? parsed.data.document.assetRefs : [];
+    const assetIds = assetRefs.map((item: unknown) => item && typeof item === 'object' && 'id' in item && typeof item.id === 'string' ? item.id : '').filter(Boolean);
+    if (assetIds.length !== assetRefs.length || new Set(assetIds).size !== assetIds.length) throw Object.assign(new Error('Design version contains invalid asset references'), { statusCode: 400 });
+    const ownedAssets = assetIds.length ? await tx.designAsset.count({ where: { projectId: existing.id, id: { in: assetIds } } }) : 0;
+    if (ownedAssets !== assetIds.length) throw Object.assign(new Error('A referenced 3D asset does not belong to this customer project'), { statusCode: 400 });
     const latest = await tx.designVersion.findFirst({ where: { projectId: existing.id }, orderBy: { versionNumber: 'desc' }, select: { versionNumber: true } });
     const project = await tx.designProject.update({ where: { id: existing.id }, data: {
       title: parsed.data.title,
