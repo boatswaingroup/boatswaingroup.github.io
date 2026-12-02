@@ -81,8 +81,29 @@ const snappedJoin = architecture.buildModel([
   { type: 'wall', id: 'snap-main', x: 0, y: 0, x2: 8, y2: 0 },
   { type: 'wall', id: 'snap-branch', x: 4.01, y: 0.008, x2: 4.01, y2: 4 }
 ], 1, 150);
-assert.ok(snappedJoin.wallNodes.some(n => Math.abs(n.x - 4) < 1e-8 && Math.abs(n.y) < 1e-8), 'A near-miss T-junction should snap to the main wall');
+assert.ok(snappedJoin.wallNodes.some(n => Math.abs(n.x - 4.01) < 1e-8 && Math.abs(n.y) < 1e-8), 'A near-miss T-junction should project onto the exact host-wall position');
 assert.equal(snappedJoin.metrics.splitWallSegmentCount, 3, 'A snapped T-junction should split the host wall and retain the branch');
+const multiJunctionItems = [
+  { type: 'wall', id: 'multi-host', x: 0, y: 0, x2: 8, y2: 0 },
+  { type: 'wall', id: 'multi-north', x: 4.01, y: 0.008, x2: 4.01, y2: 4 },
+  { type: 'wall', id: 'multi-south', x: 4.008, y: -0.009, x2: 4.008, y2: -4 },
+  { type: 'wall', id: 'multi-east', x: 4, y: 0.01, x2: 8, y2: 4 },
+  { type: 'door', id: 'multi-door', x: 2, y: 0, width: 0.9, height: 2.1, wallId: 'multi-host', t: 0.25 },
+  { type: 'window', id: 'multi-window', x: 6, y: 0, width: 1.2, height: 1.1, sill: 0.9, wallId: 'multi-host', t: 0.75 }
+];
+const multiJunctionModel = architecture.buildModel(multiJunctionItems, 1, 150);
+const sharedJunction = multiJunctionModel.wallNodes.filter(n => Math.hypot(n.x - 4.01, n.y) < 1e-8);
+assert.ok(sharedJunction.length === 1, 'Three branch walls should resolve to one shared host-wall junction');
+assert.equal(multiJunctionModel.wallNodes.filter(n => Math.hypot(n.x - 4.01, n.y) < 1e-8).length, 1, 'A multi-wall junction must not create duplicate near-coincident graph nodes');
+const hostedDoor = multiJunctionItems.find(i => i.id === 'multi-door');
+const hostedWindow = multiJunctionItems.find(i => i.id === 'multi-window');
+assert.equal(hostedDoor.wallId, 'multi-host', 'Snapping must preserve the door host wall ID');
+assert.equal(hostedWindow.wallId, 'multi-host', 'Snapping must preserve the window host wall ID');
+assert.equal(hostedDoor.t, 0.25, 'Snapping must preserve the door normalized position on its host');
+assert.equal(hostedWindow.t, 0.75, 'Snapping must preserve the window normalized position on its host');
+assert.ok(Math.abs(hostedDoor.x - 2) < 1e-8 && Math.abs(hostedDoor.y) < 1e-8, 'The door must remain at its original host-relative position after normalization');
+assert.ok(Math.abs(hostedWindow.x - 6) < 1e-8 && Math.abs(hostedWindow.y) < 1e-8, 'The window must remain at its original host-relative position after normalization');
+assert.ok(multiJunctionModel.openings.filter(o => o.id === 'multi-door' || o.id === 'multi-window').every(o => o.hosted && o.valid), 'Hosted door and window validation must remain valid after snapping');
 const collinearOverlap = architecture.buildModel([
   { type: 'wall', x: 0, y: 0, x2: 8, y2: 0 },
   { type: 'wall', x: 3, y: 0, x2: 10, y2: 0 }
