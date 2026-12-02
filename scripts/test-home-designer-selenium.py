@@ -232,8 +232,8 @@ try:
     driver.find_element(By.ID, "restoreLibraryAsset").click()
     wait.until(lambda d: d.find_element(By.ID, "assetCount").text == "2 imported models")
     driver.find_element(By.ID, "exportSceneGlb").click()
-    wait.until(lambda d: any(marker in d.find_element(By.ID, "animationStatus").text for marker in ("Scene GLB exported", "GLB export failed")))
-    export_status = driver.find_element(By.ID, "animationStatus").text
+    wait.until(lambda d: any(marker in d.find_element(By.ID, "sceneExportStatus").text for marker in ("Scene GLB exported", "GLB export failed")))
+    export_status = driver.find_element(By.ID, "sceneExportStatus").text
     assert "Scene GLB exported" in export_status, "Scene export should produce a binary GLB: " + export_status
     assert "illustrative animation" in driver.find_element(By.ID, "buildStageLabel").text
 
