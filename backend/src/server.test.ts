@@ -168,6 +168,10 @@ describe('Boatswain Property API', () => {
     expect(uploadedAsset.status).toBe(201);
     expect(uploadedAsset.body.asset.fileName).toBe('family-home.glb');
     expect(uploadedAsset.body.asset.byteSize).toBe(12);
+    const duplicateAsset = await request(app).post(`/api/me/design-projects/${id}/assets`).set('Authorization', `Bearer ${customerToken}`).set('Content-Type', 'model/gltf-binary').set('X-Asset-Filename', 'duplicate.glb').send(glbFixture);
+    expect(duplicateAsset.status).toBe(200);
+    expect(duplicateAsset.body.reused).toBe(true);
+    expect((await request(app).post(`/api/me/design-projects/${id}/assets`).set('Authorization', `Bearer ${customerToken}`).set('Content-Type', 'model/gltf-binary').send(Buffer.alloc(12))).status).toBe(415);
     expect((await request(app).get(`/api/me/design-projects/${id}/assets`).set('Authorization', `Bearer ${customerToken}`)).body.assets).toHaveLength(1);
     expect((await request(app).get(`/api/me/design-projects/${id}/assets/${uploadedAsset.body.asset.id}/content`).set('Authorization', `Bearer ${secondCustomerToken}`)).status).toBe(404);
     const downloadedAsset = await request(app).get(`/api/me/design-projects/${id}/assets/${uploadedAsset.body.asset.id}/content`).set('Authorization', `Bearer ${customerToken}`);
@@ -182,6 +186,9 @@ describe('Boatswain Property API', () => {
       .send({ ...body, title: 'Updated family home', document: { ...body.document, level: 'First floor', assetRefs: [{ id: uploadedAsset.body.asset.id, fileName: uploadedAsset.body.asset.fileName }] } });
     expect(updated.status).toBe(200);
     expect(updated.body.versionNumber).toBe(2);
+    const separateProject = await request(app).post('/api/me/design-projects').set('Authorization', `Bearer ${customerToken}`).send({ ...body, title: 'Separate design project' });
+    const crossProjectAsset = await request(app).put(`/api/me/design-projects/${separateProject.body.project.id}`).set('Authorization', `Bearer ${customerToken}`).send({ ...body, document: { ...body.document, assetRefs: [{ id: uploadedAsset.body.asset.id }] } });
+    expect(crossProjectAsset.status).toBe(400);
     expect((await request(app).put(`/api/me/design-projects/${id}`).set('Authorization', `Bearer ${secondCustomerToken}`).send(body)).status).toBe(404);
     const estimate = await request(app).post(`/api/me/design-projects/${id}/estimates`).set('Authorization', `Bearer ${customerToken}`)
       .send({ floorAreaSqm: 120, rateNairaPerSqm: 250000, contingencyPercent: 10, assumptions: { source: 'customer-entered scenario' } });
