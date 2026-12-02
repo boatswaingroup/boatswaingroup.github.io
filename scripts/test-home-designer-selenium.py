@@ -11,6 +11,7 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 
 ROOT = Path(__file__).resolve().parents[1]
+ARTIFACTS = ROOT / "artifacts"
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -147,6 +148,11 @@ try:
     browser_errors = driver.execute_script("return window.__browserErrors || []")
     assert not browser_errors, "Browser JavaScript errors: " + " | ".join(browser_errors)
     print("Selenium + Chromium Home Designer tests passed: " + json.dumps(results, sort_keys=True))
+except Exception:
+    if driver:
+        ARTIFACTS.mkdir(parents=True, exist_ok=True)
+        driver.save_screenshot(str(ARTIFACTS / "home-designer-failure.png"))
+    raise
 finally:
     if driver:
         driver.quit()
