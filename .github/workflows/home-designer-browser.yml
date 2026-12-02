@@ -47,3 +47,11 @@ jobs:
         run: node scripts/test-site.mjs
       - name: Run real Chromium geometry and interaction tests with Selenium
         run: python scripts/test-home-designer-selenium.py
+      - name: Preserve browser screenshot if a test fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-designer-browser-diagnostics
+          path: artifacts/*.png
+          if-no-files-found: ignore
+          retention-days: 7
