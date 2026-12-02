@@ -137,7 +137,7 @@ if(canvas){
   yaw=.8;pitch=.55;distance=38;
   const objects=[...house.children];
   objects.forEach((object,index)=>{object.userData.buildTargetScale=object.scale.clone();object.scale.y=.001;});
-  buildAnimation={startedAt:performance.now(),duration:Math.max(1800,objects.length*115),objects};
+  buildAnimation={startedAt:performance.now(),duration:Math.max(1800,objects.length*115+650),objects};
   const status=document.getElementById('animationStatus');
   if(status)status.textContent='Building animation started · '+objects.length+' scene elements';
  }
