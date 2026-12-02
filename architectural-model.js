@@ -153,7 +153,7 @@
     const remainingRegion=floorUnion?clipperBoolean(floorUnion,validVoidUnion||[],'difference'):null;
     const netGross=remainingRegion?clipperArea(remainingRegion)*scale*scale:Math.max(0,gross-deductions.reduce((sum,d)=>sum+d.areaSqm,0));
     const voidArea=Math.max(0,gross-netGross);
-    const roomPerimeters=roomFaces.reduce((sum,r)=>sum+r.points.reduce((v,p,i)=>v+Math.hypot(p.x-r.points[(i+1)%r.points.length].x,p.y-r.points[(i+1)%r.points.length].y),0),0)*scale;
+    const roomPerimeters=floorUnion?floorUnion.reduce((sum,path)=>sum+path.reduce((v,p,i)=>{const q=path[(i+1)%path.length];return v+Math.hypot(p.X-q.X,p.Y-q.Y)/CLIPPER_SCALE;},0),0)*scale:roomFaces.reduce((sum,r)=>sum+r.points.reduce((v,p,i)=>v+Math.hypot(p.x-r.points[(i+1)%r.points.length].x,p.y-r.points[(i+1)%r.points.length].y),0),0)*scale;
     const internalAllowance=Math.min(netGross,roomPerimeters*(Number(thicknessMm)||150)/1000*.5);
     const net=Math.max(0,netGross-internalAllowance);
     const issues=[...topology.issues,...polygonIssues,...voidIssues];
