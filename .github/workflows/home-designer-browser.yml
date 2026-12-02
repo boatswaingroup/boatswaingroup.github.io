@@ -40,7 +40,9 @@ jobs:
         with:
           chrome-version: stable
       - name: Install Selenium
-        run: python -m pip install --upgrade selenium
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --upgrade selenium
       - name: Run Clipper-backed model and static assertions
         run: node scripts/test-site.mjs
       - name: Run real Chromium geometry and interaction tests with Selenium
