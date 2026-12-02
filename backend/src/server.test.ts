@@ -177,6 +177,11 @@ describe('Boatswain Property API', () => {
     expect(estimate.status).toBe(201);
     expect(estimate.body.estimate.baseAmountKobo).toBe('3000000000');
     expect(estimate.body.estimate.totalEstimateKobo).toBe('3300000000');
+    const decimalEstimate = await request(app).post(`/api/me/design-projects/${id}/estimates`).set('Authorization', `Bearer ${customerToken}`)
+      .send({ floorAreaSqm: 120.5, rateNairaPerSqm: 250000, contingencyPercent: 10, assumptions: { source: 'measured room polygons' } });
+    expect(decimalEstimate.status).toBe(201);
+    expect(decimalEstimate.body.estimate.baseAmountKobo).toBe('3012500000');
+    expect(decimalEstimate.body.estimate.totalEstimateKobo).toBe('3313750000');
     const loaded = await request(app).get(`/api/me/design-projects/${id}`).set('Authorization', `Bearer ${customerToken}`);
     expect(loaded.body.project.versions).toHaveLength(2);
     expect(loaded.body.project.estimates).toHaveLength(1);
