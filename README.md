@@ -53,7 +53,7 @@ The upgrade branch adds a linked Home Designer at `home-designer.html`. It suppo
 
 The backend adds customer-owned `DesignProject`, numbered `DesignVersion` snapshots and `ConstructionEstimate` records. Authenticated endpoints scope all project reads and writes to the signed-in customer. Estimate amounts use integer kobo arithmetic and preserve the customer's assumptions. The additive migration does not alter the existing property reservation or payment-ledger tables.
 
-Cloud saving requires a configured API URL, a signed-in customer session and a database-enabled API deployment. The Render staging API and database configuration must be verified and the migration applied before this can be activated for public customers. The current room area is a placeholder allowance and estimates are user-entered scenarios, not approved quotations or BOQs. The 3D view is a concept massing preview, not a construction-ready model.
+Cloud saving requires a configured API URL, a signed-in customer session and a database-enabled API deployment. The Render staging API and database configuration must be verified and the migration applied before this can be activated for public customers. The current room area is measured from user-drawn rectangular boundaries allowance and estimates are user-entered scenarios, not approved quotations or BOQs. The 3D view is a concept massing preview, not a construction-ready model.
 
 ## Interactive estate and farm experience
 
