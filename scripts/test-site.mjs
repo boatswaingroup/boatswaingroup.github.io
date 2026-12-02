@@ -2,8 +2,10 @@ import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
 
 const html = await fs.readFile(new URL('../index.html', import.meta.url), 'utf8');
+const designer = await fs.readFile(new URL('../home-designer.html', import.meta.url), 'utf8');
 const required = [
   'Boatswain Properties',
+  './home-designer.html',
   'GreenFarm Settlement, Omi Adio',
   'Moniya Gateway Estate',
   'Lagos-Ibadan Expressway Plots',
@@ -43,6 +45,7 @@ const required = [
 ];
 for (const value of required) assert.ok(html.includes(value), `Missing expected site content: ${value}`);
 assert.equal((html.match(/class="property"/g) || []).length, 6, 'Expected six property cards');
+for (const value of ['Ground floor', 'First floor', 'Second floor', 'boatswain:design-updated', '/api/me/design-projects', 'Save estimate to account', 'Export JSON']) assert.ok(designer.includes(value), `Home Designer is missing expected functionality: ${value}`);
 assert.ok(html.includes('window.open(url'), 'Enquiry forms should open WhatsApp for user-reviewed sending');
 assert.ok(html.includes('Not currently open for payment'), 'Coming-soon listing must not imply payment availability');
 assert.ok(html.includes('This website does not store the form'), 'Form data handling must be disclosed');
