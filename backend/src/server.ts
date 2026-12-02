@@ -529,7 +529,7 @@ app.post('/api/me/design-projects', authenticate, asyncRoute(async (req, res) =>
       estateId: parsed.data.estateId ?? null,
       plotId: parsed.data.plotId ?? null
     }});
-    await tx.designVersion.create({ data: { projectId: created.id, versionNumber: 1, document: parsed.data.document as Prisma.InputJsonValue } });
+    await tx.designVersion.create({ data: { projectId: created.id, versionNumber: 1, document: JSON.parse(JSON.stringify(parsed.data.document)) as Prisma.InputJsonValue } });
     return created;
   });
   return res.status(201).json({ project, versionNumber: 1 });
@@ -594,7 +594,7 @@ app.post('/api/me/design-projects/:projectId/estimates', authenticate, asyncRout
     baseAmountKobo,
     contingencyBasisPts,
     totalEstimateKobo,
-    assumptions: parsed.data.assumptions as Prisma.InputJsonValue
+    assumptions: JSON.parse(JSON.stringify(parsed.data.assumptions)) as Prisma.InputJsonValue
   }});
   return res.status(201).json({ estimate: {
     ...estimate,
