@@ -15,9 +15,13 @@ A mobile-first public website foundation for Boatswain Group, with Boatswain Pro
 
 ## Important status
 
-The current application code is merged to `main` and the public website is deployed. It is still a staging/prototype, **not yet a production transaction system**. The local development stack includes PostgreSQL, the API, customer account foundations, estate/plot inventory endpoints, reservations and payment-plan ledger structures. The Render staging API still needs its database connection and production-safe configuration before public customer accounts and reservations can be activated.
+The current application code is merged to `main` and the public website is deployed. It is still a staging/prototype, **not yet a production transaction system**. The local development stack includes PostgreSQL, the API, customer account foundations, estate/plot inventory endpoints, reservations and payment-plan ledger structures. The target backend is the dedicated Boatswain Supabase project. Its project is healthy and its private asset bucket is provisioned, but the application schema, Supabase Auth customer-linking, row-level security and secure API functions are not yet deployed. Public customer accounts, reservations, uploads and payments must remain gated until those controls and end-to-end tests pass.
 
 The landing page's 3D estate/farm model is illustrative, not a survey-accurate cadastral plan or live plot inventory. The farm market is a paper-trading simulation using arbitrary index points; it does not execute real trades or represent verified livestock stock or naira prices. No live payment gateway, customer charge, receipt or settlement is enabled. Before launch, confirm estate maps, plot inventory, prices, deposits, allocation rules, legal documents, payment provider credentials, reconciliation and operational controls with Boatswain.
+
+## Farm World
+
+The new `farm-world.html` page introduces the proposed 150-acre Boatswain Farm Settlement in Ibadan, using the supplied concept references. It presents the poster's land-use schedule, crop programme, facilities and circular farm workflow. The source images contain a discrepancy between 150 acres (about 607,028 m²) and a separate 1,500,000 m² label; the page flags this for survey confirmation. All farm layout, acreage and facility information remains conceptual until verified.
 
 ## Local full-stack development
 
@@ -53,7 +57,7 @@ The upgrade branch adds a linked Home Designer at `home-designer.html`. It suppo
 
 The backend adds customer-owned `DesignProject`, numbered `DesignVersion` snapshots and `ConstructionEstimate` records. Authenticated endpoints scope all project reads and writes to the signed-in customer. Estimate amounts use integer kobo arithmetic and preserve the customer's assumptions. The additive migration does not alter the existing property reservation or payment-ledger tables.
 
-Cloud saving requires a configured API URL, a signed-in customer session and a database-enabled API deployment. The Render staging API and database configuration must be verified and the migration applied before this can be activated for public customers. Enclosed room areas are derived from connected wall loops, unioned as polygons and reduced by fully-contained shaft/stairwell voids. Internal-wall allowance remains approximate, and estimates are user-entered scenarios, not approved quotations or BOQs. The 3D view is a concept massing preview, not a construction-ready model.
+Cloud saving requires the dedicated Supabase project, a verified Supabase Auth customer link, row-level security, private Storage ownership policies and secure API functions. These controls are not yet deployed; cloud saving must remain gated for public customers. Enclosed room areas are derived from connected wall loops, unioned as polygons and reduced by fully-contained shaft/stairwell voids. Internal-wall allowance remains approximate, and estimates are user-entered scenarios, not approved quotations or BOQs. The 3D view is a concept massing preview, not a construction-ready model.
 
 ## Interactive estate and farm experience
 
