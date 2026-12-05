@@ -49,8 +49,8 @@ for (const value of required) assert.ok(html.includes(value), `Missing expected 
 assert.equal((html.match(/class="property"/g) || []).length, 6, 'Expected six property cards');
 assert.ok(html.includes('./farm-world.html'), 'The main site must link to Farm World');
 for (const value of ['Boatswain Farm Settlement', '150-acre', '607,028 m²', '1,500,000 m²', 'Crop plantations', 'Greenhouse & nursery', 'Aquaculture', 'Compost & waste management', 'subject to survey']) assert.ok(farmWorld.includes(value), 'Farm World page is missing expected reference content: ' + value);
-const landUseBody = farmWorld.match(/<tbody>([\\s\\S]*?)<\\/tbody>/)?.[1] || '';
-const landUseAcres = [...landUseBody.matchAll(/<td>(\\d+)<\\/td><\\/tr>/g)].map(match => Number(match[1]));
+const landUseBody = farmWorld.split('<tbody>')[1].split('</tbody>')[0];
+const landUseAcres = [...landUseBody.matchAll(/<td>(\d+)<\/td><\/tr>/g)].map(match => Number(match[1]));
 assert.equal(landUseAcres.reduce((sum, acres) => sum + acres, 0), 150, 'The reference land-use schedule must total 150 acres');
 assert.ok(farmWorld.includes('not equivalent'), 'The square-metre discrepancy must remain visible for verification');
 
