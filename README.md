@@ -1,10 +1,12 @@
 # Boatswain Group website
 
-A mobile-first public website foundation for Boatswain Group, with Boatswain Properties as the first business module and an Agribusiness entry point.
+> **Production delivery:** See [docs/PRODUCTION_DELIVERY_PLAN.md](docs/PRODUCTION_DELIVERY_PLAN.md) for the complete delivery sequence, verified starting state and mandatory go-live gates. Current status: not production-ready. See [docs/API_DEPLOYMENT_READINESS.md](docs/API_DEPLOYMENT_READINESS.md) for the Supabase-only backend release checklist.
+
+A mobile-first Boatswain Group platform spanning Property World, Farm World, Home Designer, Construction Studio, Animation Studio and the Customer & Settlement Centre.
 
 ## Current implementation
 
-- Responsive six-tile group landing page (2 rows × 3 columns on desktop), with Properties first and Agribusiness as a separate entry point.
+- Responsive six-module landing page linking the property catalogue, farm settlement concept, Home Designer, Construction Studio, planned Animation Studio and customer centre.
 - Boatswain Properties catalogue, search, filters and detail links based on the audited public reference site; all commercial details remain unverified until approved by the business.
 - Separate Node/Express/TypeScript API and PostgreSQL/Prisma data layer.
 - Customer registration/login, customer profile, customer-scoped reservation history, public estate/plot inventory reads and consent-based enquiry API.
@@ -15,9 +17,13 @@ A mobile-first public website foundation for Boatswain Group, with Boatswain Pro
 
 ## Important status
 
-The current application code is merged to `main` and the public website is deployed. It is still a staging/prototype, **not yet a production transaction system**. The local development stack includes PostgreSQL, the API, customer account foundations, estate/plot inventory endpoints, reservations and payment-plan ledger structures. The Render staging API still needs its database connection and production-safe configuration before public customer accounts and reservations can be activated.
+The existing public site is on `main`; the Home Designer and current Farm World upgrade remain on PR #29 and are not yet merged or deployed. The overall system is still a staging/prototype, **not yet a production transaction system**. The local development stack includes PostgreSQL, the API, customer account foundations, estate/plot inventory endpoints, reservations and payment-plan ledger structures. The target backend is the dedicated Boatswain Supabase project. Its project is healthy and its private asset bucket is provisioned, but the application schema, Supabase Auth customer-linking, row-level security and secure API functions are not yet deployed. Public customer accounts, reservations, uploads and payments must remain gated until those controls and end-to-end tests pass.
 
 The landing page's 3D estate/farm model is illustrative, not a survey-accurate cadastral plan or live plot inventory. The farm market is a paper-trading simulation using arbitrary index points; it does not execute real trades or represent verified livestock stock or naira prices. No live payment gateway, customer charge, receipt or settlement is enabled. Before launch, confirm estate maps, plot inventory, prices, deposits, allocation rules, legal documents, payment provider credentials, reconciliation and operational controls with Boatswain.
+
+## Farm World
+
+The new `farm-world.html` page introduces the proposed 150-acre Boatswain Farm Settlement in Ibadan, using the supplied concept references. It presents the poster's land-use schedule, crop programme, facilities and circular farm workflow. The source images contain a discrepancy between 150 acres (about 607,028 m²) and a separate 1,500,000 m² label; the page flags this for survey confirmation. All farm layout, acreage and facility information remains conceptual until verified.
 
 ## Local full-stack development
 
@@ -46,6 +52,14 @@ One command now:
 Press Ctrl+C to stop the frontend and API. PostgreSQL stays running with its persistent Docker volume. Stop it using `docker compose down`; remove local database data only with `docker compose down -v`. Local Docker credentials are development-only and must never be reused in staging or production.
 
 Override ports with `WEB_PORT` and `API_PORT`, or supply a custom `DATABASE_URL`, before starting.
+
+## Home Designer and customer design projects
+
+The upgrade branch adds a linked Home Designer at `home-designer.html`. It supports independent ground/first/second-floor concept layers, dimensioned wall segments, rectangular and polygon room boundaries with measured area, configurable wall height/thickness, wall-hosted door/window openings, connected conceptual stair flights and upper-floor openings, movable/rotatable furniture, interior wall/floor finishes, gable/flat roof concepts, a scaled Three.js interior preview and basic WASD walk mode, browser-local drafts, JSON export and CSV estimate scenarios. Irregular room outlines are supported. Locally vendored ClipperLib performs 2D wall offsets, polygon unions and contained void deductions; the model remains conceptual and is not a certified CAD/BIM or structural validation system. The 3D preview still uses simplified wall/opening solids.
+
+The backend adds customer-owned `DesignProject`, numbered `DesignVersion` snapshots and `ConstructionEstimate` records. Authenticated endpoints scope all project reads and writes to the signed-in customer. Estimate amounts use integer kobo arithmetic and preserve the customer's assumptions. The additive migration does not alter the existing property reservation or payment-ledger tables.
+
+Cloud saving requires the dedicated Supabase project, a verified Supabase Auth customer link, row-level security, private Storage ownership policies and secure API functions. These controls are not yet deployed; cloud saving must remain gated for public customers. Enclosed room areas are derived from connected wall loops, unioned as polygons and reduced by fully-contained shaft/stairwell voids. Internal-wall allowance remains approximate, and estimates are user-entered scenarios, not approved quotations or BOQs. The 3D view is a concept massing preview, not a construction-ready model.
 
 ## Interactive estate and farm experience
 
@@ -80,7 +94,7 @@ The design and code in this repository are independently implemented for Boatswa
 
 ## Development branch and review
 
-The current implementation is maintained on `main`. The full-stack local launcher and 3D estate/farm experience were merged in [PR #18](https://github.com/boatswaingroup/boatswain.github.io/pull/18); Android asset packaging was fixed in [PR #19](https://github.com/boatswaingroup/boatswain.github.io/pull/19); the farm market paper-trading preview was merged in [PR #20](https://github.com/boatswaingroup/boatswain.github.io/pull/20). The public site is a preview and still requires Render staging configuration before live customer transactions. See `docs/ARCHITECTURE.md` for payment safeguards and launch gates.
+The current implementation is maintained on `main`. The full-stack local launcher and 3D estate/farm experience were merged in [PR #18](https://github.com/boatswaingroup/boatswain.github.io/pull/18); Android asset packaging was fixed in [PR #19](https://github.com/boatswaingroup/boatswain.github.io/pull/19); the farm market paper-trading preview was merged in [PR #20](https://github.com/boatswaingroup/boatswain.github.io/pull/20). The public site remains a preview; production API, database, authentication, security and operational gates are tracked in `docs/PRODUCTION_DELIVERY_PLAN.md` and `docs/API_DEPLOYMENT_READINESS.md`. Render is not part of the target architecture. See `docs/ARCHITECTURE.md` for payment safeguards and launch gates.
 
 
 ## Product-design improvements (13 November 2026)
@@ -122,10 +136,10 @@ These design improvements are merged into `main` and deployed on the public prev
 The account modal now includes forgot-password and reset-link journeys. The backend stores only hashed one-time reset tokens, applies a 30-minute expiry and rate limit, uses generic account-existence responses, and revokes all active sessions after a successful password change. SMTP and the HTTPS reset URL must be configured in the hosting provider's environment before real email delivery is enabled. Automated browser/API tests use a mocked sender and do not send emails.
 
 
-## API deployment preparation
-- Render Blueprint now includes the SMTP and HTTPS reset URL environment keys required for password recovery.
-- See [API deployment readiness](docs/API_DEPLOYMENT_READINESS.md) for the staging/production checklist, secure secret configuration, CORS requirements and release gates.
-- The Blueprint has not been applied; no Render services, databases, email credentials or payment provider have been provisioned.
+## Supabase backend deployment
+- The dedicated Boatswain Supabase project and private design-asset bucket are provisioned.
+- The application schema, Auth linking, RLS policies, Edge Functions, email delivery and payment integration remain release blockers until implemented and tested.
+- See [Production Delivery Plan](docs/PRODUCTION_DELIVERY_PLAN.md) and [Supabase API deployment readiness](docs/API_DEPLOYMENT_READINESS.md). No Render services or database are part of the target architecture.
 
 
 ## Imported Winning-game source foundation

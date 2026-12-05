@@ -87,6 +87,7 @@ model Customer {
   ledgerEntries LedgerEntry[]
   sessions Session[]
   passwordResetTokens PasswordResetToken[]
+  designProjects DesignProject[]
 }
 
 model Session {
@@ -109,6 +110,7 @@ model Estate {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   plots       Plot[]
+  designProjects DesignProject[]
 }
 
 model Plot {
@@ -122,6 +124,7 @@ model Plot {
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
   reservations Reservation[]
+  designProjects DesignProject[]
   @@unique([estateId, plotCode])
   @@index([estateId, status])
 }
@@ -261,4 +264,70 @@ model PasswordResetToken {
   createdAt  DateTime @default(now())
   @@index([customerId, createdAt])
   @@index([expiresAt, usedAt])
+}
+
+
+enum DesignProjectStatus {
+  DRAFT
+  ARCHIVED
+}
+
+model DesignProject {
+  id          String             @id @default(cuid())
+  customerId  String
+  customer    Customer           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  estateId    String?
+  estate      Estate?            @relation(fields: [estateId], references: [id], onDelete: SetNull)
+  plotId      String?
+  plot        Plot?              @relation(fields: [plotId], references: [id], onDelete: SetNull)
+  title       String
+  description String             @default("")
+  status      DesignProjectStatus @default(DRAFT)
+  versions    DesignVersion[]
+  assets      DesignAsset[]
+  estimates   ConstructionEstimate[]
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  @@index([customerId, updatedAt])
+  @@index([estateId, plotId])
+}
+
+model DesignVersion {
+  id            String       @id @default(cuid())
+  projectId     String
+  project       DesignProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  versionNumber Int
+  document      Json
+  createdAt     DateTime     @default(now())
+  @@unique([projectId, versionNumber])
+  @@index([projectId, createdAt])
+}
+
+model DesignAsset {
+  id        String        @id @default(cuid())
+  projectId String
+  project   DesignProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  fileName  String
+  mimeType  String        @default("model/gltf-binary")
+  byteSize  Int
+  checksum  String
+  data      Bytes
+  createdAt DateTime      @default(now())
+  @@unique([projectId, checksum])
+  @@index([projectId, createdAt])
+}
+
+model ConstructionEstimate {
+  id                   String       @id @default(cuid())
+  projectId            String
+  project              DesignProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  currency             String       @default("NGN")
+  floorAreaSqm         Decimal      @db.Decimal(12, 2)
+  ratePerSqmKobo       BigInt
+  baseAmountKobo       BigInt
+  contingencyBasisPts  Int          @default(1000)
+  totalEstimateKobo    BigInt
+  assumptions          Json
+  createdAt            DateTime     @default(now())
+  @@index([projectId, createdAt])
 }
