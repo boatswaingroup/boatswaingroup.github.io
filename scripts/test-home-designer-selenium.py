@@ -245,9 +245,23 @@ try:
     assert driver.find_element(By.ID, "house3d").is_displayed(), "3D canvas should remain visible on mobile"
     mobile_overflow = driver.execute_script("return document.documentElement.scrollWidth > window.innerWidth + 1")
     assert not mobile_overflow, "Mobile layout should not introduce horizontal page overflow"
+    # Verify the Farm World page in a real browser, including the published 150-acre schedule.
+    driver.set_window_size(1440, 1100)
+    driver.get("http://127.0.0.1:4173/farm-world.html")
+    wait.until(lambda d: "Boatswain Farm Settlement" in d.title)
+    assert "150-acre integrated mechanised agricultural city" in driver.find_element(By.TAG_NAME, "p").text.lower() or "150-acre" in driver.find_element(By.TAG_NAME, "body").text.lower()
+    schedule = driver.execute_script("""
+      const rows = [...document.querySelectorAll('#land-use tbody tr')];
+      return {count: rows.length, acres: rows.reduce((sum, row) => sum + Number(row.cells[1].textContent.trim()), 0)};
+    """)
+    assert schedule == {"count": 13, "acres": 150}, "Farm World land-use schedule must contain 13 rows totalling 150 acres"
+    assert "1,500,000 m²" in driver.find_element(By.TAG_NAME, "body").text, "The source measurement discrepancy must be disclosed"
+    driver.set_window_size(390, 844)
+    farm_mobile_overflow = driver.execute_script("return document.documentElement.scrollWidth > window.innerWidth + 1")
+    assert not farm_mobile_overflow, "Farm World must not introduce horizontal overflow on mobile"
     browser_errors = driver.execute_script("return window.__browserErrors || []")
     assert not browser_errors, "Browser JavaScript errors: " + " | ".join(browser_errors)
-    print("Selenium + Chromium Home Designer tests passed: " + json.dumps(results, sort_keys=True))
+    print("Selenium + Chromium Home Designer and Farm World tests passed: " + json.dumps(results, sort_keys=True))
 except Exception:
     if driver:
         ARTIFACTS.mkdir(parents=True, exist_ok=True)
