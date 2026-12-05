@@ -17,7 +17,7 @@ This is a new, dedicated project. Do not point Boatswain at the STEM or Masses C
 - Restricted each object to 15 MiB and limited accepted MIME types to GLB, glTF JSON and JSON/octet-stream.
 - Confirmed Supabase Security, Performance and Health advisors returned no lints immediately after provisioning.
 
-The bucket is private. No object-level access policies have been added yet, so browser uploads and downloads remain denied. This is intentional until the application has a verified Supabase Auth identity linked to its Boatswain customer and project ownership record. Do not make this bucket public to work around authorization.
+The project currently has no application tables or migrations other than `boatswain_private_assets`. No object-level access policies have been added yet, so browser uploads and downloads remain denied. This is intentional until the application has a verified Supabase Auth identity linked to its Boatswain customer and project ownership record. Do not make this bucket public to work around authorization. Security and health advisors returned no lints at the latest check.
 
 The matching idempotent bucket migration is in `supabase/migrations/20261205100000_boatswain_private_assets.sql`.
 
@@ -36,7 +36,7 @@ The current Prisma model stores uploaded GLB bytes in PostgreSQL. The intended t
 
 The project URL and publishable key are public client configuration. The database password, database connection string, secret API key and any service-role credential are private server-side secrets and must never be committed or placed in a `NEXT_PUBLIC_*` variable.
 
-The current Express API requires `DATABASE_URL` and `JWT_SECRET`. Its Supabase database connection cannot be enabled until a database connection string/password is configured securely in the chosen backend runtime. Use the Supabase dashboard's connection details and keep credentials in deployment secrets. Do not paste credentials into source files or chat.
+The current Express API still requires `DATABASE_URL` and `JWT_SECRET`, but Render is not part of the target architecture. The API must be moved to Supabase Edge Functions and/or secure database operations, or hosted in another explicitly selected Supabase-compatible runtime, before the public site can rely on it. Keep database credentials and secret keys server-side only. Do not paste credentials into source files or chat.
 
 ## Hosting boundary
 
