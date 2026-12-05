@@ -94,7 +94,7 @@ The design and code in this repository are independently implemented for Boatswa
 
 ## Development branch and review
 
-The current implementation is maintained on `main`. The full-stack local launcher and 3D estate/farm experience were merged in [PR #18](https://github.com/boatswaingroup/boatswain.github.io/pull/18); Android asset packaging was fixed in [PR #19](https://github.com/boatswaingroup/boatswain.github.io/pull/19); the farm market paper-trading preview was merged in [PR #20](https://github.com/boatswaingroup/boatswain.github.io/pull/20). The public site is a preview and still requires Render staging configuration before live customer transactions. See `docs/ARCHITECTURE.md` for payment safeguards and launch gates.
+The current implementation is maintained on `main`. The full-stack local launcher and 3D estate/farm experience were merged in [PR #18](https://github.com/boatswaingroup/boatswain.github.io/pull/18); Android asset packaging was fixed in [PR #19](https://github.com/boatswaingroup/boatswain.github.io/pull/19); the farm market paper-trading preview was merged in [PR #20](https://github.com/boatswaingroup/boatswain.github.io/pull/20). The public site remains a preview; production API, database, authentication, security and operational gates are tracked in `docs/PRODUCTION_DELIVERY_PLAN.md` and `docs/API_DEPLOYMENT_READINESS.md`. Render is not part of the target architecture. See `docs/ARCHITECTURE.md` for payment safeguards and launch gates.
 
 
 ## Product-design improvements (13 November 2026)
@@ -136,10 +136,10 @@ These design improvements are merged into `main` and deployed on the public prev
 The account modal now includes forgot-password and reset-link journeys. The backend stores only hashed one-time reset tokens, applies a 30-minute expiry and rate limit, uses generic account-existence responses, and revokes all active sessions after a successful password change. SMTP and the HTTPS reset URL must be configured in the hosting provider's environment before real email delivery is enabled. Automated browser/API tests use a mocked sender and do not send emails.
 
 
-## API deployment preparation
-- Render Blueprint now includes the SMTP and HTTPS reset URL environment keys required for password recovery.
-- See [API deployment readiness](docs/API_DEPLOYMENT_READINESS.md) for the staging/production checklist, secure secret configuration, CORS requirements and release gates.
-- The Blueprint has not been applied; no Render services, databases, email credentials or payment provider have been provisioned.
+## Supabase backend deployment
+- The dedicated Boatswain Supabase project and private design-asset bucket are provisioned.
+- The application schema, Auth linking, RLS policies, Edge Functions, email delivery and payment integration remain release blockers until implemented and tested.
+- See [Production Delivery Plan](docs/PRODUCTION_DELIVERY_PLAN.md) and [Supabase API deployment readiness](docs/API_DEPLOYMENT_READINESS.md). No Render services or database are part of the target architecture.
 
 
 ## Imported Winning-game source foundation
