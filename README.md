@@ -1,10 +1,10 @@
 # Boatswain Group website
 
-A mobile-first public website foundation for Boatswain Group, with Boatswain Properties as the first business module and an Agribusiness entry point.
+A mobile-first Boatswain Group platform spanning Property World, Farm World, Home Designer, Construction Studio, Animation Studio and the Customer & Settlement Centre.
 
 ## Current implementation
 
-- Responsive six-tile group landing page (2 rows × 3 columns on desktop), with Properties first and Agribusiness as a separate entry point.
+- Responsive six-module landing page linking the property catalogue, farm settlement concept, Home Designer, Construction Studio, planned Animation Studio and customer centre.
 - Boatswain Properties catalogue, search, filters and detail links based on the audited public reference site; all commercial details remain unverified until approved by the business.
 - Separate Node/Express/TypeScript API and PostgreSQL/Prisma data layer.
 - Customer registration/login, customer profile, customer-scoped reservation history, public estate/plot inventory reads and consent-based enquiry API.
@@ -15,7 +15,7 @@ A mobile-first public website foundation for Boatswain Group, with Boatswain Pro
 
 ## Important status
 
-The current application code is merged to `main` and the public website is deployed. It is still a staging/prototype, **not yet a production transaction system**. The local development stack includes PostgreSQL, the API, customer account foundations, estate/plot inventory endpoints, reservations and payment-plan ledger structures. The target backend is the dedicated Boatswain Supabase project. Its project is healthy and its private asset bucket is provisioned, but the application schema, Supabase Auth customer-linking, row-level security and secure API functions are not yet deployed. Public customer accounts, reservations, uploads and payments must remain gated until those controls and end-to-end tests pass.
+The existing public site is on `main`; the Home Designer and current Farm World upgrade remain on PR #29 and are not yet merged or deployed. The overall system is still a staging/prototype, **not yet a production transaction system**. The local development stack includes PostgreSQL, the API, customer account foundations, estate/plot inventory endpoints, reservations and payment-plan ledger structures. The target backend is the dedicated Boatswain Supabase project. Its project is healthy and its private asset bucket is provisioned, but the application schema, Supabase Auth customer-linking, row-level security and secure API functions are not yet deployed. Public customer accounts, reservations, uploads and payments must remain gated until those controls and end-to-end tests pass.
 
 The landing page's 3D estate/farm model is illustrative, not a survey-accurate cadastral plan or live plot inventory. The farm market is a paper-trading simulation using arbitrary index points; it does not execute real trades or represent verified livestock stock or naira prices. No live payment gateway, customer charge, receipt or settlement is enabled. Before launch, confirm estate maps, plot inventory, prices, deposits, allocation rules, legal documents, payment provider credentials, reconciliation and operational controls with Boatswain.
 
