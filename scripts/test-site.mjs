@@ -4,6 +4,7 @@ import { runInNewContext } from 'node:vm';
 
 const html = await fs.readFile(new URL('../index.html', import.meta.url), 'utf8');
 const designer = await fs.readFile(new URL('../home-designer.html', import.meta.url), 'utf8');
+const farmWorld = await fs.readFile(new URL('../farm-world.html', import.meta.url), 'utf8');
 const required = [
   'Boatswain Properties',
   './home-designer.html',
@@ -46,6 +47,13 @@ const required = [
 ];
 for (const value of required) assert.ok(html.includes(value), `Missing expected site content: ${value}`);
 assert.equal((html.match(/class="property"/g) || []).length, 6, 'Expected six property cards');
+assert.ok(html.includes('./farm-world.html'), 'The main site must link to Farm World');
+for (const value of ['Boatswain Farm Settlement', '150-acre', '607,028 m²', '1,500,000 m²', 'Crop plantations', 'Greenhouse & nursery', 'Aquaculture', 'Compost & waste management', 'subject to survey']) assert.ok(farmWorld.includes(value), 'Farm World page is missing expected reference content: ' + value);
+const landUseBody = farmWorld.match(/<tbody>([\\s\\S]*?)<\\/tbody>/)?.[1] || '';
+const landUseAcres = [...landUseBody.matchAll(/<td>(\\d+)<\\/td><\\/tr>/g)].map(match => Number(match[1]));
+assert.equal(landUseAcres.reduce((sum, acres) => sum + acres, 0), 150, 'The reference land-use schedule must total 150 acres');
+assert.ok(farmWorld.includes('not equivalent'), 'The square-metre discrepancy must remain visible for verification');
+
 for (const value of ['Ground floor', 'First floor', 'Second floor', 'boatswain:design-updated', '/api/me/design-projects', 'Save estimate to account', 'Export JSON', 'roomBoundary', 'roomArea', 'Estimated net floor area', 'wallHeight', 'roofStyle', 'furnitureType', 'roomPolygon', 'finishPolygon', 'wallFinish', 'floorFinish', 'walkModeBtn', 'rotateBtn']) assert.ok(designer.includes(value), `Home Designer is missing expected functionality: ${value}`);
 assert.ok(html.includes('window.open(url'), 'Enquiry forms should open WhatsApp for user-reviewed sending');
 assert.ok(html.includes('Not currently open for payment'), 'Coming-soon listing must not imply payment availability');
