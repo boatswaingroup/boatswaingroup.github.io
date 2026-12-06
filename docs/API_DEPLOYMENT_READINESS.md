@@ -13,7 +13,7 @@
 - Supabase Auth user creation triggers a server-side customer profile with the default `CUSTOMER` role. Privileged roles must be assigned through trusted administrative operations; never use editable user metadata for roles.
 - The `boatswain-project-assets` Storage bucket is private. Object policies bind each object to the owning design project.
 - After the customer approval and wallet migrations, Supabase security and health advisors report no findings. Performance advisor reports unused-index informational notices on the empty project; indexes are retained for intended query paths until real workload data justifies tuning.
-- Edge Function `boatswain-api` is deployed, currently version 11. Its code is versioned at `supabase/functions/boatswain-api/index.ts`.
+- Edge Function `boatswain-api` is deployed, currently version 12. Its code is versioned at `supabase/functions/boatswain-api/index.ts`.
 - The function validates bearer tokens with Supabase Auth before any protected account route. It uses a server-side Supabase secret key; the key is not in the repository or browser.
 - Health and public catalogue endpoints were smoke-tested. Protected account routes reject requests without a valid token. Enquiry submission and database reservation/wallet transaction functions were tested with temporary data; test records were removed or rolled back.
 - The customer website and Home Designer development branch now point to the Supabase API and Supabase Auth. The branch is not merged into `main`.
@@ -47,7 +47,7 @@
 - `POST /api/staff/estates/:estateId/plots` — add a plot.
 - `PATCH /api/staff/plots/:plotId` — update a plot.
 - `GET /api/staff/enquiries` — active staff enquiry inbox.
-- `GET /api/staff/customers`, `PATCH /api/staff/customers/:customerId/status` and `GET /api/staff/customers/:customerId/reviews` — administrator customer approval/rejection/suspension with mandatory reason and review history.
+- `GET /api/staff/customers`, `PATCH /api/staff/customers/:customerId/status`, `PATCH /api/staff/customers/:customerId/role` and `GET /api/staff/customers/:customerId/reviews` — administrator customer approval, role assignment, suspension and review history with mandatory reasons.
 
 ### Transactional database functions
 
