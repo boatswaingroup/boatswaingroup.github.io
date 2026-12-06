@@ -11,7 +11,9 @@ const allowedOrigins = new Set([
   "https://boatswainproperties.com",
   "https://www.boatswainproperties.com",
   "http://localhost:4173",
-  "http://127.0.0.1:4173"
+  "http://127.0.0.1:4173",
+  "http://localhost:5173",
+  "http://127.0.0.1:5173"
 ]);
 
 function response(data: unknown, status = 200, origin: string | null = null, extra: Record<string,string> = {}) {
@@ -203,6 +205,11 @@ Deno.serve(async (req: Request) => {
       const body = await readJson(req);
       if (!body || typeof body.title !== "string" || body.title.trim().length < 2 || body.title.length > 160)
         return fail("A project title between 2 and 160 characters is required", 400, origin);
+      if(body.document&&typeof body.document==="object"&&!Array.isArray(body.document)){
+        const refs=Array.isArray(body.document.assetRefs)?body.document.assetRefs:[];
+        if(refs.length>40||refs.some((id:unknown)=>typeof id!=="string"))return fail("Invalid design asset references",400,origin);
+        if(refs.length>0)return fail("Upload project assets before referencing them in the first saved version",400,origin);
+      }
       const projectId=crypto.randomUUID();
       const { data, error } = await db.from("DesignProject").insert({
         id: projectId, customerId: customer.id, title: body.title.trim(),
