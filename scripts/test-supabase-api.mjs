@@ -23,10 +23,17 @@ assert.equal(catalogue.status,200,'Public estate catalogue endpoint must be read
 const catalogueBody=await catalogue.json();
 assert.ok(Array.isArray(catalogueBody.estates),'Public estate catalogue must return an estates array');
 
-for(const path of ['/api/me','/api/me/reservations','/api/me/design-projects','/api/staff/estates']){
+for(const path of ['/api/me','/api/me/reservations','/api/me/payment-plans','/api/me/wallet','/api/me/virtual-account','/api/me/design-projects','/api/staff/estates']){
   const protectedResponse=await request(path);
   assert.equal(protectedResponse.status,401, path+' must reject unauthenticated access');
 }
+const authSettingsResponse=await fetch(supabaseUrl+'/auth/v1/settings',{headers:{apikey:publishableKey}});
+assert.equal(authSettingsResponse.status,200,'Supabase Auth public settings must be reachable');
+const authSettings=await authSettingsResponse.json();
+assert.equal(authSettings.disable_signup,false,'Customer sign-up must remain enabled');
+assert.equal(authSettings.external?.email,true,'Email authentication must be enabled');
+assert.equal(authSettings.mailer_autoconfirm,false,'Customer email confirmation must remain required');
+
 const publicEstate=await fetch(supabaseUrl+'/rest/v1/Estate?select=id&published=eq.true',{headers:{apikey:publishableKey,Origin:origin}});
 assert.equal(publicEstate.status,200,'Published estate rows must be publicly readable through RLS');
 const customerTable=await fetch(supabaseUrl+'/rest/v1/Customer?select=id',{headers:{apikey:publishableKey,Origin:origin}});
