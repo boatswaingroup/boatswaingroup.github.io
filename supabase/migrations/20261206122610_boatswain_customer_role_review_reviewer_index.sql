@@ -1,0 +1,1 @@
+CREATE INDEX "CustomerRoleReview_reviewedByCustomerId_createdAt_idx" ON public."CustomerRoleReview"("reviewedByCustomerId","createdAt");
