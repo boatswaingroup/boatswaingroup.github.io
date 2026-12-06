@@ -83,6 +83,46 @@ Deno.serve(async (req: Request) => {
     const segments = url.pathname.split("/").filter(Boolean);
     const functionIndex = segments.lastIndexOf("boatswain-api");
     const path = functionIndex >= 0 ? "/" + segments.slice(functionIndex + 1).join("/") : url.pathname;
+    if (req.method === "POST" && path === "/api/owner/invite") {
+      const body = await readJson(req);
+      const ownerEmail = "boatswainngltd@gmail.com";
+      if (typeof body?.email !== "string" || body.email.trim().toLowerCase() !== ownerEmail)
+        return fail("This one-time invitation is restricted to the designated Boatswain owner email.", 403, origin);
+      const { count, error: adminCheckError } = await db.from("Customer")
+        .select("id", { count: "exact", head: true }).eq("role", "ADMIN");
+      if (adminCheckError) throw adminCheckError;
+      if ((count ?? 0) > 0) return fail("An administrator already exists. Owner bootstrap is locked for manual review.", 409, origin);
+      const { data: existing, error: lookupError } = await db.from("OwnerBootstrap")
+        .select("status").eq("email", ownerEmail).maybeSingle();
+      if (lookupError) throw lookupError;
+      if (existing && !["FAILED"].includes(existing.status))
+        return fail("The owner invitation has already been issued or processed.", 409, origin);
+      if (existing) {
+        const { error } = await db.from("OwnerBootstrap").update({
+          status: "INVITING", invitedAt: new Date().toISOString(), failureReason: null, updatedAt: new Date().toISOString()
+        }).eq("email", ownerEmail).eq("status", "FAILED");
+        if (error) throw error;
+      } else {
+        const { error } = await db.from("OwnerBootstrap").insert({
+          email: ownerEmail, status: "INVITING", invitedAt: new Date().toISOString()
+        });
+        if (error) throw error;
+      }
+      const { data: invitation, error: inviteError } = await db.auth.admin.inviteUserByEmail(ownerEmail, {
+        data: { full_name: "Boatswain Owner" },
+        redirectTo: "https://boatswaingroup.github.io/"
+      });
+      if (inviteError) {
+        await db.from("OwnerBootstrap").update({
+          status: "FAILED", failureReason: inviteError.message.slice(0, 500), updatedAt: new Date().toISOString()
+        }).eq("email", ownerEmail);
+        return fail("Supabase could not send the owner invitation. Check Auth email delivery and redirect settings before retrying.", 503, origin);
+      }
+      await db.from("OwnerBootstrap").update({
+        status: "INVITED", authUserId: invitation.user.id, updatedAt: new Date().toISOString()
+      }).eq("email", ownerEmail).eq("status", "INVITING");
+      return response({ invited: true, email: ownerEmail, message: "Owner invitation sent. ADMIN access is granted only after this email is verified." }, 202, origin);
+    }
     if (req.method === "GET" && (path === "/health" || path === "/ready")) {
       const { error } = await db.from("Estate").select("id", { head: true, count: "exact" }).limit(1);
       if (error) return fail("Database readiness check failed", 503, origin);
