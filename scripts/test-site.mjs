@@ -35,6 +35,7 @@ const required = [
   'loadStaffCustomers',
   'Review history',
   'Save role',
+  'Administrator access is owner-controlled.',
   '/api/staff/customers/',
   '/api/staff/customers/',
   'customerWalletBalance',
