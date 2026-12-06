@@ -30,6 +30,8 @@ const required = [
   'customerWalletPanel',
   'customerAccountStatusNotice',
   'staffCustomerList',
+  'staffEnquiryPanel',
+  'loadStaffEnquiries',
   'loadStaffCustomers',
   'Review history',
   '/api/staff/customers/',
