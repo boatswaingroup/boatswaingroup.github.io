@@ -78,6 +78,7 @@ model Customer {
   phone        String
   passwordHash String
   role         CustomerRole @default(CUSTOMER)
+  authUserId   String?     @unique @db.Uuid
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
   enquiries    Enquiry[]
