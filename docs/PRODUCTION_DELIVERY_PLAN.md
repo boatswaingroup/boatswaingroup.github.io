@@ -62,6 +62,7 @@ Do not accept real customer money, reserve or allocate real plots, publish unver
 ### Phase 2 — Backend and business workflows
 - Replace the custom login/session dependency with Supabase Auth validation, or document and prove a safe transitional bridge before any customer release.
 - Implement server-side authorization for customer, sales, finance and administrator operations.
+- Complete the customer KYC evidence workflow only after the owner approves required identity documents, private storage, reviewer process, retention and privacy terms. Current account-status approval is not a substitute for KYC verification.
 - Implement atomic plot holds, expiry/release, reservation conversion, allocation and concurrency protections.
 - Keep financial entries append-only and monetary arithmetic in integer kobo.
 - Integrate a payment provider only after the business confirms merchant ownership, currency, fees, settlement, refund, chargeback and reconciliation rules.
