@@ -12,6 +12,7 @@
 - RLS is enabled. Anonymous clients can read only published estate/plot catalogue records. Direct anonymous access to `Customer` is denied. Authenticated customer reads are scoped through the private `current_boatswain_customer_id()` mapping function.
 - Supabase Auth user creation triggers a server-side customer profile with the default `CUSTOMER` role. Privileged roles must be assigned through trusted administrative operations; never use editable user metadata for roles.
 - The `boatswain-project-assets` Storage bucket is private. Object policies bind each object to the owning design project.
+- After the customer approval and wallet migrations, Supabase security and health advisors report no findings. Performance advisor reports unused-index informational notices on the empty project; indexes are retained for intended query paths until real workload data justifies tuning.
 - Edge Function `boatswain-api` is deployed, currently version 11. Its code is versioned at `supabase/functions/boatswain-api/index.ts`.
 - The function validates bearer tokens with Supabase Auth before any protected account route. It uses a server-side Supabase secret key; the key is not in the repository or browser.
 - Health and public catalogue endpoints were smoke-tested. Protected account routes reject requests without a valid token. Enquiry submission and database reservation/wallet transaction functions were tested with temporary data; test records were removed or rolled back.
@@ -58,7 +59,7 @@
 | Setting / task | Status |
 | --- | --- |
 | Supabase project and private Storage bucket | Provisioned |
-| Application schema and RLS | Applied; re-run advisors after latest wallet migration |
+| Application schema and RLS | Applied; security and health advisors clean |
 | Supabase Auth customer trigger | Applied; authenticated customer journey still needs a live test |
 | Auth Site URL and allowed redirect URLs | Must be confirmed for the official production domain |
 | Verified SMTP sender (SPF/DKIM/DMARC) | Not configured/verified |
@@ -90,7 +91,7 @@
 - [ ] Configure and test verified email delivery and account recovery.
 - [ ] Complete customer sign-up, confirmation, sign-in, profile, sign-out and password-reset journeys using a controlled test account.
 - [ ] Test customer A/customer B isolation for profile, reservations, wallet, payment plans, projects, versions, assets and virtual accounts.
-- [ ] Run Supabase security/performance/health advisors after the latest migrations; independently review RLS and Storage policies.
+- [x] Run Supabase security/performance/health advisors after the latest migrations; security and health advisors clean. Independent human review of RLS and Storage policies remains required.
 - [ ] Load company-approved estate, plot, price, availability, survey and title records.
 - [ ] Select and contract a payment/virtual-account provider; configure merchant credentials and signed webhooks; test replay, duplicate, delayed and out-of-order events.
 - [ ] Verify reservation, expiry, cancellation and allocation workflows with concurrent requests.
