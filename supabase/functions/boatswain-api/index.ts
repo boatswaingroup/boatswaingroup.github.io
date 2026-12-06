@@ -1,0 +1,266 @@
+import { createClient } from "npm:@supabase/supabase-js@2.49.1";
+
+const projectUrl = Deno.env.get("SUPABASE_URL")!;
+const secretKeys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
+const serviceKey = secretKeys.default ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+if (!projectUrl || !serviceKey) throw new Error("Supabase server credentials are unavailable");
+const db = createClient(projectUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+const bucket = "boatswain-project-assets";
+const allowedOrigins = new Set([
+  "https://boatswaingroup.github.io",
+  "https://boatswainproperties.com",
+  "https://www.boatswainproperties.com",
+  "http://localhost:4173",
+  "http://127.0.0.1:4173"
+]);
+
+function response(data: unknown, status = 200, origin: string | null = null, extra: Record<string,string> = {}) {
+  const headers = new Headers({
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "Vary": "Origin",
+    ...extra
+  });
+  if (origin && allowedOrigins.has(origin)) {
+    headers.set("Access-Control-Allow-Origin", origin);
+    headers.set("Access-Control-Allow-Headers", "authorization, apikey, content-type, x-client-info");
+    headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
+  }
+  return new Response(JSON.stringify(data), { status, headers });
+}
+function fail(message: string, status = 400, origin: string | null = null) {
+  return response({ error: message }, status, origin);
+}
+async function readJson(req: Request) {
+  try { return await req.json(); } catch { return null; }
+}
+async function currentUser(req: Request) {
+  const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  if (!token) return null;
+  const { data, error } = await db.auth.getUser(token);
+  if (error || !data.user) return null;
+  return data.user;
+}
+async function customerFor(userId: string) {
+  const { data, error } = await db.from("Customer")
+    .select('id, "fullName", email, phone, role, "createdAt"')
+    .eq("authUserId", userId).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+async function ownedProject(projectId: string, customerId: string) {
+  const { data, error } = await db.from("DesignProject").select("*")
+    .eq("id", projectId).eq("customerId", customerId).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+function validId(value: string) { return /^[A-Za-z0-9_-]{1,80}$/.test(value); }
+function safeFileName(value: string) {
+  const cleaned = value.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120);
+  return cleaned.toLowerCase().endsWith(".glb") ? cleaned : cleaned + ".glb";
+}
+function bytesToHex(buffer: ArrayBuffer) {
+  return [...new Uint8Array(buffer)].map(v => v.toString(16).padStart(2, "0")).join("");
+}
+
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("origin");
+  if (req.method === "OPTIONS") {
+    if (origin && !allowedOrigins.has(origin)) return new Response(null, { status: 403 });
+    return new Response(null, { status: 204, headers: {
+      "Access-Control-Allow-Origin": origin ?? "*",
+      "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+      "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+      "Access-Control-Max-Age": "86400",
+      "Vary": "Origin"
+    }});
+  }
+  if (origin && !allowedOrigins.has(origin)) return fail("Origin not allowed", 403, null);
+  try {
+    const url = new URL(req.url);
+    const segments = url.pathname.split("/").filter(Boolean);
+    const functionIndex = segments.lastIndexOf("boatswain-api");
+    const path = functionIndex >= 0 ? "/" + segments.slice(functionIndex + 1).join("/") : url.pathname;
+    if (req.method === "GET" && (path === "/health" || path === "/ready")) {
+      const { error } = await db.from("Estate").select("id", { head: true, count: "exact" }).limit(1);
+      if (error) return fail("Database readiness check failed", 503, origin);
+      return response({ ok: true, service: "boatswain-api", database: "connected" }, 200, origin);
+    }
+    if (req.method === "GET" && path === "/api/estates") {
+      const { data, error } = await db.from("Estate")
+        .select('id,name,slug,location,description,published,createdAt')
+        .eq("published", true).order("name");
+      if (error) throw error;
+      return response({ estates: data ?? [] }, 200, origin);
+    }
+    const plotsMatch = path.match(/^\/api\/estates\/([^/]+)\/plots$/);
+    if (req.method === "GET" && plotsMatch) {
+      const slug = decodeURIComponent(plotsMatch[1]);
+      const { data: estate, error: estateError } = await db.from("Estate")
+        .select("id,name,location,slug").eq("slug", slug).eq("published", true).maybeSingle();
+      if (estateError) throw estateError;
+      if (!estate) return fail("Estate not found", 404, origin);
+      const { data: plots, error } = await db.from("Plot")
+        .select('id,"plotCode","sizeSqm","priceKobo",status')
+        .eq("estateId", estate.id).eq("status", "AVAILABLE").order("plotCode");
+      if (error) throw error;
+      return response({ estate, plots: plots ?? [] }, 200, origin);
+    }
+
+    const user = await currentUser(req);
+    const protectedRoute = path.startsWith("/api/me") || path.startsWith("/api/staff") || path.startsWith("/api/plots/");
+    if (protectedRoute && !user) return fail("A valid Boatswain sign-in is required", 401, origin);
+    let customer = null;
+    if (user) {
+      customer = await customerFor(user.id);
+      if (!customer) return fail("Customer profile is still being prepared. Please try again shortly.", 403, origin);
+    }
+
+    if (req.method === "GET" && path === "/api/me") {
+      return response({ customer }, 200, origin);
+    }
+    if (req.method === "GET" && path === "/api/me/reservations") {
+      const { data, error } = await db.from("Reservation")
+        .select('id,status,expiresAt,createdAt,plot:Plot(plotCode,sizeSqm,priceKobo,estate:Estate(name,location))')
+        .eq("customerId", customer.id).order("createdAt", { ascending: false }).limit(100);
+      if (error) throw error;
+      return response({ reservations: data ?? [] }, 200, origin);
+    }
+    if (req.method === "GET" && path === "/api/me/payment-plans") {
+      const { data: plans, error } = await db.from("PaymentPlan")
+        .select('id,currency,totalPriceKobo,depositDueKobo,installmentCount,intervalDays,status,createdAt,reservation:Reservation(id,status,plot:Plot(plotCode,sizeSqm,estate:Estate(name,location))),installments:Installment(id,sequenceNumber,amountKobo,dueAt,status,paidAt)')
+        .eq("customerId", customer.id).order("createdAt", { ascending: false });
+      if (error) throw error;
+      const { data: ledger, error: ledgerError } = await db.from("LedgerEntry")
+        .select('id,direction,entryType,amountKobo,currency,reference,description,createdAt')
+        .eq("customerId", customer.id).order("createdAt", { ascending: false }).limit(200);
+      if (ledgerError) throw ledgerError;
+      return response({ paymentPlans: plans ?? [], ledgerEntries: ledger ?? [] }, 200, origin);
+    }
+    if (req.method === "GET" && path === "/api/me/design-projects") {
+      const { data, error } = await db.from("DesignProject")
+        .select('id,title,description,status,createdAt,updatedAt,versions:DesignVersion(id,versionNumber,createdAt)')
+        .eq("customerId", customer.id).order("updatedAt", { ascending: false });
+      if (error) throw error;
+      return response({ projects: data ?? [] }, 200, origin);
+    }
+    if (req.method === "POST" && path === "/api/me/design-projects") {
+      const body = await readJson(req);
+      if (!body || typeof body.title !== "string" || body.title.trim().length < 2 || body.title.length > 160)
+        return fail("A project title between 2 and 160 characters is required", 400, origin);
+      const { data, error } = await db.from("DesignProject").insert({
+        id: crypto.randomUUID(), customerId: customer.id, title: body.title.trim(),
+        description: typeof body.description === "string" ? body.description.slice(0, 3000) : ""
+      }).select("id,title,description,status,createdAt,updatedAt").single();
+      if (error) throw error;
+      return response({ project: data }, 201, origin);
+    }
+    const projectMatch = path.match(/^\/api\/me\/design-projects\/([^/]+)$/);
+    if (projectMatch && ["GET", "PUT"].includes(req.method)) {
+      const projectId = decodeURIComponent(projectMatch[1]);
+      if (!validId(projectId)) return fail("Invalid project reference", 400, origin);
+      const project = await ownedProject(projectId, customer.id);
+      if (!project) return fail("Design project not found", 404, origin);
+      if (req.method === "GET") {
+        const { data: versions, error } = await db.from("DesignVersion")
+          .select("id,versionNumber,document,createdAt").eq("projectId", projectId)
+          .order("versionNumber", { ascending: false }).limit(1);
+        if (error) throw error;
+        return response({ project, version: versions?.[0] ?? null }, 200, origin);
+      }
+      const body = await readJson(req);
+      if (!body || typeof body.document !== "object" || body.document === null)
+        return fail("A valid design document is required", 400, origin);
+      const refs = Array.isArray(body.document.assetRefs) ? body.document.assetRefs : [];
+      if (refs.length > 0) {
+        if (refs.length > 40 || refs.some((id: unknown) => typeof id !== "string")) return fail("Invalid design asset references", 400, origin);
+        const { data: assets, error: assetError } = await db.from("DesignAsset")
+          .select("id").eq("projectId", projectId).in("id", refs);
+        if (assetError) throw assetError;
+        if ((assets ?? []).length !== new Set(refs).size) return fail("Design document references an asset outside this project", 403, origin);
+      }
+      const { data: latest, error: latestError } = await db.from("DesignVersion")
+        .select("versionNumber").eq("projectId", projectId).order("versionNumber", { ascending: false }).limit(1);
+      if (latestError) throw latestError;
+      const nextVersion = (latest?.[0]?.versionNumber ?? 0) + 1;
+      const { data: version, error: versionError } = await db.from("DesignVersion").insert({
+        id: crypto.randomUUID(), projectId, versionNumber: nextVersion, document: body.document
+      }).select("id,versionNumber,createdAt").single();
+      if (versionError) throw versionError;
+      const updates: Record<string, unknown> = { updatedAt: new Date().toISOString() };
+      if (typeof body.title === "string" && body.title.trim().length >= 2) updates.title = body.title.trim().slice(0,160);
+      if (typeof body.description === "string") updates.description = body.description.slice(0,3000);
+      const { error: updateError } = await db.from("DesignProject").update(updates).eq("id", projectId).eq("customerId", customer.id);
+      if (updateError) throw updateError;
+      return response({ version, saved: true }, 200, origin);
+    }
+    const assetsMatch = path.match(/^\/api\/me\/design-projects\/([^/]+)\/assets$/);
+    if (assetsMatch && ["GET","POST"].includes(req.method)) {
+      const projectId = decodeURIComponent(assetsMatch[1]);
+      if (!validId(projectId)) return fail("Invalid project reference",400,origin);
+      if (!await ownedProject(projectId,customer.id)) return fail("Design project not found",404,origin);
+      if (req.method === "GET") {
+        const {data,error}=await db.from("DesignAsset").select('id,fileName,mimeType,byteSize,checksum,createdAt').eq("projectId",projectId).order("createdAt");
+        if(error) throw error;
+        return response({assets:data??[]},200,origin);
+      }
+      const length=Number(req.headers.get("content-length")??0);
+      if(length>15*1024*1024) return fail("Each GLB asset is limited to 15 MB",413,origin);
+      const bytes=new Uint8Array(await req.arrayBuffer());
+      if(bytes.byteLength<12||bytes.byteLength>15*1024*1024||String.fromCharCode(...bytes.slice(0,4))!=="glTF")
+        return fail("Upload a valid binary glTF (.glb) file no larger than 15 MB",400,origin);
+      const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+      if(view.getUint32(4,true)!==2||view.getUint32(8,true)!==bytes.byteLength)
+        return fail("The GLB header or declared file length is invalid",400,origin);
+      const checksum=bytesToHex(await crypto.subtle.digest("SHA-256",bytes));
+      const {data:existing,error:existingError}=await db.from("DesignAsset").select('id,fileName,mimeType,byteSize,checksum,createdAt').eq("projectId",projectId).eq("checksum",checksum).maybeSingle();
+      if(existingError) throw existingError;
+      if(existing) return response({asset:existing,duplicate:true},200,origin);
+      const {data:usage,error:usageError}=await db.from("DesignAsset").select("id,byteSize").eq("projectId",projectId);
+      if(usageError) throw usageError;
+      const total=(usage??[]).reduce((sum,item)=>sum+item.byteSize,0);
+      if((usage??[]).length>=40||total+bytes.byteLength>100*1024*1024) return fail("This project has reached its asset storage limit",413,origin);
+      const assetId=crypto.randomUUID();
+      const fileName=safeFileName(req.headers.get("x-file-name")??"imported-model.glb");
+      const storagePath=projectId+"/"+assetId+".glb";
+      const {error:uploadError}=await db.storage.from(bucket).upload(storagePath,bytes,{contentType:"model/gltf-binary",upsert:false});
+      if(uploadError) throw uploadError;
+      const {data:asset,error:insertError}=await db.from("DesignAsset").insert({
+        id:assetId,projectId,fileName,mimeType:"model/gltf-binary",byteSize:bytes.byteLength,checksum,storagePath,data:null
+      }).select('id,fileName,mimeType,byteSize,checksum,createdAt').single();
+      if(insertError) { await db.storage.from(bucket).remove([storagePath]); throw insertError; }
+      return response({asset},201,origin);
+    }
+    const contentMatch=path.match(/^\/api\/me\/design-projects\/([^/]+)\/assets\/([^/]+)\/content$/);
+    if(contentMatch && req.method==="GET"){
+      const [,projectId,assetId]=contentMatch;
+      const project=await ownedProject(projectId,customer.id);
+      if(!project) return fail("Design project not found",404,origin);
+      const {data:asset,error}=await db.from("DesignAsset").select("storagePath,fileName,mimeType").eq("id",assetId).eq("projectId",projectId).maybeSingle();
+      if(error) throw error;
+      if(!asset?.storagePath) return fail("Asset not found",404,origin);
+      const {data:blob,error:downloadError}=await db.storage.from(bucket).download(asset.storagePath);
+      if(downloadError||!blob) return fail("Asset content is unavailable",404,origin);
+      return new Response(await blob.arrayBuffer(),{status:200,headers:{
+        "Content-Type":asset.mimeType,"Content-Disposition":'attachment; filename="'+asset.fileName.replace(/["\\r\\n]/g,"_")+'"',
+        "Cache-Control":"private, no-store","Access-Control-Allow-Origin":origin??"*","Vary":"Origin"
+      }});
+    }
+    const deleteMatch=path.match(/^\/api\/me\/design-projects\/([^/]+)\/assets\/([^/]+)$/);
+    if(deleteMatch && req.method==="DELETE"){
+      const [,projectId,assetId]=deleteMatch;
+      if(!await ownedProject(projectId,customer.id)) return fail("Design project not found",404,origin);
+      const {data:asset,error}=await db.from("DesignAsset").select("storagePath").eq("id",assetId).eq("projectId",projectId).maybeSingle();
+      if(error) throw error;
+      if(!asset) return fail("Asset not found",404,origin);
+      const {error:removeError}=await db.from("DesignAsset").delete().eq("id",assetId).eq("projectId",projectId);
+      if(removeError) throw removeError;
+      if(asset.storagePath) await db.storage.from(bucket).remove([asset.storagePath]);
+      return response({deleted:true},200,origin);
+    }
+    return fail("Route not found",404,origin);
+  } catch (error) {
+    console.error("Boatswain API request failed", error);
+    return fail("The Boatswain service could not complete this request",500,origin);
+  }
+});
