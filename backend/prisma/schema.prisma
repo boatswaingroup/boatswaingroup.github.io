@@ -69,6 +69,7 @@ enum LedgerEntryType {
   INSTALLMENT
   REFUND
   ADJUSTMENT
+  WALLET_FUNDING
 }
 
 model Customer {
@@ -241,6 +242,44 @@ model LedgerEntry {
   @@index([reservationId, createdAt])
 }
 
+model VirtualAccount {
+  id                 String               @id @default(cuid())
+  customerId         String
+  customer           Customer             @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  provider           String
+  providerAccountRef String
+  accountName        String
+  bankName           String
+  accountNumber      String
+  currency           String               @default("NGN")
+  status             VirtualAccountStatus @default(PENDING)
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  walletFundings     WalletFunding[]
+  @@unique([provider, providerAccountRef])
+  @@unique([provider, accountNumber])
+  @@index([customerId, status])
+}
+
+model WalletFunding {
+  id                    String              @id @default(cuid())
+  customerId            String
+  customer              Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  virtualAccountId      String
+  virtualAccount        VirtualAccount      @relation(fields: [virtualAccountId], references: [id], onDelete: Restrict)
+  provider              String
+  providerTransactionId String
+  amountKobo            BigInt
+  currency              String              @default("NGN")
+  status                WalletFundingStatus @default(RECEIVED)
+  settledAt             DateTime?
+  createdAt             DateTime            @default(now())
+  ledgerEntry           LedgerEntry?
+  @@unique([provider, providerTransactionId])
+  @@index([customerId, createdAt])
+  @@index([virtualAccountId, status])
+}
+
 model Enquiry {
   id        String    @id @default(cuid())
   customerId String?
@@ -268,7 +307,7 @@ model PasswordResetToken {
 }
 
 
-enum DesignProjectStatus {
+enum VirtualAccountStatus {\n  PENDING\n  ACTIVE\n  SUSPENDED\n  CLOSED\n}\n\nenum WalletFundingStatus {\n  RECEIVED\n  SETTLED\n  REJECTED\n  REVERSED\n}\n\nenum DesignProjectStatus {
   DRAFT
   ARCHIVED
 }
