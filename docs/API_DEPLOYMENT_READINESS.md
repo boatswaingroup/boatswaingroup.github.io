@@ -12,7 +12,7 @@
 - RLS is enabled. Anonymous clients can read only published estate/plot catalogue records. Direct anonymous access to `Customer` is denied. Authenticated customer reads are scoped through the private `current_boatswain_customer_id()` mapping function.
 - Supabase Auth user creation triggers a server-side customer profile with the default `CUSTOMER` role. Privileged roles must be assigned through trusted administrative operations; never use editable user metadata for roles.
 - The `boatswain-project-assets` Storage bucket is private. Object policies bind each object to the owning design project.
-- Edge Function `boatswain-api` is deployed, currently version 8. Its code is versioned at `supabase/functions/boatswain-api/index.ts`.
+- Edge Function `boatswain-api` is deployed, currently version 9. Its code is versioned at `supabase/functions/boatswain-api/index.ts`.
 - The function validates bearer tokens with Supabase Auth before any protected account route. It uses a server-side Supabase secret key; the key is not in the repository or browser.
 - Health and public catalogue endpoints were smoke-tested. Protected account routes reject requests without a valid token. Enquiry submission and database reservation/wallet transaction functions were tested with temporary data; test records were removed or rolled back.
 - The customer website and Home Designer development branch now point to the Supabase API and Supabase Auth. The branch is not merged into `main`.
