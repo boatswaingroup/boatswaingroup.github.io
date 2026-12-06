@@ -76,7 +76,7 @@ model Customer {
   fullName     String
   email        String      @unique
   phone        String
-  passwordHash String
+  passwordHash String?
   role         CustomerRole @default(CUSTOMER)
   authUserId   String?     @unique @db.Uuid
   createdAt    DateTime    @default(now())
