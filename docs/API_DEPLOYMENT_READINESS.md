@@ -1,103 +1,100 @@
-# Boatswain backend deployment readiness
+# Boatswain Supabase API deployment readiness
 
-**Target:** Supabase project `Boatswain Properties` (`vpjqwkmnwdlbbibkzdip`, `eu-west-1`).
+**Target project:** `Boatswain Properties` — `vpjqwkmnwdlbbibkzdip` (`eu-west-1`).
+**Production API:** `https://vpjqwkmnwdlbbibkzdip.supabase.co/functions/v1/boatswain-api`.
+**Production website:** GitHub Pages from `main` after PR #29 is approved and merged.
 **Hosting rule:** Render is not part of the target architecture.
-**Current status:** Not production-ready. This document is a release checklist, not evidence that the backend has been deployed.
 
-## Current verified state
+## Verified deployment state — 6 December 2026
 
-- Supabase project is healthy.
-- Private Storage bucket `boatswain-project-assets` has been provisioned.
-- The Supabase application schema is not yet installed; the `public` schema currently has no application tables.
-- Supabase Auth has not yet been linked to the existing Boatswain customer model.
-- RLS policies and customer-specific Storage policies still require implementation and negative-access tests.
-- The current Express/Prisma API is a local development service. It is not a live production API and must not be configured to call localhost from GitHub Pages.
-- No live payment gateway, SMTP sender or production customer data is configured.
+- Supabase project is `ACTIVE_HEALTHY`.
+- Supabase migrations create the Boatswain application schema, including estate/plot inventory, reservations, customer accounts, financial ledger, design projects/assets, virtual-account and wallet-funding records.
+- RLS is enabled. Anonymous clients can read only published estate/plot catalogue records. Direct anonymous access to `Customer` is denied. Authenticated customer reads are scoped through the private `current_boatswain_customer_id()` mapping function.
+- Supabase Auth user creation triggers a server-side customer profile with the default `CUSTOMER` role. Privileged roles must be assigned through trusted administrative operations; never use editable user metadata for roles.
+- The `boatswain-project-assets` Storage bucket is private. Object policies bind each object to the owning design project.
+- Edge Function `boatswain-api` is deployed, currently version 8. Its code is versioned at `supabase/functions/boatswain-api/index.ts`.
+- The function validates bearer tokens with Supabase Auth before any protected account route. It uses a server-side Supabase secret key; the key is not in the repository or browser.
+- Health and public catalogue endpoints were smoke-tested. Protected account routes reject requests without a valid token. Enquiry submission and database reservation/wallet transaction functions were tested with temporary data; test records were removed or rolled back.
+- The customer website and Home Designer development branch now point to the Supabase API and Supabase Auth. The branch is not merged into `main`.
 
-## Target runtime
+## Current API routes
 
-- GitHub Pages serves the static public website only.
-- Supabase Auth owns user identity and sessions.
-- Supabase Postgres stores application records.
-- Supabase Edge Functions host authenticated business operations and verified provider webhooks.
-- Supabase Storage holds private project assets and customer documents.
-- The service-role key and any secret API credentials stay exclusively in protected server-side function secrets.
-- The browser receives only the Supabase project URL and publishable key. RLS remains mandatory.
+### Public
 
-The Express/Prisma API must be migrated route-by-route to the Supabase runtime, or replaced by an explicitly approved alternative that still uses Supabase Auth, Postgres and private Storage. Do not leave a production dependency on a local API, localhost URL or Render Blueprint.
+- `GET /health` and `GET /ready` — API/database readiness.
+- `GET /api/estates` — published estate catalogue.
+- `GET /api/estates/:slug/plots` — available plots for a published estate.
+- `POST /api/enquiries` — validates contact consent and details, rate-limits by hashed source IP, and stores the enquiry.
 
-## Required protected settings
+### Authenticated customer
 
-| Setting | Purpose |
+- `GET /api/me` — safe customer profile.
+- `GET /api/me/reservations` — the signed-in customer's reservations.
+- `GET /api/me/payment-plans` — payment plans and related ledger entries.
+- `GET /api/me/wallet` — NGN balance calculated from ledger entries.
+- `GET /api/me/virtual-account` — shows provider-issued account details only when an account is actually active; otherwise returns a clear unavailable state.
+- `GET/POST /api/me/design-projects` — list and create owned projects.
+- `GET/PUT /api/me/design-projects/:projectId` — load the latest version and save a new version.
+- `GET/POST /api/me/design-projects/:projectId/assets` — list/upload GLB assets.
+- `GET /api/me/design-projects/:projectId/assets/:assetId/content` — download an owned GLB.
+- `DELETE /api/me/design-projects/:projectId/assets/:assetId` — delete an owned GLB.
+- `POST /api/me/design-projects/:projectId/estimates` — save an indicative estimate.
+
+### Staff
+
+- `GET/POST /api/staff/estates` — administrator estate inventory.
+- `POST /api/staff/estates/:estateId/plots` — add a plot.
+- `PATCH /api/staff/plots/:plotId` — update a plot.
+- `GET /api/staff/enquiries` — staff enquiry inbox.
+
+### Transactional database functions
+
+- `create_plot_reservation` locks the plot row, expires stale holds and creates a 20-minute hold atomically. A second active hold is rejected.
+- `settle_verified_wallet_funding` posts an immutable ledger credit once, and returns the existing entry on repeat calls. It is callable only by the server role after a payment provider webhook has been cryptographically verified.
+
+## Required protected settings and outstanding work
+
+| Setting / task | Status |
 | --- | --- |
-| Supabase project URL | Public client endpoint |
-| Supabase publishable key | Browser client; never grants row access without RLS |
-| Supabase service-role/secret key | Edge Function only; never expose to browser or Git |
-| Approved site origins | CORS allowlist |
-| Auth site URL and redirect allowlist | Password recovery and email verification |
-| SMTP sender configuration | Verified account emails and recovery |
-| Payment provider secrets | Only after provider and merchant account approval |
-| Webhook signing secret | Verify provider-originated events |
-| Monitoring/alert destinations | Operational incidents |
+| Supabase project and private Storage bucket | Provisioned |
+| Application schema and RLS | Applied; re-run advisors after latest wallet migration |
+| Supabase Auth customer trigger | Applied; authenticated customer journey still needs a live test |
+| Auth Site URL and allowed redirect URLs | Must be confirmed for the official production domain |
+| Verified SMTP sender (SPF/DKIM/DMARC) | Not configured/verified |
+| Supabase Edge Function API | Deployed; expand integration and end-to-end coverage |
+| Production customer account | No test customer has been provisioned |
+| Estate/plot inventory | Awaiting verified company records |
+| Payment provider merchant account and webhook secret | Not selected/configured |
+| Virtual-account issuance and provider webhook | Not implemented; no real account number is shown |
+| Wallet funding settlement | Database idempotent settlement function is ready; provider verification adapter is not |
+| Production monitoring, backup and restore drill | Outstanding |
+| Official support, privacy and customer contracts | Require business approval |
 
-Secrets must be entered through Supabase protected project/function settings, not committed to repository files, GitHub Pages assets, issue comments or chat.
+## Security requirements
 
-## Database and identity release gates
-
-1. Commit reviewed, versioned migrations for the full Boatswain data model.
-2. Link Supabase Auth UUIDs to stable Boatswain customer records. Do not use email as an authorization key and do not trust user-editable metadata for roles.
-3. Keep staff roles and permission changes server-controlled and auditable.
-4. Enable RLS on every exposed table. Add explicit ownership policies for customer records, reservations, plans, ledger, design projects, versions and assets.
-5. Add narrowly scoped staff policies and test role escalation attempts.
-6. Add public read-only policies only for approved published estate/plot data.
-7. Ensure payment events, ledger records, password/security data and internal audit data are not publicly readable.
-8. Create private Storage policies requiring authenticated ownership of the referenced project. Test upload, download, replace, delete, cross-customer denial and expired signed access.
-9. Run schema, migration, security, performance and health advisors after applying migrations.
-10. Test both allowed and denied access with real customer A, customer B, staff and anonymous identities.
-
-## API and business workflow release gates
-
-- Validate JWTs and obtain the user identity from the verified token on every authenticated request.
-- Never accept a client-provided customer ID or role as proof of authority.
-- Apply server-side input validation, rate limiting, request-size limits, idempotency and safe error handling.
-- Use database transactions/constraints for reservation holds, expiry, allocation, payment processing and ledger posting.
-- Preserve money as integer kobo. Posted ledger entries are append-only; corrections use compensating entries.
-- Verify payment webhooks cryptographically and reconcile amount, currency, provider reference, destination and transaction state before recording success.
-- A browser redirect, uploaded receipt or client message is never proof of payment.
-- Add operational audit logs without storing passwords, access tokens, card data, PINs or OTPs.
-
-## Email and account recovery
-
-- Confirm the official Boatswain sending domain and verify SPF, DKIM and DMARC.
-- Configure the approved SMTP/email provider and auth redirect URLs.
-- Test verification, password reset, expiry, single use, replay rejection, session revocation and delivery/bounce monitoring.
-- Use generic responses that do not reveal whether an email address is registered.
-
-## Production operations
-
-- Confirm the Supabase plan supports the required uptime, compute, storage, egress, backup and recovery objectives. Any paid upgrade requires explicit approval.
-- Define retention, backup frequency, recovery point objective and recovery time objective.
-- Run a restore drill before launch; a configured backup without a tested restore is not sufficient.
-- Configure uptime checks, application error reporting, database monitoring, function logs and alerts.
-- Establish incident response, access reviews, credential rotation, rollback and customer support procedures.
-- Run load, abuse, accessibility, mobile, browser and end-to-end tests.
-- Use sandbox payment credentials and staff test accounts for a controlled pilot before enabling real customer activity.
+- Keep the service-role/secret key only in protected Supabase Edge Function secrets. Never commit it or expose it to browser code.
+- The browser may use only the project URL and publishable key. RLS is mandatory.
+- Every protected request must derive its user from a verified Supabase Auth token. Never trust a client-supplied customer ID or role.
+- Keep `Customer.role` server-controlled. New Auth users receive only `CUSTOMER`.
+- Keep enquiries, password-reset data, sessions and payment provider events inaccessible to browser roles.
+- Never display a pending virtual account number. Never invent account details.
+- A client redirect, uploaded receipt or unverified webhook is not proof of payment.
+- Ledger entries are immutable; correct errors with compensating entries.
+- All financial amounts are integer kobo. Reconcile amount, currency, destination and provider transaction reference before settlement.
+- Keep private project assets in private Storage and enforce project ownership on every API route.
 
 ## Production go-live checklist
 
-- [ ] Business identity, official domain and customer support contacts confirmed.
-- [ ] Legal review of property title, sale, reservation, refund, privacy and customer terms complete.
-- [ ] Estate maps, survey references, plot prices, inventory and allocation rules approved.
-- [ ] Farm Settlement site boundary and land-use schedule survey-verified; the 150-acre / 1,500,000 m² discrepancy resolved by authoritative records.
-- [ ] Supabase migrations, Auth linking, RLS, Storage and Edge Functions deployed and independently reviewed.
-- [ ] Cross-customer and role-escalation tests pass.
-- [ ] Payment provider, merchant account, fees, settlement, refunds and reconciliation approved and sandbox-tested.
-- [ ] Email verification and recovery tested with the official sender.
-- [ ] Monitoring, backup, restore, rollback and incident response tested.
-- [ ] Desktop/mobile accessibility and browser journeys pass.
-- [ ] Production smoke test passes with staff test identities.
-- [ ] Business owner signs off the controlled pilot and public launch.
+- [ ] Confirm official website domain and set Supabase Auth Site URL and redirect allowlist.
+- [ ] Configure and test verified email delivery and account recovery.
+- [ ] Complete customer sign-up, confirmation, sign-in, profile, sign-out and password-reset journeys using a controlled test account.
+- [ ] Test customer A/customer B isolation for profile, reservations, wallet, payment plans, projects, versions, assets and virtual accounts.
+- [ ] Run Supabase security/performance/health advisors after the latest migrations; independently review RLS and Storage policies.
+- [ ] Load company-approved estate, plot, price, availability, survey and title records.
+- [ ] Select and contract a payment/virtual-account provider; configure merchant credentials and signed webhooks; test replay, duplicate, delayed and out-of-order events.
+- [ ] Verify reservation, expiry, cancellation and allocation workflows with concurrent requests.
+- [ ] Configure monitoring, alerts, backup retention, restore testing, incident response and rollback.
+- [ ] Complete mobile, accessibility, browser, load and security testing.
+- [ ] Approve the controlled pilot and public launch.
 
-## Explicit exclusions until their gates pass
-
-Do not enable real plot reservations, plot allocation, payment collection, wallet funding, withdrawals, livestock trading, production inventory, customer file uploads or claims of operational Farm World capacity until their respective security, data, legal and operational controls are verified.
+**Current release decision: NOT PRODUCTION READY.** The backend foundation is deployed and key controls have been smoke-tested, but authentication email configuration, real customer journeys, verified business inventory, provider integration, operations and independent release approval remain outstanding.
