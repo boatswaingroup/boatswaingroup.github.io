@@ -100,6 +100,22 @@ model Customer {
   designProjects DesignProject[]
   virtualAccounts VirtualAccount[]
   walletFundings WalletFunding[]
+  accountReviews CustomerAccountReview[] @relation("ReviewedCustomer")
+  reviewsMade CustomerAccountReview[] @relation("ReviewerCustomer")
+}
+
+model CustomerAccountReview {
+  id                  String               @id @default(cuid())
+  customerId          String
+  customer            Customer             @relation("ReviewedCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+  reviewedByCustomerId String
+  reviewedBy          Customer             @relation("ReviewerCustomer", fields: [reviewedByCustomerId], references: [id], onDelete: Restrict)
+  previousStatus      CustomerAccountStatus
+  newStatus           CustomerAccountStatus
+  reason              String
+  createdAt           DateTime             @default(now())
+  @@index([customerId, createdAt])
+  @@index([reviewedByCustomerId, createdAt])
 }
 
 model Session {
