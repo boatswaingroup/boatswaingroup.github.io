@@ -8,6 +8,8 @@
 
 ## Production definition
 
+The broader product requirements are preserved in [Comprehensive Platform Scope](COMPREHENSIVE_PLATFORM_SCOPE.md). That scope remains the roadmap source; this delivery plan records implementation sequence and verified release evidence.
+
 Boatswain is production-ready only when the public website, authenticated customer application, staff operations, property inventory, reservation workflow, financial ledger, design projects, private asset storage, and operational modules work together against the same controlled production data. A successful static-site build or browser demo is not a production release.
 
 Do not accept real customer money, reserve or allocate real plots, publish unverified inventory, or represent proposed Farm World facilities as operational until the relevant release gates below are evidenced.
