@@ -192,7 +192,7 @@ app.post('/api/auth/login', asyncRoute(async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Invalid login details' });
   const customer = await prisma.customer.findUnique({ where: { email: parsed.data.email } });
-  if (!customer || !(await bcrypt.compare(parsed.data.password, customer.passwordHash))) return res.status(401).json({ error: 'Email or password is incorrect' });
+  if (!customer || !customer.passwordHash || !(await bcrypt.compare(parsed.data.password, customer.passwordHash))) return res.status(401).json({ error: 'Email or password is incorrect' });
   return res.json(await issueSession(customer));
 }));
 
