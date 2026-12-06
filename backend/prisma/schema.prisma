@@ -90,6 +90,8 @@ model Customer {
   sessions Session[]
   passwordResetTokens PasswordResetToken[]
   designProjects DesignProject[]
+  virtualAccounts VirtualAccount[]
+  walletFundings WalletFunding[]
 }
 
 model Session {
@@ -225,12 +227,14 @@ model LedgerEntry {
   id                String           @id @default(cuid())
   customerId        String
   customer          Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  reservationId     String
-  reservation       Reservation      @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  reservationId     String?
+  reservation       Reservation?     @relation(fields: [reservationId], references: [id], onDelete: Restrict)
   paymentPlanId     String?
   paymentPlan       PaymentPlan?     @relation(fields: [paymentPlanId], references: [id], onDelete: Restrict)
   paymentId         String?
   payment           Payment?         @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  walletFundingId   String?           @unique
+  walletFunding     WalletFunding?    @relation(fields: [walletFundingId], references: [id], onDelete: Restrict)
   direction         LedgerDirection
   entryType         LedgerEntryType
   amountKobo        BigInt
