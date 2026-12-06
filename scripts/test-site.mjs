@@ -31,6 +31,8 @@ const required = [
   'customerAccountStatusNotice',
   'staffCustomerList',
   'loadStaffCustomers',
+  'Review history',
+  '/api/staff/customers/',
   'customerWalletBalance',
   '/api/me/wallet',
   '/api/me/virtual-account',
