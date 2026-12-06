@@ -34,6 +34,8 @@ const required = [
   'loadStaffEnquiries',
   'loadStaffCustomers',
   'Review history',
+  'Save role',
+  '/api/staff/customers/',
   '/api/staff/customers/',
   'customerWalletBalance',
   '/api/me/wallet',
