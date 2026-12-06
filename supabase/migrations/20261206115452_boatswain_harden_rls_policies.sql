@@ -1,11 +1,11 @@
 CREATE SCHEMA IF NOT EXISTS private;
 REVOKE ALL ON SCHEMA private FROM PUBLIC, anon;
 GRANT USAGE ON SCHEMA private TO authenticated;
+ALTER TABLE public."Customer" ADD COLUMN "authUserId" uuid UNIQUE REFERENCES auth.users(id) ON DELETE SET NULL;
+CREATE INDEX "Customer_authUserId_idx" ON public."Customer"("authUserId");
 CREATE OR REPLACE FUNCTION private.current_boatswain_customer_id() RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$ SELECT c."id" FROM public."Customer" c WHERE c."authUserId" = auth.uid() LIMIT 1 $$;
 REVOKE ALL ON FUNCTION private.current_boatswain_customer_id() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION private.current_boatswain_customer_id() TO authenticated;
-ALTER TABLE public."Customer" ADD COLUMN "authUserId" uuid UNIQUE REFERENCES auth.users(id) ON DELETE SET NULL;
-CREATE INDEX "Customer_authUserId_idx" ON public."Customer"("authUserId");
 ALTER TABLE public."Customer" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."Session" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."PasswordResetToken" ENABLE ROW LEVEL SECURITY;
