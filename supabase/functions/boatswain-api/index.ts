@@ -143,6 +143,33 @@ Deno.serve(async (req: Request) => {
     if (req.method === "GET" && path === "/api/me") {
       return response({ customer }, 200, origin);
     }
+    if (req.method === "GET" && path === "/api/me/virtual-account") {
+      const {data,error}=await db.from("VirtualAccount")
+        .select('id,accountName,bankName,accountNumber,currency,status,createdAt')
+        .eq("customerId",customer.id).in("status",["ACTIVE","PENDING"]).order("createdAt",{ascending:false}).limit(1);
+      if(error)throw error;
+      const account=data?.[0]??null;
+      if(!account||account.status!=="ACTIVE"){
+        return response({
+          virtualAccount:account?{status:account.status,currency:account.currency}:null,
+          available:false,
+          message:"A dedicated bank account is not available yet. Do not transfer funds until official account details appear here."
+        },200,origin);
+      }
+      return response({virtualAccount:account,available:true},200,origin);
+    }
+    if (req.method === "GET" && path === "/api/me/wallet") {
+      const {data,error}=await db.from("LedgerEntry")
+        .select('id,direction,entryType,amountKobo,currency,reference,description,createdAt')
+        .eq("customerId",customer.id).eq("currency","NGN").order("createdAt",{ascending:false}).limit(200);
+      if(error)throw error;
+      let balance=0n;
+      for(const entry of (data??[])){
+        const amount=BigInt(entry.amountKobo??"0");
+        balance+=entry.direction==="CREDIT"?amount:-amount;
+      }
+      return response({currency:"NGN",balanceKobo:balance.toString(),entries:data??[]},200,origin);
+    }
     if (req.method === "GET" && path === "/api/me/reservations") {
       const { data, error } = await db.from("Reservation")
         .select('id,status,expiresAt,createdAt,plot:Plot(plotCode,sizeSqm,priceKobo,estate:Estate(name,location))')
