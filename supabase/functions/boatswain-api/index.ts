@@ -45,7 +45,7 @@ async function currentUser(req: Request) {
 }
 async function customerFor(userId: string) {
   const { data, error } = await db.from("Customer")
-    .select('id, "fullName", email, phone, role, "createdAt"')
+    .select('id, "fullName", email, phone, role, "accountStatus", "createdAt"')
     .eq("authUserId", userId).maybeSingle();
   if (error) throw error;
   return data;
@@ -330,8 +330,24 @@ Deno.serve(async (req: Request) => {
       return response({deleted:true},200,origin);
     }
     const staffRoute = path.startsWith("/api/staff/");
-    if (staffRoute && customer?.role !== "ADMIN" && !(path === "/api/staff/enquiries" && ["SALES","FINANCE"].includes(customer?.role))) {
-      return fail("Administrator access required",403,origin);
+    const activeStaff=customer?.accountStatus==="ACTIVE"&&["ADMIN","SALES","FINANCE"].includes(customer?.role);
+    if (staffRoute && (!activeStaff || (path !== "/api/staff/enquiries" && customer?.role !== "ADMIN"))) {
+      return fail("An active authorized staff account is required",403,origin);
+    }
+    if (req.method === "GET" && path === "/api/staff/customers") {
+      const {data,error}=await db.from("Customer").select('id,"fullName",email,phone,role,"accountStatus","createdAt"')
+        .order("createdAt",{ascending:false}).limit(300);
+      if(error)throw error;
+      return response({customers:data??[]},200,origin);
+    }
+    const accountStatusMatch=path.match(/^\/api\/staff\/customers\/([^/]+)\/status$/);
+    if(req.method==="PATCH"&&accountStatusMatch){
+      const customerId=decodeURIComponent(accountStatusMatch[1]),body=await readJson(req);
+      if(!body||!["PENDING","ACTIVE","SUSPENDED","REJECTED"].includes(body.status)||typeof body.reason!=="string"||body.reason.trim().length<5||body.reason.length>1000)
+        return fail("Choose a valid account status and enter a review reason of at least five characters",400,origin);
+      const {data,error}=await db.rpc("update_customer_account_status",{p_customer_id:customerId,p_admin_id:customer.id,p_status:body.status,p_reason:body.reason.trim()});
+      if(error){const message=error.message??"";return fail(message.includes("not found")?"Customer account not found":message.includes("active administrator")?"Your administrator account is not active":"Unable to record this account review",403,origin);}
+      return response({review:data},200,origin);
     }
     if (req.method === "GET" && path === "/api/staff/estates") {
       const {data,error}=await db.from("Estate").select('id,name,slug,location,description,published,plots:Plot(id,plotCode,sizeSqm,priceKobo,status)').order("name");
@@ -370,6 +386,9 @@ Deno.serve(async (req: Request) => {
       const {data,error}=await db.from("Plot").update(updates).eq("id",decodeURIComponent(patchPlotMatch[1])).select('id,plotCode,sizeSqm,priceKobo,status').maybeSingle();
       if(error)throw error;if(!data)return fail("Plot not found",404,origin);
       return response({plot:data},200,origin);
+    }
+    if(req.method==="POST"&&path.startsWith("/api/plots/")&&path.endsWith("/reservations")&&customer?.accountStatus!=="ACTIVE"){
+      return fail("Your account must be approved by Boatswain before you can reserve a plot.",403,origin);
     }
     if(req.method==="POST"&&path.startsWith("/api/plots/")&&path.endsWith("/reservations")){
       const plotId=decodeURIComponent(path.split("/")[3]);
