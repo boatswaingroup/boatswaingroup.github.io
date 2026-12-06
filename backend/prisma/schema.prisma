@@ -131,6 +131,7 @@ model CustomerRoleReview {
   reason               String
   createdAt            DateTime     @default(now())
   @@index([customerId, createdAt])
+  @@index([reviewedByCustomerId, createdAt])
 }
 
 model Session {
