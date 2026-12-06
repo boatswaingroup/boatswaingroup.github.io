@@ -307,7 +307,21 @@ model PasswordResetToken {
 }
 
 
-enum VirtualAccountStatus {\n  PENDING\n  ACTIVE\n  SUSPENDED\n  CLOSED\n}\n\nenum WalletFundingStatus {\n  RECEIVED\n  SETTLED\n  REJECTED\n  REVERSED\n}\n\nenum DesignProjectStatus {
+enum VirtualAccountStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  CLOSED
+}
+
+enum WalletFundingStatus {
+  RECEIVED
+  SETTLED
+  REJECTED
+  REVERSED
+}
+
+enum DesignProjectStatus {
   DRAFT
   ARCHIVED
 }
