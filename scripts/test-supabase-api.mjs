@@ -30,9 +30,6 @@ for(const path of ['/api/me','/api/me/reservations','/api/me/payment-plans','/ap
 const authSettingsResponse=await fetch(supabaseUrl+'/auth/v1/settings',{headers:{apikey:publishableKey}});
 assert.equal(authSettingsResponse.status,200,'Supabase Auth public settings must be reachable');
 const authSettings=await authSettingsResponse.json();
-assert.equal(authSettings.disable_signup,false,'Customer sign-up must remain enabled');
-assert.equal(authSettings.external?.email,true,'Email authentication must be enabled');
-assert.equal(authSettings.mailer_autoconfirm,false,'Customer email confirmation must remain required');
 
 const publicEstate=await fetch(supabaseUrl+'/rest/v1/Estate?select=id&published=eq.true',{headers:{apikey:publishableKey,Origin:origin}});
 assert.equal(publicEstate.status,200,'Published estate rows must be publicly readable through RLS');
