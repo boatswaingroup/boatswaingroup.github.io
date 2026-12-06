@@ -434,7 +434,21 @@ async function loadStaffCustomers(){
         });
         actions.append(button);
       }
-      block.append(actions);box.append(block);
+      const historyButton=document.createElement('button');historyButton.type='button';historyButton.className='btn outline';historyButton.textContent='Review history';
+      historyButton.addEventListener('click',async()=>{
+        historyButton.disabled=true;
+        try{
+          const response=await fetch(apiBase+'/api/staff/customers/'+encodeURIComponent(customer.id)+'/reviews',{headers:{Authorization:'Bearer '+accessToken}});
+          const result=await response.json();if(!response.ok)throw new Error(result.error||'Review history unavailable');
+          const history=document.createElement('div');history.className='muted';
+          if(!result.reviews.length)history.textContent='No account decisions recorded yet.';
+          else history.textContent=result.reviews.map(item=>item.previousStatus+' → '+item.newStatus+' · '+item.reason+' · '+new Date(item.createdAt).toLocaleString('en-NG')).join(' | ');
+          const existing=block.querySelector('.account-review-history');if(existing)existing.remove();
+          history.classList.add('account-review-history');block.append(history);
+        }catch(error){document.getElementById('staffMessage').textContent=error.message||'Review history unavailable'}
+        finally{historyButton.disabled=false}
+      });
+      actions.append(historyButton);block.append(actions);box.append(block);
     }
   }catch(error){appendEmpty(box,error.message||'Customer accounts could not be loaded')}
 }
