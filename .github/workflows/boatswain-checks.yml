@@ -87,7 +87,7 @@ jobs:
             exit 1
           fi
           curl -fsS http://127.0.0.1:5000/api/estates | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const v=JSON.parse(s);if(!Array.isArray(v.estates))process.exit(1)})"
-          curl -fsS http://127.0.0.1:5173/ | grep -q 'content="http://localhost:5000"'
+          curl -fsS http://127.0.0.1:5173/ | grep -q 'content="https://vpjqwkmnwdlbbibkzdip.supabase.co/functions/v1/boatswain-api"'
           echo "npm run dev passed: frontend :5173, API :5000 and PostgreSQL :5432 are ready."
       - name: Install browser audit dependency
         run: |
