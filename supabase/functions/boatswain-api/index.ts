@@ -340,6 +340,15 @@ Deno.serve(async (req: Request) => {
       if(error)throw error;
       return response({customers:data??[]},200,origin);
     }
+    const accountReviewsMatch=path.match(/^\/api\/staff\/customers\/([^/]+)\/reviews$/);
+    if(req.method==="GET"&&accountReviewsMatch){
+      const customerId=decodeURIComponent(accountReviewsMatch[1]);
+      const {data,error}=await db.from("CustomerAccountReview")
+        .select('id,"previousStatus","newStatus",reason,"reviewedByCustomerId","createdAt"')
+        .eq("customerId",customerId).order("createdAt",{ascending:false}).limit(100);
+      if(error)throw error;
+      return response({reviews:data??[]},200,origin);
+    }
     const accountStatusMatch=path.match(/^\/api\/staff\/customers\/([^/]+)\/status$/);
     if(req.method==="PATCH"&&accountStatusMatch){
       const customerId=decodeURIComponent(accountStatusMatch[1]),body=await readJson(req);
