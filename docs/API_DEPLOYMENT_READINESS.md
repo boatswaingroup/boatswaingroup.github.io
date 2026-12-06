@@ -46,7 +46,8 @@
 - `GET/POST /api/staff/estates` — administrator estate inventory.
 - `POST /api/staff/estates/:estateId/plots` — add a plot.
 - `PATCH /api/staff/plots/:plotId` — update a plot.
-- `GET /api/staff/enquiries` — active staff enquiry inbox.
+- `GET /api/staff/enquiries` — active SALES/FINANCE/ADMIN enquiry inbox.
+- `PATCH /api/staff/customers/:customerId/role` — audited CUSTOMER/SALES/FINANCE assignment; ADMIN role remains owner-controlled.
 - `GET /api/staff/customers`, `PATCH /api/staff/customers/:customerId/status`, `PATCH /api/staff/customers/:customerId/role` and `GET /api/staff/customers/:customerId/reviews` — administrator customer approval, role assignment, suspension and review history with mandatory reasons.
 
 ### Transactional database functions
