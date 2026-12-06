@@ -162,7 +162,7 @@ const apiBase=document.querySelector('meta[name="boatswain-api-url"]')?.content.
 let accessToken=null,currentCustomer=null;
 const supabaseUrl=document.querySelector('meta[name="supabase-url"]')?.content||'';
 const supabasePublishableKey=document.querySelector('meta[name="supabase-publishable-key"]')?.content||'';
-const supabaseClientPromise=import('https://esm.sh/@supabase/supabase-js@2').then(({createClient})=>{
+const supabaseClientPromise=import('https://esm.sh/@supabase/supabase-js@2.49.1').then(({createClient})=>{
   const client=createClient(supabaseUrl,supabasePublishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   client.auth.onAuthStateChange((event,session)=>{
     accessToken=session?.access_token||null;
