@@ -312,7 +312,8 @@ model DesignAsset {
   mimeType  String        @default("model/gltf-binary")
   byteSize  Int
   checksum  String
-  data      Bytes
+  data      Bytes?
+  storagePath String? @unique
   createdAt DateTime      @default(now())
   @@unique([projectId, checksum])
   @@index([projectId, createdAt])
