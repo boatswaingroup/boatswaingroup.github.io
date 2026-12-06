@@ -8,7 +8,7 @@
 
 ## Production definition
 
-The broader product requirements are preserved in [Comprehensive Platform Scope](COMPREHENSIVE_PLATFORM_SCOPE.md). The supplied farm settlement visuals and data caveats are captured in [Farm World Visual Reference](FARM_WORLD_VISUAL_REFERENCE.md). That scope remains the roadmap source; this delivery plan records implementation sequence and verified release evidence.
+The broader product requirements are preserved in [Comprehensive Platform Scope](COMPREHENSIVE_PLATFORM_SCOPE.md). The supplied farm settlement visuals and data caveats are captured in [Farm World Visual Reference](FARM_WORLD_VISUAL_REFERENCE.md). The Nigerian virtual-account provider comparison is in [Payment Provider Decision](PAYMENT_PROVIDER_DECISION.md). That scope remains the roadmap source; this delivery plan records implementation sequence and verified release evidence.
 
 Boatswain is production-ready only when the public website, authenticated customer application, staff operations, property inventory, reservation workflow, financial ledger, design projects, private asset storage, and operational modules work together against the same controlled production data. A successful static-site build or browser demo is not a production release.
 
