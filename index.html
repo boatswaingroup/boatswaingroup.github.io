@@ -436,39 +436,43 @@ async function loadStaffCustomers(){
       const detail=document.createElement('div');detail.className='muted';detail.textContent=customer.email+' · '+customer.phone+' · '+customer.role;
       block.append(title,detail);
       const actions=document.createElement('div');actions.className='actions';
-      const targets=customer.accountStatus==='PENDING'?[['ACTIVE','Approve'],['REJECTED','Reject']]:customer.accountStatus==='ACTIVE'?[['SUSPENDED','Suspend']]:[['PENDING','Return to review']];
-      for(const [status,label] of targets){
-        const button=document.createElement('button');button.type='button';button.className='btn outline';button.textContent=label;
-        button.addEventListener('click',async()=>{
-          const reason=window.prompt('Enter the reason for this account decision (at least 5 characters):');
+      if(customer.role==='ADMIN'){
+        const ownerNote=document.createElement('span');ownerNote.className='muted';ownerNote.textContent='Administrator access is owner-controlled.';actions.append(ownerNote);
+      }else{
+        const targets=customer.accountStatus==='PENDING'?[['ACTIVE','Approve'],['REJECTED','Reject']]:customer.accountStatus==='ACTIVE'?[['SUSPENDED','Suspend']]:[['PENDING','Return to review']];
+        for(const [status,label] of targets){
+          const button=document.createElement('button');button.type='button';button.className='btn outline';button.textContent=label;
+          button.addEventListener('click',async()=>{
+            const reason=window.prompt('Enter the reason for this account decision (at least 5 characters):');
+            if(!reason||reason.trim().length<5)return;
+            button.disabled=true;
+            try{
+              const result=await fetch(apiBase+'/api/staff/customers/'+encodeURIComponent(customer.id)+'/status',{method:'PATCH',headers:{'Content-Type':'application/json',Authorization:'Bearer '+accessToken},body:JSON.stringify({status,reason:reason.trim()})});
+              const body=await result.json();if(!result.ok)throw new Error(body.error||'Account review failed');
+              document.getElementById('staffMessage').textContent='Customer account status updated and audit recorded.';
+              await loadStaffCustomers();
+            }catch(error){document.getElementById('staffMessage').textContent=error.message||'Account review failed';button.disabled=false}
+          });
+          actions.append(button);
+        }
+        const roleSelect=document.createElement('select');roleSelect.className='field';roleSelect.setAttribute('aria-label','Assign customer staff role');
+        for(const role of ['CUSTOMER','SALES','FINANCE']){const option=document.createElement('option');option.value=role;option.textContent=role;roleSelect.append(option)}
+        roleSelect.value=['CUSTOMER','SALES','FINANCE'].includes(customer.role)?customer.role:'CUSTOMER';
+        const roleButton=document.createElement('button');roleButton.type='button';roleButton.className='btn outline';roleButton.textContent='Save role';
+        roleButton.addEventListener('click',async()=>{
+          if(roleSelect.value===customer.role)return;
+          const reason=window.prompt('Enter the reason for this role change (at least 5 characters):');
           if(!reason||reason.trim().length<5)return;
-          button.disabled=true;
+          roleButton.disabled=true;
           try{
-            const result=await fetch(apiBase+'/api/staff/customers/'+encodeURIComponent(customer.id)+'/status',{method:'PATCH',headers:{'Content-Type':'application/json',Authorization:'Bearer '+accessToken},body:JSON.stringify({status,reason:reason.trim()})});
-            const body=await result.json();if(!result.ok)throw new Error(body.error||'Account review failed');
-            document.getElementById('staffMessage').textContent='Customer account status updated and audit recorded.';
+            const response=await fetch(apiBase+'/api/staff/customers/'+encodeURIComponent(customer.id)+'/role',{method:'PATCH',headers:{'Content-Type':'application/json',Authorization:'Bearer '+accessToken},body:JSON.stringify({role:roleSelect.value,reason:reason.trim()})});
+            const result=await response.json();if(!response.ok)throw new Error(result.error||'Role change failed');
+            document.getElementById('staffMessage').textContent='Customer role updated and audit recorded.';
             await loadStaffCustomers();
-          }catch(error){document.getElementById('staffMessage').textContent=error.message||'Account review failed';button.disabled=false}
+          }catch(error){document.getElementById('staffMessage').textContent=error.message||'Role change failed';roleButton.disabled=false}
         });
-        actions.append(button);
+        actions.append(roleSelect,roleButton);
       }
-      const roleSelect=document.createElement('select');roleSelect.className='field';roleSelect.setAttribute('aria-label','Assign customer staff role');
-      for(const role of ['CUSTOMER','SALES','FINANCE']){const option=document.createElement('option');option.value=role;option.textContent=role;roleSelect.append(option)}
-      roleSelect.value=['CUSTOMER','SALES','FINANCE'].includes(customer.role)?customer.role:'CUSTOMER';
-      const roleButton=document.createElement('button');roleButton.type='button';roleButton.className='btn outline';roleButton.textContent='Save role';
-      roleButton.addEventListener('click',async()=>{
-        if(roleSelect.value===customer.role)return;
-        const reason=window.prompt('Enter the reason for this role change (at least 5 characters):');
-        if(!reason||reason.trim().length<5)return;
-        roleButton.disabled=true;
-        try{
-          const response=await fetch(apiBase+'/api/staff/customers/'+encodeURIComponent(customer.id)+'/role',{method:'PATCH',headers:{'Content-Type':'application/json',Authorization:'Bearer '+accessToken},body:JSON.stringify({role:roleSelect.value,reason:reason.trim()})});
-          const result=await response.json();if(!response.ok)throw new Error(result.error||'Role change failed');
-          document.getElementById('staffMessage').textContent='Customer role updated and audit recorded.';
-          await loadStaffCustomers();
-        }catch(error){document.getElementById('staffMessage').textContent=error.message||'Role change failed';roleButton.disabled=false}
-      });
-      actions.append(roleSelect,roleButton);
       const historyButton=document.createElement('button');historyButton.type='button';historyButton.className='btn outline';historyButton.textContent='Review history';
       historyButton.addEventListener('click',async()=>{
         historyButton.disabled=true;
