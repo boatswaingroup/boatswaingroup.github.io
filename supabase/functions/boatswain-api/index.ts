@@ -107,6 +107,30 @@ Deno.serve(async (req: Request) => {
       return response({ estate, plots: plots ?? [] }, 200, origin);
     }
 
+    if (req.method === "POST" && path === "/api/enquiries") {
+      const body = await readJson(req);
+      const fullName = typeof body?.fullName === "string" ? body.fullName.trim() : (typeof body?.name === "string" ? body.name.trim() : "");
+      const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+      const phone = typeof body?.phone === "string" ? body.phone.trim() : "";
+      const interest = typeof body?.interest === "string" ? body.interest.trim() : "";
+      const message = typeof body?.message === "string" ? body.message.trim() : "";
+      if (fullName.length < 2 || fullName.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
+          phone.length < 7 || phone.length > 24 || interest.length < 2 || interest.length > 100 ||
+          message.length < 5 || message.length > 3000 || body?.contactConsent !== true) {
+        return fail("Enter valid contact details and agree to be contacted",400,origin);
+      }
+      const ip = (req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0] || "unknown").trim();
+      const rateKey = bytesToHex(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip+":"+serviceKey)));
+      const {data:allowed,error:limitError}=await db.rpc("consume_boatswain_enquiry_limit",{p_key_hash:rateKey});
+      if(limitError) throw limitError;
+      if(!allowed) return fail("Too many enquiries from this connection. Please try again later.",429,origin);
+      const {error:insertError}=await db.from("Enquiry").insert({
+        id:crypto.randomUUID(),fullName,email,phone,interest,message,contactConsent:true,customerId:null
+      });
+      if(insertError) throw insertError;
+      return response({received:true,message:"Your enquiry has been received by Boatswain."},201,origin);
+    }
+
     const user = await currentUser(req);
     const protectedRoute = path.startsWith("/api/me") || path.startsWith("/api/staff") || path.startsWith("/api/plots/");
     if (protectedRoute && !user) return fail("A valid Boatswain sign-in is required", 401, origin);
