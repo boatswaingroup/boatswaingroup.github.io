@@ -23,7 +23,7 @@ function response(data: unknown, status = 200, origin: string | null = null, ext
   });
   if (origin && allowedOrigins.has(origin)) {
     headers.set("Access-Control-Allow-Origin", origin);
-    headers.set("Access-Control-Allow-Headers", "authorization, apikey, content-type, x-client-info");
+    headers.set("Access-Control-Allow-Headers", "authorization, apikey, content-type, x-client-info, x-asset-filename");
     headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
   }
   return new Response(JSON.stringify(data), { status, headers });
@@ -69,7 +69,7 @@ Deno.serve(async (req: Request) => {
     if (origin && !allowedOrigins.has(origin)) return new Response(null, { status: 403 });
     return new Response(null, { status: 204, headers: {
       "Access-Control-Allow-Origin": origin ?? "*",
-      "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+      "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-asset-filename",
       "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
       "Access-Control-Max-Age": "86400",
       "Vary": "Origin"
@@ -166,21 +166,31 @@ Deno.serve(async (req: Request) => {
     }
     if (req.method === "GET" && path === "/api/me/design-projects") {
       const { data, error } = await db.from("DesignProject")
-        .select('id,title,description,status,createdAt,updatedAt,versions:DesignVersion(id,versionNumber,createdAt)')
+        .select('id,title,description,status,createdAt,updatedAt,versions:DesignVersion(id,versionNumber,createdAt),assets:DesignAsset(id)')
         .eq("customerId", customer.id).order("updatedAt", { ascending: false });
       if (error) throw error;
-      return response({ projects: data ?? [] }, 200, origin);
+      const projects=(data??[]).map((project:any)=>({...project,_count:{versions:project.versions?.length??0,assets:project.assets?.length??0}}));
+      return response({ projects }, 200, origin);
     }
     if (req.method === "POST" && path === "/api/me/design-projects") {
       const body = await readJson(req);
       if (!body || typeof body.title !== "string" || body.title.trim().length < 2 || body.title.length > 160)
         return fail("A project title between 2 and 160 characters is required", 400, origin);
+      const projectId=crypto.randomUUID();
       const { data, error } = await db.from("DesignProject").insert({
-        id: crypto.randomUUID(), customerId: customer.id, title: body.title.trim(),
+        id: projectId, customerId: customer.id, title: body.title.trim(),
         description: typeof body.description === "string" ? body.description.slice(0, 3000) : ""
       }).select("id,title,description,status,createdAt,updatedAt").single();
       if (error) throw error;
-      return response({ project: data }, 201, origin);
+      let version=null;
+      if(body.document&&typeof body.document==="object"&&!Array.isArray(body.document)){
+        const {data:createdVersion,error:versionError}=await db.from("DesignVersion").insert({
+          id:crypto.randomUUID(),projectId,versionNumber:1,document:body.document
+        }).select("id,versionNumber,document,createdAt").single();
+        if(versionError) throw versionError;
+        version=createdVersion;
+      }
+      return response({ project:{...data,versions:version?[version]:[]}, version, versionNumber:version?.versionNumber??null }, 201, origin);
     }
     const projectMatch = path.match(/^\/api\/me\/design-projects\/([^/]+)$/);
     if (projectMatch && ["GET", "PUT"].includes(req.method)) {
@@ -193,7 +203,7 @@ Deno.serve(async (req: Request) => {
           .select("id,versionNumber,document,createdAt").eq("projectId", projectId)
           .order("versionNumber", { ascending: false }).limit(1);
         if (error) throw error;
-        return response({ project, version: versions?.[0] ?? null }, 200, origin);
+        return response({ project:{...project,versions:versions??[]}, version: versions?.[0] ?? null }, 200, origin);
       }
       const body = await readJson(req);
       if (!body || typeof body.document !== "object" || body.document === null)
@@ -219,7 +229,7 @@ Deno.serve(async (req: Request) => {
       if (typeof body.description === "string") updates.description = body.description.slice(0,3000);
       const { error: updateError } = await db.from("DesignProject").update(updates).eq("id", projectId).eq("customerId", customer.id);
       if (updateError) throw updateError;
-      return response({ version, saved: true }, 200, origin);
+      return response({ version, versionNumber:version.versionNumber, saved: true }, 200, origin);
     }
     const assetsMatch = path.match(/^\/api\/me\/design-projects\/([^/]+)\/assets$/);
     if (assetsMatch && ["GET","POST"].includes(req.method)) {
@@ -248,7 +258,7 @@ Deno.serve(async (req: Request) => {
       const total=(usage??[]).reduce((sum,item)=>sum+item.byteSize,0);
       if((usage??[]).length>=40||total+bytes.byteLength>100*1024*1024) return fail("This project has reached its asset storage limit",413,origin);
       const assetId=crypto.randomUUID();
-      const fileName=safeFileName(req.headers.get("x-file-name")??"imported-model.glb");
+      const fileName=safeFileName(req.headers.get("x-asset-filename")??req.headers.get("x-file-name")??"imported-model.glb");
       const storagePath=projectId+"/"+assetId+".glb";
       const {error:uploadError}=await db.storage.from(bucket).upload(storagePath,bytes,{contentType:"model/gltf-binary",upsert:false});
       if(uploadError) throw uploadError;
@@ -336,6 +346,26 @@ Deno.serve(async (req: Request) => {
     if(req.method==="GET"&&path==="/api/staff/enquiries"){
       const {data,error}=await db.from("Enquiry").select("id,fullName,email,phone,interest,message,contactConsent,createdAt").order("createdAt",{ascending:false}).limit(200);
       if(error)throw error;return response({enquiries:data??[]},200,origin);
+    }
+    const estimateMatch=path.match(/^\/api\/me\/design-projects\/([^/]+)\/estimates$/);
+    if(req.method==="POST"&&estimateMatch){
+      const projectId=decodeURIComponent(estimateMatch[1]);
+      if(!await ownedProject(projectId,customer.id))return fail("Design project not found",404,origin);
+      const body=await readJson(req);
+      const area=Number(body?.floorAreaSqm),rate=Number(body?.rateNairaPerSqm),contingency=Number(body?.contingencyPercent??10);
+      if(!Number.isFinite(area)||area<=0||area>100000||!Number.isFinite(rate)||rate<0||rate>1000000000||!Number.isFinite(contingency)||contingency<0||contingency>100)
+        return fail("Enter valid floor area, rate and contingency assumptions",400,origin);
+      const baseKobo=BigInt(Math.round(area*rate*100));
+      const contingencyBps=Math.round(contingency*100);
+      const totalKobo=baseKobo+(baseKobo*BigInt(contingencyBps)+9999n)/10000n;
+      const {data:estimate,error}=await db.from("ConstructionEstimate").insert({
+        id:crypto.randomUUID(),projectId,currency:"NGN",floorAreaSqm:Math.round(area*100)/100,
+        ratePerSqmKobo:String(Math.round(rate*100)),baseAmountKobo:String(baseKobo),
+        contingencyBasisPts:contingencyBps,totalEstimateKobo:String(totalKobo),
+        assumptions:body.assumptions&&typeof body.assumptions==="object"?body.assumptions:{}
+      }).select("id,currency,floorAreaSqm,ratePerSqmKobo,baseAmountKobo,contingencyBasisPts,totalEstimateKobo,assumptions,createdAt").single();
+      if(error)throw error;
+      return response({estimate},201,origin);
     }
     return fail("Route not found",404,origin);
   } catch (error) {
