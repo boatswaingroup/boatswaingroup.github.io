@@ -1,6 +1,6 @@
 # Boatswain Group website
 
-> **Production delivery:** See [docs/PRODUCTION_DELIVERY_PLAN.md](docs/PRODUCTION_DELIVERY_PLAN.md) for the complete delivery sequence, verified starting state and mandatory go-live gates. Current status: not production-ready. See [docs/API_DEPLOYMENT_READINESS.md](docs/API_DEPLOYMENT_READINESS.md) for the Supabase-only backend release checklist.
+> **Production delivery:** See [docs/PRODUCTION_DELIVERY_PLAN.md](docs/PRODUCTION_DELIVERY_PLAN.md) for the complete delivery sequence, verified starting state and mandatory go-live gates. Current status: not production-ready. See [docs/API_DEPLOYMENT_READINESS.md](docs/API_DEPLOYMENT_READINESS.md) for the Supabase-only backend release checklist. The broader workstreams are in [docs/COMPREHENSIVE_PLATFORM_SCOPE.md](docs/COMPREHENSIVE_PLATFORM_SCOPE.md), and the virtual-account release contract is in [docs/VIRTUAL-ACCOUNT-PROVIDER-CONTRACT.md](docs/VIRTUAL-ACCOUNT-PROVIDER-CONTRACT.md).
 
 A mobile-first Boatswain Group platform spanning Property World, Farm World, Home Designer, Construction Studio, Animation Studio and the Customer & Settlement Centre.
 
