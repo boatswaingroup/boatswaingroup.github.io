@@ -65,7 +65,8 @@
 | Auth Site URL and allowed redirect URLs | Must be confirmed for the official production domain |
 | Verified SMTP sender (SPF/DKIM/DMARC) | Not configured/verified |
 | Supabase Edge Function API | Deployed; expand integration and end-to-end coverage |
-| Production customer account | No test customer has been provisioned |
+| Production customer account | No test customer has been provisioned; first owner administrator still needs bootstrap |
+| Customer KYC evidence workflow | Not implemented; accepted document types, private upload, reviewer evidence and retention policy need owner/legal approval |
 | Estate/plot inventory | Awaiting verified company records |
 | Payment provider merchant account and webhook secret | Not selected/configured |
 | Virtual-account issuance and provider webhook | Not implemented; no real account number is shown |
@@ -78,7 +79,8 @@
 - Keep the service-role/secret key only in protected Supabase Edge Function secrets. Never commit it or expose it to browser code.
 - The browser may use only the project URL and publishable key. RLS is mandatory.
 - Every protected request must derive its user from a verified Supabase Auth token. Never trust a client-supplied customer ID or role.
-- Keep `Customer.role` server-controlled. New Auth users receive only `CUSTOMER`.
+- Keep `Customer.role` server-controlled. New Auth users receive only `CUSTOMER`; the staff console may assign SALES/FINANCE with an audit reason, but ADMIN is owner-controlled.
+- Account approval status is audited, but KYC document collection/verification is not yet implemented. Do not approve a real buyer until the business-approved identity checks have been completed and recorded.
 - Keep enquiries, password-reset data, sessions and payment provider events inaccessible to browser roles.
 - Never display a pending virtual account number. Never invent account details.
 - A client redirect, uploaded receipt or unverified webhook is not proof of payment.
