@@ -102,6 +102,8 @@ model Customer {
   walletFundings WalletFunding[]
   accountReviews CustomerAccountReview[] @relation("ReviewedCustomer")
   reviewsMade CustomerAccountReview[] @relation("ReviewerCustomer")
+  roleReviews CustomerRoleReview[] @relation("RoleReviewedCustomer")
+  roleChangesMade CustomerRoleReview[] @relation("RoleReviewerCustomer")
 }
 
 model CustomerAccountReview {
@@ -116,6 +118,19 @@ model CustomerAccountReview {
   createdAt           DateTime             @default(now())
   @@index([customerId, createdAt])
   @@index([reviewedByCustomerId, createdAt])
+}
+
+model CustomerRoleReview {
+  id                   String       @id @default(cuid())
+  customerId           String
+  customer             Customer     @relation("RoleReviewedCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+  reviewedByCustomerId String
+  reviewedBy           Customer     @relation("RoleReviewerCustomer", fields: [reviewedByCustomerId], references: [id], onDelete: Restrict)
+  previousRole         CustomerRole
+  newRole              CustomerRole
+  reason               String
+  createdAt            DateTime     @default(now())
+  @@index([customerId, createdAt])
 }
 
 model Session {
