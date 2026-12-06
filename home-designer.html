@@ -118,7 +118,8 @@ const supabaseUrl=document.querySelector('meta[name="supabase-url"]')?.content||
 const supabasePublishableKey=document.querySelector('meta[name="supabase-publishable-key"]')?.content||'';
 const supabaseClientPromise=import('https://esm.sh/@supabase/supabase-js@2').then(({createClient})=>createClient(supabaseUrl,supabasePublishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}));
 const apiInput=document.getElementById('apiUrl');
-try{apiInput.value=localStorage.getItem('boatswain-api-base')||new URLSearchParams(location.search).get('api')||'https://vpjqwkmnwdlbbibkzdip.supabase.co/functions/v1/boatswain-api';}catch{}
+const productionApiUrl='https://vpjqwkmnwdlbbibkzdip.supabase.co/functions/v1/boatswain-api';
+apiInput.value=productionApiUrl;apiInput.readOnly=true;apiInput.setAttribute('aria-readonly','true');
 apiInput.addEventListener('change',()=>{const value=apiInput.value.trim().replace(/\/$/,'');try{localStorage.setItem('boatswain-api-base',value)}catch{}});
 let cloudProjectId='';
 let cloudAssetRefs=[];
