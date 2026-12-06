@@ -41,6 +41,7 @@ jobs:
           node --check assets/estate-experience.js
           node --check assets/farm-market.js
           node scripts/test-site.mjs
+          node scripts/test-supabase-api.mjs
       - name: Validate and build property API
         working-directory: backend
         env:
