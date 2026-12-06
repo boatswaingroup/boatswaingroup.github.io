@@ -12,19 +12,22 @@ Boatswain is production-ready only when the public website, authenticated custom
 
 Do not accept real customer money, reserve or allocate real plots, publish unverified inventory, or represent proposed Farm World facilities as operational until the relevant release gates below are evidenced.
 
-## Verified starting point (5 December 2026)
+## Verified starting point (6 December 2026)
 
 - Repository: `boatswaingroup/boatswaingroup.github.io`; default branch: `main`.
-- Active development: PR #29, branch `codex/boatswain-experience-upgrade`.
-- PR #29 includes the Home Designer, connected-wall/room geometry, customer-scoped design project endpoints, GLB asset handling, Farm World concept page and farm scope documentation.
-- Latest recorded repository validation and Selenium/Chromium geometry run for PR #29 passed (workflow runs 47452458589 and 47452458642).
-- Supabase project `Boatswain Properties` is `ACTIVE_HEALTHY`, region `eu-west-1`.
-- Private Storage bucket `boatswain-project-assets` was provisioned and verified.
-- Supabase `public` schema currently has no application tables. Migration history contains only the private-assets setup migration; the Prisma application schema has not been installed.
-- Supabase security, performance and health advisor checks currently return no findings on the empty project. This is not evidence that the future application schema is secure.
-- The existing Express/TypeScript API uses Prisma and a custom Customer/password/session model. Supabase Auth is not yet linked to those customer identities.
-- PR #28 (virtual-account funding preparation) and PR #25 (comprehensive platform scope) are separate open changes and require review/integration planning; neither enables live funding.
-- No production customer data has been imported. No live payment gateway is configured. No real Farm World inventory or surveyed land boundary has been verified.
+- Active development remains PR #29 on `codex/boatswain-experience-upgrade`; it is not merged or deployed to GitHub Pages.
+- The dedicated Supabase project `Boatswain Properties` is `ACTIVE_HEALTHY` in `eu-west-1`.
+- Versioned Supabase migrations now create the customer, estate, plot, reservation, enquiry, payment plan, instalment, payment, payment-event, ledger, session, password-reset, design project/version/asset, construction estimate, virtual-account and wallet-funding tables.
+- The private `boatswain-project-assets` Storage bucket is provisioned. GLB asset binaries are stored in private Storage; Postgres stores project-scoped metadata and object paths.
+- RLS is enabled across application tables. Published estate/plot reads are public; customer financial, reservation, design, wallet and virtual-account reads are customer-scoped. Enquiries, sessions, password-reset tokens and provider events are not directly accessible to browser roles.
+- Supabase Auth customer synchronization is installed: new Auth users receive a Boatswain customer record with the default `CUSTOMER` role. Customer password hashes are no longer required for Supabase-managed accounts.
+- The Supabase Edge Function `boatswain-api` is deployed (version 8). It provides public catalogue/enquiry routes, authenticated customer reads, design-project/version/asset routes, estimates, atomic plot holds, staff inventory routes, and read-only wallet/virtual-account views.
+- Live smoke checks passed for API health, public estate catalogue, CORS, unauthenticated account-route denial, anonymous customer-table denial, and enquiry submission. The test enquiry was removed after verification.
+- Database transaction tests passed for rejecting a second active hold on the same plot and for idempotent wallet-funding settlement. The wallet settlement test ran inside a rolled-back transaction; no QA wallet records were retained.
+- Security advisor checks on the current schema reported no findings before the latest wallet additions. Re-run the advisors and CI after the current schema changes.
+- PR #28's virtual-account concept has been adapted into the current Supabase data model and read-only customer views. Provider account issuance and signed webhooks remain unimplemented; no bank account number is generated or displayed unless a provider has actually issued an active account.
+- PR #25's broader scope remains a roadmap input, not evidence that every planned module exists.
+- No production customer data has been imported. No verified estate/plot inventory or surveyed Farm Settlement boundary has been loaded. No live payment provider, verified SMTP sender, production auth redirect configuration or authenticated customer end-to-end test account is configured.
 
 ## Target architecture
 
