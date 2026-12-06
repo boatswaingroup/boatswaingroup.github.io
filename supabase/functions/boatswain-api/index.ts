@@ -132,10 +132,13 @@ Deno.serve(async (req: Request) => {
         .eq("customerId", customer.id).order("createdAt", { ascending: false });
       if (error) throw error;
       const { data: ledger, error: ledgerError } = await db.from("LedgerEntry")
-        .select('id,direction,entryType,amountKobo,currency,reference,description,createdAt')
+        .select('id,paymentPlanId,direction,entryType,amountKobo,currency,reference,description,createdAt')
         .eq("customerId", customer.id).order("createdAt", { ascending: false }).limit(200);
       if (ledgerError) throw ledgerError;
-      return response({ paymentPlans: plans ?? [], ledgerEntries: ledger ?? [] }, 200, origin);
+      const plansWithLedger = (plans ?? []).map((plan: any) => ({
+        ...plan, ledgerEntries: (ledger ?? []).filter((entry: any) => entry.paymentPlanId === plan.id)
+      }));
+      return response({ paymentPlans: plansWithLedger }, 200, origin);
     }
     if (req.method === "GET" && path === "/api/me/design-projects") {
       const { data, error } = await db.from("DesignProject")
@@ -257,6 +260,58 @@ Deno.serve(async (req: Request) => {
       if(removeError) throw removeError;
       if(asset.storagePath) await db.storage.from(bucket).remove([asset.storagePath]);
       return response({deleted:true},200,origin);
+    }
+    const staffRoute = path.startsWith("/api/staff/");
+    if (staffRoute && customer?.role !== "ADMIN" && !(path === "/api/staff/enquiries" && ["SALES","FINANCE"].includes(customer?.role))) {
+      return fail("Administrator access required",403,origin);
+    }
+    if (req.method === "GET" && path === "/api/staff/estates") {
+      const {data,error}=await db.from("Estate").select('id,name,slug,location,description,published,plots:Plot(id,plotCode,sizeSqm,priceKobo,status)').order("name");
+      if(error) throw error;
+      return response({estates:data??[]},200,origin);
+    }
+    if (req.method === "POST" && path === "/api/staff/estates") {
+      const body=await readJson(req);
+      if(!body||typeof body.name!=="string"||body.name.trim().length<2||typeof body.slug!=="string"||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(body.slug)||typeof body.location!=="string"||body.location.trim().length<2)
+        return fail("Enter a valid estate name, URL slug and location",400,origin);
+      const {data,error}=await db.from("Estate").insert({id:crypto.randomUUID(),name:body.name.trim(),slug:body.slug,location:body.location.trim(),description:typeof body.description==="string"?body.description.slice(0,5000):"",published:body.published===true})
+        .select("id,name,slug,location,description,published").single();
+      if(error) throw error;
+      return response({estate:data},201,origin);
+    }
+    const addPlotMatch=path.match(/^\/api\/staff\/estates\/([^/]+)\/plots$/);
+    if(req.method==="POST"&&addPlotMatch){
+      const estateId=decodeURIComponent(addPlotMatch[1]),body=await readJson(req);
+      if(!body||typeof body.plotCode!=="string"||!body.plotCode.trim()) return fail("A plot code is required",400,origin);
+      const sizeSqm=body.sizeSqm===undefined?null:Number(body.sizeSqm);
+      if(sizeSqm!==null&&(!Number.isInteger(sizeSqm)||sizeSqm<=0||sizeSqm>1000000)) return fail("Invalid plot size",400,origin);
+      const priceKobo=body.priceKobo===undefined?null:String(body.priceKobo);
+      if(priceKobo!==null&&!/^\d{1,18}$/.test(priceKobo)) return fail("Invalid plot price",400,origin);
+      const {data,error}=await db.from("Plot").insert({id:crypto.randomUUID(),estateId,plotCode:body.plotCode.trim(),sizeSqm,priceKobo})
+        .select('id,plotCode,sizeSqm,priceKobo,status').single();
+      if(error) throw error;
+      return response({plot:data},201,origin);
+    }
+    const patchPlotMatch=path.match(/^\/api\/staff\/plots\/([^/]+)$/);
+    if(req.method==="PATCH"&&patchPlotMatch){
+      const body=await readJson(req),updates:Record<string,unknown>={updatedAt:new Date().toISOString()};
+      if(body&&Object.hasOwn(body,"sizeSqm")){const size=body.sizeSqm===null?null:Number(body.sizeSqm);if(size!==null&&(!Number.isInteger(size)||size<=0||size>1000000))return fail("Invalid plot size",400,origin);updates.sizeSqm=size;}
+      if(body&&Object.hasOwn(body,"priceKobo")){const price=body.priceKobo===null?null:String(body.priceKobo);if(price!==null&&!/^\d{1,18}$/.test(price))return fail("Invalid plot price",400,origin);updates.priceKobo=price;}
+      if(body&&Object.hasOwn(body,"status")){if(!["AVAILABLE","RESERVED","ALLOCATED","WITHDRAWN"].includes(body.status))return fail("Invalid plot status",400,origin);updates.status=body.status;}
+      if(Object.keys(updates).length===1)return fail("At least one plot field is required",400,origin);
+      const {data,error}=await db.from("Plot").update(updates).eq("id",decodeURIComponent(patchPlotMatch[1])).select('id,plotCode,sizeSqm,priceKobo,status').maybeSingle();
+      if(error)throw error;if(!data)return fail("Plot not found",404,origin);
+      return response({plot:data},200,origin);
+    }
+    if(req.method==="POST"&&path.startsWith("/api/plots/")&&path.endsWith("/reservations")){
+      const plotId=decodeURIComponent(path.split("/")[3]);
+      const {data,error}=await db.rpc("create_plot_reservation",{p_customer_id:customer.id,p_plot_id:plotId});
+      if(error){const message=error.message??"";return fail(message.includes("not currently available")?"This plot is no longer available":"Unable to reserve this plot",409,origin);}
+      return response({reservation:data},201,origin);
+    }
+    if(req.method==="GET"&&path==="/api/staff/enquiries"){
+      const {data,error}=await db.from("Enquiry").select("id,fullName,email,phone,interest,message,contactConsent,createdAt").order("createdAt",{ascending:false}).limit(200);
+      if(error)throw error;return response({enquiries:data??[]},200,origin);
     }
     return fail("Route not found",404,origin);
   } catch (error) {
