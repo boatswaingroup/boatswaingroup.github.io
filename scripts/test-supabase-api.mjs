@@ -23,7 +23,7 @@ assert.equal(catalogue.status,200,'Public estate catalogue endpoint must be read
 const catalogueBody=await catalogue.json();
 assert.ok(Array.isArray(catalogueBody.estates),'Public estate catalogue must return an estates array');
 
-for(const path of ['/api/me','/api/me/reservations','/api/me/payment-plans','/api/me/wallet','/api/me/virtual-account','/api/me/design-projects','/api/staff/estates']){
+for(const path of ['/api/me','/api/me/reservations','/api/me/payment-plans','/api/me/wallet','/api/me/virtual-account','/api/me/design-projects','/api/staff/estates','/api/staff/customers']){
   const protectedResponse=await request(path);
   assert.equal(protectedResponse.status,401, path+' must reject unauthenticated access');
 }
