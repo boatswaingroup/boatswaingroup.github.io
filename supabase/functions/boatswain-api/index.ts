@@ -343,11 +343,25 @@ Deno.serve(async (req: Request) => {
     const accountReviewsMatch=path.match(/^\/api\/staff\/customers\/([^/]+)\/reviews$/);
     if(req.method==="GET"&&accountReviewsMatch){
       const customerId=decodeURIComponent(accountReviewsMatch[1]);
-      const {data,error}=await db.from("CustomerAccountReview")
-        .select('id,"previousStatus","newStatus",reason,"reviewedByCustomerId","createdAt"')
-        .eq("customerId",customerId).order("createdAt",{ascending:false}).limit(100);
-      if(error)throw error;
-      return response({reviews:data??[]},200,origin);
+      const [accountReviews,roleReviews]=await Promise.all([
+        db.from("CustomerAccountReview").select('id,"previousStatus","newStatus",reason,"reviewedByCustomerId","createdAt"').eq("customerId",customerId).limit(100),
+        db.from("CustomerRoleReview").select('id,"previousRole","newRole",reason,"reviewedByCustomerId","createdAt"').eq("customerId",customerId).limit(100)
+      ]);
+      if(accountReviews.error)throw accountReviews.error;if(roleReviews.error)throw roleReviews.error;
+      const reviews=[
+        ...(accountReviews.data??[]).map((item:any)=>({...item,type:"ACCOUNT_STATUS"})),
+        ...(roleReviews.data??[]).map((item:any)=>({...item,type:"ROLE"}))
+      ].sort((a:any,b:any)=>new Date(b.createdAt).getTime()-new Date(a.createdAt).getTime()).slice(0,100);
+      return response({reviews},200,origin);
+    }
+    const roleMatch=path.match(/^\/api\/staff\/customers\/([^/]+)\/role$/);
+    if(req.method==="PATCH"&&roleMatch){
+      const customerId=decodeURIComponent(roleMatch[1]),body=await readJson(req);
+      if(!body||!["CUSTOMER","SALES","FINANCE"].includes(body.role)||typeof body.reason!=="string"||body.reason.trim().length<5||body.reason.length>1000)
+        return fail("Choose CUSTOMER, SALES or FINANCE and enter a reason of at least five characters",400,origin);
+      const {data,error}=await db.rpc("update_customer_role",{p_customer_id:customerId,p_admin_id:customer.id,p_role:body.role,p_reason:body.reason.trim()});
+      if(error){const message=error.message??"";return fail(message.includes("not found")?"Customer account not found":message.includes("active administrator")?"Your administrator account is not active":"Unable to record this role change",403,origin);}
+      return response({roleChange:data},200,origin);
     }
     const accountStatusMatch=path.match(/^\/api\/staff\/customers\/([^/]+)\/status$/);
     if(req.method==="PATCH"&&accountStatusMatch){
