@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#102a24">
 <meta name="description" content="Boatswain Group — property, agriculture and enterprise opportunities.">
-<meta name="boatswain-api-url" content="">
+<meta name="boatswain-api-url" content="https://vpjqwkmnwdlbbibkzdip.supabase.co/functions/v1/boatswain-api">
+<meta name="supabase-url" content="https://vpjqwkmnwdlbbibkzdip.supabase.co">
+<meta name="supabase-publishable-key" content="sb_publishable_h07galg5vvohHuRJIfUfOQ_ulLZdrtb">
 <title>Boatswain Group | Building lasting value</title>
 <style>
 :root{--ink:#132a24;--green:#174b3b;--gold:#d5a84b;--cream:#f6f4ed;--muted:#65736c;--line:#e3e7e1;--white:#fff;--shadow:0 18px 50px #102a2412}
@@ -158,6 +160,17 @@
 const modal=document.getElementById('accountModal'),toast=document.getElementById('toast');
 const apiBase=document.querySelector('meta[name="boatswain-api-url"]')?.content.trim().replace(/\/$/,'')||'';
 let accessToken=null,currentCustomer=null;
+const supabaseUrl=document.querySelector('meta[name="supabase-url"]')?.content||'';
+const supabasePublishableKey=document.querySelector('meta[name="supabase-publishable-key"]')?.content||'';
+const supabaseClientPromise=import('https://esm.sh/@supabase/supabase-js@2').then(({createClient})=>{
+  const client=createClient(supabaseUrl,supabasePublishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  client.auth.onAuthStateChange((event,session)=>{
+    accessToken=session?.access_token||null;
+    if(event==='PASSWORD_RECOVERY'){openModal();showAuth('reset-confirm');authMessage('Your secure password reset session is ready. Choose a new password.');return}
+    if(session){void loadProfile()}else if(event==='SIGNED_OUT'){currentCustomer=null;document.getElementById('customerDashboard').hidden=true;showAuth('login')}
+  });
+  return client;
+});
 document.addEventListener('click',event=>{
   const link=event.target.closest('a[href="./home-designer.html"]');
   if(link&&accessToken){try{sessionStorage.setItem('boatswain-design-access-token',accessToken)}catch{}}
