@@ -12,6 +12,7 @@ const envFile = path.join(backendDir, '.env');
 const webPort = Number(process.env.WEB_PORT || 5173);
 const apiPort = Number(process.env.API_PORT || 5000);
 const apiOrigin = `http://localhost:${apiPort}`;
+const browserApiUrl = process.env.BOATSWAIN_API_URL || "https://vpjqwkmnwdlbbibkzdip.supabase.co/functions/v1/boatswain-api";
 const databaseUrl = process.env.DATABASE_URL || 'postgresql://boatswain:boatswain_dev_only@127.0.0.1:5432/boatswain?schema=public';
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const docker = process.platform === 'win32' ? 'docker.exe' : 'docker';
@@ -117,7 +118,7 @@ const webServer = createServer(async (req,res) => {
     let body=await readFile(filePath);
     const contentType=mimeTypes[path.extname(filePath).toLowerCase()]||'application/octet-stream';
     if(path.basename(filePath)==='index.html'){
-      body=Buffer.from(body.toString('utf8').replace(/<meta name="boatswain-api-url" content="[^"]*">/i,`<meta name="boatswain-api-url" content="${apiOrigin}">`));
+      body=Buffer.from(body.toString('utf8').replace(/<meta name="boatswain-api-url" content="[^"]*">/i,`<meta name="boatswain-api-url" content="${browserApiUrl}">`));
     }
     res.writeHead(200,{'Content-Type':contentType,'Content-Length':body.length,'Cache-Control':'no-store'});
     if(req.method==='HEAD')res.end();else res.end(body);

@@ -7,6 +7,13 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum CustomerAccountStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  REJECTED
+}
+
 enum CustomerRole {
   CUSTOMER
   ADMIN
@@ -69,6 +76,7 @@ enum LedgerEntryType {
   INSTALLMENT
   REFUND
   ADJUSTMENT
+  WALLET_FUNDING
 }
 
 model Customer {
@@ -76,8 +84,10 @@ model Customer {
   fullName     String
   email        String      @unique
   phone        String
-  passwordHash String
+  passwordHash String?
   role         CustomerRole @default(CUSTOMER)
+  accountStatus CustomerAccountStatus @default(PENDING)
+  authUserId   String?     @unique @db.Uuid
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
   enquiries    Enquiry[]
@@ -87,6 +97,41 @@ model Customer {
   ledgerEntries LedgerEntry[]
   sessions Session[]
   passwordResetTokens PasswordResetToken[]
+  designProjects DesignProject[]
+  virtualAccounts VirtualAccount[]
+  walletFundings WalletFunding[]
+  accountReviews CustomerAccountReview[] @relation("ReviewedCustomer")
+  reviewsMade CustomerAccountReview[] @relation("ReviewerCustomer")
+  roleReviews CustomerRoleReview[] @relation("RoleReviewedCustomer")
+  roleChangesMade CustomerRoleReview[] @relation("RoleReviewerCustomer")
+}
+
+model CustomerAccountReview {
+  id                  String               @id @default(cuid())
+  customerId          String
+  customer            Customer             @relation("ReviewedCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+  reviewedByCustomerId String
+  reviewedBy          Customer             @relation("ReviewerCustomer", fields: [reviewedByCustomerId], references: [id], onDelete: Restrict)
+  previousStatus      CustomerAccountStatus
+  newStatus           CustomerAccountStatus
+  reason              String
+  createdAt           DateTime             @default(now())
+  @@index([customerId, createdAt])
+  @@index([reviewedByCustomerId, createdAt])
+}
+
+model CustomerRoleReview {
+  id                   String       @id @default(cuid())
+  customerId           String
+  customer             Customer     @relation("RoleReviewedCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+  reviewedByCustomerId String
+  reviewedBy           Customer     @relation("RoleReviewerCustomer", fields: [reviewedByCustomerId], references: [id], onDelete: Restrict)
+  previousRole         CustomerRole
+  newRole              CustomerRole
+  reason               String
+  createdAt            DateTime     @default(now())
+  @@index([customerId, createdAt])
+  @@index([reviewedByCustomerId, createdAt])
 }
 
 model Session {
@@ -109,6 +154,7 @@ model Estate {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   plots       Plot[]
+  designProjects DesignProject[]
 }
 
 model Plot {
@@ -122,6 +168,7 @@ model Plot {
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
   reservations Reservation[]
+  designProjects DesignProject[]
   @@unique([estateId, plotCode])
   @@index([estateId, status])
 }
@@ -220,12 +267,14 @@ model LedgerEntry {
   id                String           @id @default(cuid())
   customerId        String
   customer          Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  reservationId     String
-  reservation       Reservation      @relation(fields: [reservationId], references: [id], onDelete: Restrict)
+  reservationId     String?
+  reservation       Reservation?     @relation(fields: [reservationId], references: [id], onDelete: Restrict)
   paymentPlanId     String?
   paymentPlan       PaymentPlan?     @relation(fields: [paymentPlanId], references: [id], onDelete: Restrict)
   paymentId         String?
   payment           Payment?         @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  walletFundingId   String?           @unique
+  walletFunding     WalletFunding?    @relation(fields: [walletFundingId], references: [id], onDelete: Restrict)
   direction         LedgerDirection
   entryType         LedgerEntryType
   amountKobo        BigInt
@@ -235,6 +284,44 @@ model LedgerEntry {
   createdAt         DateTime         @default(now())
   @@index([customerId, createdAt])
   @@index([reservationId, createdAt])
+}
+
+model VirtualAccount {
+  id                 String               @id @default(cuid())
+  customerId         String
+  customer           Customer             @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  provider           String
+  providerAccountRef String
+  accountName        String
+  bankName           String
+  accountNumber      String
+  currency           String               @default("NGN")
+  status             VirtualAccountStatus @default(PENDING)
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  walletFundings     WalletFunding[]
+  @@unique([provider, providerAccountRef])
+  @@unique([provider, accountNumber])
+  @@index([customerId, status])
+}
+
+model WalletFunding {
+  id                    String              @id @default(cuid())
+  customerId            String
+  customer              Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  virtualAccountId      String
+  virtualAccount        VirtualAccount      @relation(fields: [virtualAccountId], references: [id], onDelete: Restrict)
+  provider              String
+  providerTransactionId String
+  amountKobo            BigInt
+  currency              String              @default("NGN")
+  status                WalletFundingStatus @default(RECEIVED)
+  settledAt             DateTime?
+  createdAt             DateTime            @default(now())
+  ledgerEntry           LedgerEntry?
+  @@unique([provider, providerTransactionId])
+  @@index([customerId, createdAt])
+  @@index([virtualAccountId, status])
 }
 
 model Enquiry {
@@ -261,4 +348,85 @@ model PasswordResetToken {
   createdAt  DateTime @default(now())
   @@index([customerId, createdAt])
   @@index([expiresAt, usedAt])
+}
+
+
+enum VirtualAccountStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  CLOSED
+}
+
+enum WalletFundingStatus {
+  RECEIVED
+  SETTLED
+  REJECTED
+  REVERSED
+}
+
+enum DesignProjectStatus {
+  DRAFT
+  ARCHIVED
+}
+
+model DesignProject {
+  id          String             @id @default(cuid())
+  customerId  String
+  customer    Customer           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  estateId    String?
+  estate      Estate?            @relation(fields: [estateId], references: [id], onDelete: SetNull)
+  plotId      String?
+  plot        Plot?              @relation(fields: [plotId], references: [id], onDelete: SetNull)
+  title       String
+  description String             @default("")
+  status      DesignProjectStatus @default(DRAFT)
+  versions    DesignVersion[]
+  assets      DesignAsset[]
+  estimates   ConstructionEstimate[]
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  @@index([customerId, updatedAt])
+  @@index([estateId, plotId])
+}
+
+model DesignVersion {
+  id            String       @id @default(cuid())
+  projectId     String
+  project       DesignProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  versionNumber Int
+  document      Json
+  createdAt     DateTime     @default(now())
+  @@unique([projectId, versionNumber])
+  @@index([projectId, createdAt])
+}
+
+model DesignAsset {
+  id        String        @id @default(cuid())
+  projectId String
+  project   DesignProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  fileName  String
+  mimeType  String        @default("model/gltf-binary")
+  byteSize  Int
+  checksum  String
+  data      Bytes?
+  storagePath String? @unique
+  createdAt DateTime      @default(now())
+  @@unique([projectId, checksum])
+  @@index([projectId, createdAt])
+}
+
+model ConstructionEstimate {
+  id                   String       @id @default(cuid())
+  projectId            String
+  project              DesignProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  currency             String       @default("NGN")
+  floorAreaSqm         Decimal      @db.Decimal(12, 2)
+  ratePerSqmKobo       BigInt
+  baseAmountKobo       BigInt
+  contingencyBasisPts  Int          @default(1000)
+  totalEstimateKobo    BigInt
+  assumptions          Json
+  createdAt            DateTime     @default(now())
+  @@index([projectId, createdAt])
 }
