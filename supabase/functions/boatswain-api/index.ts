@@ -128,6 +128,22 @@ Deno.serve(async (req: Request) => {
       }).eq("email", ownerEmail).eq("status", "INVITING");
       return response({ invited: true, email: ownerEmail, message: "Owner invitation sent. ADMIN access is granted only after this email is verified." }, 202, origin);
     }
+    if (req.method === "POST" && path === "/api/developer/invite") {
+      const body = await readJson(req);
+      const developerEmail = "demtaiwo1@gmail.com";
+      if (typeof body?.email !== "string" || body.email.trim().toLowerCase() !== developerEmail)
+        return fail("This invitation is restricted to the designated Boatswain developer email.", 403, origin);
+      const { data: existingProfile, error: profileError } = await db.from("Customer")
+        .select("id, role").eq("email", developerEmail).maybeSingle();
+      if (profileError) throw profileError;
+      if (existingProfile) return fail("A developer/customer profile already exists for this email. Manual review is required.", 409, origin);
+      const { error: inviteError } = await db.auth.admin.inviteUserByEmail(developerEmail, {
+        data: { full_name: "Boatswain Developer" },
+        redirectTo: "https://boatswaingroup.github.io/"
+      });
+      if (inviteError) return fail("Supabase could not send the developer invitation. Check Auth email delivery and redirect settings.", 503, origin);
+      return response({ invited: true, email: developerEmail, message: "Developer invitation sent. DEVELOPER access is granted only after this email is verified." }, 202, origin);
+    }
     if (req.method === "GET" && (path === "/health" || path === "/ready")) {
       const { error } = await db.from("Estate").select("id", { head: true, count: "exact" }).limit(1);
       if (error) return fail("Database readiness check failed", 503, origin);
