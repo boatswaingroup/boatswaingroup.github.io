@@ -7,7 +7,7 @@ CREATE TABLE public."FinanceFundingReview" (
   "reviewedByCustomerId" text NOT NULL REFERENCES public."Customer"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
   "disposition" public."FinanceFundingReviewDisposition" NOT NULL,
   "reason" text NOT NULL CHECK (char_length(btrim("reason")) BETWEEN 5 AND 1000),
-  "externalReference" text,
+  "externalReference" varchar(160),
   "createdAt" timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -41,3 +41,17 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION public.get_finance_funding_summary() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_finance_funding_summary() TO service_role;
+
+-- Finance review events are append-only, even for the trusted API role.
+CREATE OR REPLACE FUNCTION public.prevent_finance_funding_review_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  RAISE EXCEPTION 'Finance funding review events are immutable; append a new review event instead';
+END;
+$$;
+CREATE TRIGGER "FinanceFundingReview_immutable"
+BEFORE UPDATE OR DELETE ON public."FinanceFundingReview"
+FOR EACH ROW EXECUTE FUNCTION public.prevent_finance_funding_review_mutation();
