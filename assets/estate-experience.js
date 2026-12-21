@@ -282,6 +282,7 @@ if (mount) {
     if(!activeAnimal){if(animalStatus)animalStatus.textContent='Select an animal in the 3D farm first.';return;}
     const animal=activeAnimal,info=animal.userData;
     info[action+'Count']=(info[action+'Count']||0)+1;
+    info.careBaseScale=info.careBaseScale||animal.scale.clone();info.carePulseUntil=performance.now()+850;
     const actionLabels={feed:'Fed',water:'Water provided',inspect:'Inspected',pet:'Petted'};const actionColors={feed:'#567b36',water:'#397d99',inspect:'#b48b39',pet:'#9a6eaa'};animal.material.emissive=new THREE.Color(actionColors[action]||'#567b36');
     animal.material.emissiveIntensity=.28;
     const token=window.BoatswainGetAccessToken?.();
