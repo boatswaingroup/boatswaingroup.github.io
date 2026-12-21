@@ -57,6 +57,24 @@ async function ownedProject(projectId: string, customerId: string) {
   if (error) throw error;
   return data;
 }
+async function validDesignLocation(estateId: unknown, plotId: unknown) {
+  if (plotId != null && typeof plotId !== "string") return false;
+  if (estateId != null && typeof estateId !== "string") return false;
+  if (plotId && !estateId) return false;
+  if (estateId) {
+    const { data: estate, error } = await db.from("Estate").select("id")
+      .eq("id", estateId).eq("published", true).maybeSingle();
+    if (error) throw error;
+    if (!estate) return false;
+  }
+  if (plotId) {
+    const { data: plot, error } = await db.from("Plot").select("id")
+      .eq("id", plotId).eq("estateId", estateId).neq("status", "WITHDRAWN").maybeSingle();
+    if (error) throw error;
+    if (!plot) return false;
+  }
+  return true;
+}
 function validId(value: string) { return /^[A-Za-z0-9_-]{1,80}$/.test(value); }
 function safeFileName(value: string) {
   const cleaned = value.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 120);
@@ -262,7 +280,7 @@ Deno.serve(async (req: Request) => {
     }
     if (req.method === "GET" && path === "/api/me/design-projects") {
       const { data, error } = await db.from("DesignProject")
-        .select('id,title,description,status,createdAt,updatedAt,versions:DesignVersion(id,versionNumber,createdAt),assets:DesignAsset(id)')
+        .select('id,title,description,status,estateId,plotId,createdAt,updatedAt,versions:DesignVersion(id,versionNumber,createdAt),assets:DesignAsset(id)')
         .eq("customerId", customer.id).order("updatedAt", { ascending: false });
       if (error) throw error;
       const projects=(data??[]).map((project:any)=>({...project,_count:{versions:project.versions?.length??0,assets:project.assets?.length??0}}));
@@ -277,11 +295,14 @@ Deno.serve(async (req: Request) => {
         if(refs.length>40||refs.some((id:unknown)=>typeof id!=="string"))return fail("Invalid design asset references",400,origin);
         if(refs.length>0)return fail("Upload project assets before referencing them in the first saved version",400,origin);
       }
+      if (!await validDesignLocation(body.estateId ?? null, body.plotId ?? null))
+        return fail("Choose a published estate and a plot belonging to that estate.",400,origin);
       const projectId=crypto.randomUUID();
       const { data, error } = await db.from("DesignProject").insert({
         id: projectId, customerId: customer.id, title: body.title.trim(),
-        description: typeof body.description === "string" ? body.description.slice(0, 3000) : ""
-      }).select("id,title,description,status,createdAt,updatedAt").single();
+        description: typeof body.description === "string" ? body.description.slice(0, 3000) : "",
+        estateId: body.estateId ?? null, plotId: body.plotId ?? null
+      }).select("id,title,description,status,estateId,plotId,createdAt,updatedAt").single();
       if (error) throw error;
       let version=null;
       if(body.document&&typeof body.document==="object"&&!Array.isArray(body.document)){
@@ -309,6 +330,10 @@ Deno.serve(async (req: Request) => {
       const body = await readJson(req);
       if (!body || typeof body.document !== "object" || body.document === null)
         return fail("A valid design document is required", 400, origin);
+      const nextEstateId = body.estateId !== undefined ? body.estateId : project.estateId;
+      const nextPlotId = body.plotId !== undefined ? body.plotId : project.plotId;
+      if (!await validDesignLocation(nextEstateId, nextPlotId))
+        return fail("Choose a published estate and a plot belonging to that estate.",400,origin);
       const refs = Array.isArray(body.document.assetRefs) ? body.document.assetRefs : [];
       if (refs.length > 0) {
         if (refs.length > 40 || refs.some((id: unknown) => typeof id !== "string")) return fail("Invalid design asset references", 400, origin);
@@ -325,7 +350,7 @@ Deno.serve(async (req: Request) => {
         id: crypto.randomUUID(), projectId, versionNumber: nextVersion, document: body.document
       }).select("id,versionNumber,createdAt").single();
       if (versionError) throw versionError;
-      const updates: Record<string, unknown> = { updatedAt: new Date().toISOString() };
+      const updates: Record<string, unknown> = { updatedAt: new Date().toISOString(), estateId: nextEstateId ?? null, plotId: nextPlotId ?? null };
       if (typeof body.title === "string" && body.title.trim().length >= 2) updates.title = body.title.trim().slice(0,160);
       if (typeof body.description === "string") updates.description = body.description.slice(0,3000);
       const { error: updateError } = await db.from("DesignProject").update(updates).eq("id", projectId).eq("customerId", customer.id);
