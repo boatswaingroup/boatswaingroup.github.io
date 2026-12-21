@@ -1,0 +1,291 @@
+"""
+Boatswain Group — procedural Blender master scene
+Run:
+  blender --background --python blender/boatswain_estate_scene.py -- \
+    --blend-output assets/3d/boatswain-estate.blend \
+    --glb-output assets/3d/boatswain-estate.glb
+
+The .blend is the editable source of truth. The .glb is the optimized runtime
+handoff for Three.js. Dimensions are in metres; plot positions are a visual
+concept until replaced with surveyed/cadastral geometry.
+"""
+import argparse
+import math
+import os
+import sys
+import bpy
+from mathutils import Vector
+
+
+def args_after_double_dash():
+    raw = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--blend-output", default="assets/3d/boatswain-estate.blend")
+    parser.add_argument("--glb-output", default="assets/3d/boatswain-estate.glb")
+    return parser.parse_args(raw)
+
+
+def material(name, color, roughness=0.72, metallic=0.0):
+    mat = bpy.data.materials.new(name)
+    mat.diffuse_color = (*color, 1.0)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = (*color, 1.0)
+    bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["Metallic"].default_value = metallic
+    return mat
+
+
+def assign(obj, mat):
+    if mat:
+        obj.data.materials.append(mat)
+    return obj
+
+
+def bevel(obj, amount=0.08, segments=3):
+    mod = obj.modifiers.new("Soft manufactured edges", "BEVEL")
+    mod.width = amount
+    mod.segments = segments
+    obj.modifiers.new("Weighted corner normals", "WEIGHTED_NORMAL")
+    return obj
+
+
+def cube(name, location, scale, mat, bevel_amount=0.0):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=location)
+    obj = bpy.context.object
+    obj.name = name
+    obj.dimensions = scale
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    assign(obj, mat)
+    if bevel_amount:
+        bevel(obj, bevel_amount)
+    return obj
+
+
+def cylinder(name, location, radius, depth, mat, vertices=24):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=vertices, radius=radius, depth=depth, location=location)
+    obj = bpy.context.object
+    obj.name = name
+    assign(obj, mat)
+    return obj
+
+
+def cone(name, location, radius1, radius2, depth, mat, vertices=8):
+    bpy.ops.mesh.primitive_cone_add(vertices=vertices, radius1=radius1, radius2=radius2, depth=depth, location=location)
+    obj = bpy.context.object
+    obj.name = name
+    assign(obj, mat)
+    return obj
+
+
+def create_house(name, x, y, width, depth, wall, roof):
+    cube(name + " | foundation", (x, y, 0.18), (width + .35, depth + .35, .36), concrete, .06)
+    cube(name + " | walls", (x, y, 1.85), (width, depth, 3.0), wall, .06)
+    # Gabled roof made from two pitched roof planes.
+    ridge = 3.95
+    half = depth / 2 + .18
+    for sign in (-1, 1):
+        panel = cube(name + " | pitched roof", (x, y + sign * half / 2, ridge - .16),
+                     (width + .5, half * 1.48, .22), roof, .04)
+        panel.rotation_euler[0] = math.radians(sign * 34)
+    cube(name + " | entrance", (x, y - depth / 2 - .045, 1.2), (.95, .1, 2.05), timber, .035)
+    for side in (-1, 1):
+        cube(name + " | window", (x + side * width * .28, y - depth / 2 - .055, 2.05),
+             (.8, .09, .72), glass, .025)
+
+
+def create_tree(x, y, scale=1.0):
+    cylinder("Tree trunk", (x, y, .8 * scale), .17 * scale, 1.6 * scale, bark, 10)
+    for z, radius in ((1.75, 1.0), (2.45, .78), (3.0, .52)):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=radius * scale,
+                                             location=(x, y, z * scale))
+        crown = bpy.context.object
+        crown.name = "Broadleaf canopy"
+        crown.scale.z = 1.15
+        assign(crown, foliage)
+
+
+def create_barn():
+    cube("Farm barn | body", (-22, -5, 1.65), (8, 6, 3.3), barn_red, .08)
+    cube("Farm barn | sliding door", (-22, -8.06, 1.45), (2.5, .12, 2.6), timber, .04)
+    # Two roof slabs create a legible pitched roof silhouette.
+    for sign in (-1, 1):
+        roof = cube("Farm barn | roof", (-22, -5 + sign * 1.7, 3.65), (8.8, 3.8, .28), roof_dark, .05)
+        roof.rotation_euler[0] = math.radians(sign * 28)
+    for x in (-25, -19):
+        cube("Barn ventilation", (x, -8.08, 2.7), (.65, .1, .42), glass, .02)
+
+
+def build_scene():
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete(use_global=False)
+    for datablocks in (bpy.data.meshes, bpy.data.curves, bpy.data.materials, bpy.data.cameras, bpy.data.lights):
+        # Keep datablock cleanup deterministic between repeated runs.
+        pass
+
+    global grass, road_mat, path_mat, plot_mat, selected_mat, wall_mat, roof_mat
+    global concrete, timber, glass, bark, foliage, barn_red, roof_dark, crop_mat, water
+    grass = material("Landscape | warm tropical grass", (.24, .39, .22), .96)
+    road_mat = material("Road | compacted laterite", (.39, .27, .17), .95)
+    path_mat = material("Walkway | pale stone", (.63, .59, .48), .88)
+    plot_mat = material("Plots | warm earth", (.48, .38, .25), .92)
+    selected_mat = material("Plot selection | gold", (.95, .58, .12), .48, .08)
+    wall_mat = material("Architecture | ivory render", (.78, .75, .66), .72)
+    roof_mat = material("Architecture | terracotta roof", (.28, .12, .075), .78)
+    concrete = material("Foundation | concrete", (.37, .38, .34), .9)
+    timber = material("Joinery | dark timber", (.16, .085, .045), .62)
+    glass = material("Glazing | blue tinted", (.12, .34, .39), .2, .25)
+    bark = material("Trees | bark", (.19, .11, .06), .98)
+    foliage = material("Trees | deep green canopy", (.075, .23, .11), .92)
+    barn_red = material("Farm | barn red", (.48, .16, .09), .86)
+    roof_dark = material("Farm | roof charcoal", (.12, .13, .12), .78)
+    crop_mat = material("Farm | crop foliage", (.18, .36, .12), .9)
+    water = material("Pond | water", (.035, .25, .31), .18, .12)
+
+    # Site base and circulation.
+    cube("Site | landscaped ground", (0, 0, -.22), (76, 58, .4), grass)
+    cube("Estate | central access road", (0, 0, .015), (5.4, 53, .08), road_mat)
+    cube("Estate | farm access road", (-14, 0, .025), (29, 3.2, .09), road_mat)
+    cube("Estate | pedestrian promenade", (4.3, 0, .04), (1.8, 46, .08), path_mat)
+    for z in range(-24, 25, 4):
+        cube("Road | centre marker", (0, z, .07), (.12, 1.2, .018), selected_mat)
+
+    # A clear, six-column by five-row plot framework; the road corridor stays empty.
+    for row in range(5):
+        for col in range(6):
+            if col == 2:
+                continue
+            x = (col - 2.5) * 4.3
+            y = (row - 2) * 4.2
+            cube("Plot %02d-%02d | concept boundary" % (row + 1, col + 1),
+                 (x, y, .12), (3.85, 3.72, .18), plot_mat, .035)
+            # Fine boundary lines are separate and easy to replace with survey geometry.
+            for dx in (-1.91, 1.91):
+                cube("Plot boundary", (x + dx, y, .23), (.045, 3.76, .035), concrete)
+            for dy in (-1.85, 1.85):
+                cube("Plot boundary", (x, y + dy, .23), (3.86, .045, .035), concrete)
+
+    # Representative residential and community buildings.
+    create_house("Residence A", -14, -14, 6.2, 5.2, wall_mat, roof_mat)
+    create_house("Residence B", 14, -14, 5.6, 4.8, wall_mat, roof_mat)
+    create_house("Community pavilion", 14, 13, 7.2, 5.8, wall_mat, roof_mat)
+
+    # Street furniture and perimeter lighting.
+    for y in range(-22, 23, 8):
+        cylinder("Street light | pole", (3.0, y, 1.75), .065, 3.5, timber, 12)
+        cube("Street light | luminaire", (3.0, y, 3.52), (.42, .28, .12), selected_mat, .04)
+
+    # Tropical landscape rows, keeping central circulation clear.
+    for row in range(4):
+        for col in range(7):
+            x = -29 + col * 8.8
+            y = -21 + row * 13.5
+            if abs(x) < 5:
+                continue
+            create_tree(x, y, .82 + .08 * ((row + col) % 3))
+
+    # Farm compound and barn.
+    create_barn()
+    for side in (-1, 1):
+        for x in range(-34, -8, 2):
+            cylinder("Farm fence | post", (x, side * 10, .72), .07, 1.45, timber, 8)
+        cube("Farm fence | rail", (-21, side * 10, .82), (26, .12, .12), timber)
+    for y in range(-10, 11, 2):
+        for x in (-34, -8):
+            cylinder("Farm fence | side post", (x, y, .72), .07, 1.45, timber, 8)
+    for row in range(7):
+        for col in range(8):
+            x = -32 + col * 1.35
+            y = -1 + row * 1.25
+            stem = cone("Crop row | plant", (x, y, .58), .22, .035, 1.1, crop_mat, 7)
+            stem.rotation_euler[1] = .08 * ((row + col) % 3)
+
+    # Pond, edge and a small service deck.
+    bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=3.2, depth=.12, location=(-12, 6, .08))
+    pond = bpy.context.object
+    pond.name = "Farm pond | water surface"
+    pond.scale.y = .72
+    assign(pond, water)
+    bpy.ops.mesh.primitive_torus_add(major_radius=3.2, minor_radius=.16, major_segments=48,
+                                    minor_segments=8, location=(-12, 6, .12))
+    assign(bpy.context.object, path_mat)
+    cube("Pond | timber service deck", (-7.8, 6, .22), (3.2, 1.2, .24), timber, .05)
+
+    # Asset staging pads: these are visual examples, not live livestock inventory.
+    for idx, x in enumerate((-29, -26, -23, -20)):
+        cube("Livestock demonstration pen", (x, 7.4, .16), (2.4, 2.4, .2), path_mat, .04)
+        cube("Pen | gate", (x, 6.15, .75), (2.2, .08, 1.1), timber, .025)
+
+    # Camera and physically-based lighting.
+    bpy.ops.object.camera_add(location=(43, -54, 46))
+    camera = bpy.context.object
+    camera.name = "Boatswain | hero camera"
+    target = Vector((0, 0, 0))
+    camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
+    camera.data.lens = 48
+    bpy.context.scene.camera = camera
+
+    bpy.ops.object.light_add(type="AREA", location=(-12, -18, 34))
+    key = bpy.context.object
+    key.name = "Sunlit softbox"
+    key.data.energy = 4200
+    key.data.shape = "DISK"
+    key.data.size = 18
+    key.rotation_euler = (Vector((0, 0, 0)) - key.location).to_track_quat("-Z", "Y").to_euler()
+
+    bpy.ops.object.light_add(type="AREA", location=(24, 12, 18))
+    fill = bpy.context.object
+    fill.name = "Sky fill"
+    fill.data.energy = 1800
+    fill.data.size = 22
+    fill.rotation_euler = (Vector((0, 0, 0)) - fill.location).to_track_quat("-Z", "Y").to_euler()
+
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    scene.render.resolution_x = 1920
+    scene.render.resolution_y = 1080
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.film_transparent = False
+    scene.world.color = (.22, .22, .22)
+    scene.view_settings.view_transform = "AgX"
+    scene.render.filepath = "//boatswain-estate-preview.png"
+    scene.unit_settings.system = "METRIC"
+    scene.unit_settings.scale_length = 1.0
+    scene.render.image_settings.color_mode = "RGBA"
+    scene["project"] = "Boatswain Group"
+    scene["asset_status"] = "Concept master scene — replace plot geometry with verified survey data"
+    scene["runtime_export"] = "glTF 2.0 binary (.glb)"
+    scene["units"] = "metres"
+
+    # Set a useful material-preview viewport for artists opening the .blend.
+    for area in bpy.context.screen.areas if bpy.context.screen else []:
+        if area.type == "VIEW_3D":
+            area.spaces.active.region_3d.view_distance = 62
+            area.spaces.active.shading.type = "MATERIAL"
+
+    return scene
+
+
+def main():
+    args = args_after_double_dash()
+    blend_path = os.path.abspath(args.blend_output)
+    glb_path = os.path.abspath(args.glb_output)
+    os.makedirs(os.path.dirname(blend_path), exist_ok=True)
+    os.makedirs(os.path.dirname(glb_path), exist_ok=True)
+    build_scene()
+    bpy.ops.wm.save_as_mainfile(filepath=blend_path)
+    bpy.ops.export_scene.gltf(
+        filepath=glb_path,
+        export_format="GLB",
+        export_apply=True,
+        export_materials="EXPORT",
+        export_cameras=True,
+        export_lights=True,
+    )
+    print("Boatswain Blender master saved:", blend_path)
+    print("Boatswain GLB runtime export saved:", glb_path)
+
+
+if __name__ == "__main__":
+    main()
