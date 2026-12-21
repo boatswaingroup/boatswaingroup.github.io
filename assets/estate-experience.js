@@ -101,6 +101,70 @@ if (mount) {
     for(const side of [-1,1]){const windowMesh=new THREE.Mesh(new THREE.BoxGeometry(.62,.55,.08),new THREE.MeshStandardMaterial({color:'#78a6ad',metalness:.12,roughness:.2}));windowMesh.position.set(x+side*w*.27,h*.63,z+d/2+.05);communityGroup.add(windowMesh);}
   }
   building(-13,-12,5,4,2.4);building(13,-12,4,3.5,2);building(13,12,3.5,3,1.8);
+
+  // Conceptual 150-acre district layer. Locations and footprints are illustrative until a survey is supplied.
+  const districtGroup=new THREE.Group();scene.add(districtGroup);
+  function districtLabel(text){
+    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='rgba(18,48,36,.92)';ctx.roundRect(6,6,500,116,18);ctx.fill();
+    ctx.strokeStyle='#d9b85d';ctx.lineWidth=5;ctx.stroke();
+    ctx.fillStyle='#fff8e8';ctx.font='bold 34px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(text.slice(0,30),256,64);
+    const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+    const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));
+    sprite.scale.set(6.2,1.55,1);return sprite;
+  }
+  const districtDefinitions=[
+    {id:'crop-plantations',name:'Crop plantations',acres:62,x:-22,z:18,kind:'crop',description:'Proposed crop fields and orchard areas · 62 acres.'},
+    {id:'residential-estates',name:'Residential estates',acres:25,x:14,z:-12,kind:'residential',description:'Residential homes and estate plots · 25 acres.'},
+    {id:'roads-green-corridors',name:'Roads & green corridors',acres:18,x:0,z:0,kind:'roads',description:'Access roads, footpaths and green corridors · 18 acres.'},
+    {id:'livestock-aquaculture',name:'Livestock & aquaculture',acres:10,x:-22,z:0,kind:'livestock',description:'Livestock village, poultry and aquaculture · 10 acres.'},
+    {id:'feed-mill',name:'Feed mill',acres:4,x:-8,z:15,kind:'factory',description:'Proposed feed mill and service yard · 4 acres.'},
+    {id:'greenhouse-nursery',name:'Greenhouse & nursery',acres:5,x:-29,z:15,kind:'greenhouse',description:'Protected growing, propagation and nursery · 5 acres.'},
+    {id:'market-abattoir',name:'Market & abattoir',acres:6,x:20,z:17,kind:'market',description:'Produce market and proposed abattoir zone · 6 acres.'},
+    {id:'farm-input-market',name:'Farm input market',acres:2,x:28,z:8,kind:'shop',description:'Farm inputs and supplies market · 2 acres.'},
+    {id:'storage-cold-chain',name:'Storage & cold chain',acres:5,x:27,z:-2,kind:'storage',description:'Food storage, silos and cold-chain facilities · 5 acres.'},
+    {id:'energy-farm',name:'Energy farm',acres:3,x:0,z:22,kind:'solar',description:'Proposed solar and renewable energy area · 3 acres.'},
+    {id:'water-biogas',name:'Water & biogas',acres:3,x:-8,z:-18,kind:'water',description:'Water treatment, reservoir and biogas services · 3 acres.'},
+    {id:'waste-management',name:'Waste management',acres:2,x:6,z:-20,kind:'waste',description:'Composting and responsible waste management · 2 acres.'},
+    {id:'community-training',name:'Community & training',acres:5,x:20,z:-20,kind:'academy',description:'Farm academy, laboratory and community facilities · 5 acres.'}
+  ];
+  const districtTargets=new Map();
+  function addDistrict(def){
+    const group=new THREE.Group();group.position.set(def.x,0,def.z);districtGroup.add(group);
+    const pad=new THREE.Mesh(new THREE.BoxGeometry(def.kind==='crop'?10:6,.16,def.kind==='crop'?7:4.5),new THREE.MeshStandardMaterial({color:def.kind==='crop'?'#789653':'#b7ad91',roughness:.94,transparent:true,opacity:.72}));
+    pad.position.y=.08;pad.receiveShadow=true;group.add(pad);
+    const wall=new THREE.MeshStandardMaterial({color:'#e6e1d2',roughness:.9});
+    const roof=new THREE.MeshStandardMaterial({color:'#805a43',roughness:.9});
+    if(def.kind==='crop'){
+      for(let row=0;row<5;row++)for(let col=0;col<8;col++){const plant=new THREE.Mesh(new THREE.ConeGeometry(.18,.68,5),new THREE.MeshStandardMaterial({color:row%2?'#5d8546':'#8da85a'}));plant.position.set(-4.1+col*1.15,.48,-2.5+row*.95);group.add(plant);}
+    }else if(def.kind==='solar'){
+      for(let row=0;row<2;row++)for(let col=0;col<4;col++){const panel=new THREE.Mesh(new THREE.BoxGeometry(1.05,.08,.72),new THREE.MeshStandardMaterial({color:'#315c70',metalness:.45,roughness:.35}));panel.position.set(-1.8+col*1.2,.55,-.7+row*1.3);panel.rotation.x=-.22;group.add(panel);}
+    }else if(def.kind==='water'){
+      const basin=new THREE.Mesh(new THREE.CircleGeometry(1.25,24),new THREE.MeshStandardMaterial({color:'#5d9da7',roughness:.3,metalness:.1}));basin.rotation.x=-Math.PI/2;basin.position.y=.19;group.add(basin);
+      const tank=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,1.7,12),wall);tank.position.set(1.8,1.05,0);group.add(tank);
+    }else if(def.kind==='waste'){
+      for(let i=0;i<3;i++){const mound=new THREE.Mesh(new THREE.SphereGeometry(.72,10,8),new THREE.MeshStandardMaterial({color:i===1?'#5f6b3b':'#8c744b',roughness:1}));mound.scale.y=.48;mound.position.set(-1.5+i*1.35,.38,0);group.add(mound);}
+    }else if(def.kind==='storage'){
+      for(let i=0;i<3;i++){const silo=new THREE.Mesh(new THREE.CylinderGeometry(.55,.62,2.2,12),new THREE.MeshStandardMaterial({color:'#c5c8b9',metalness:.18,roughness:.55}));silo.position.set(-1.4+i*1.4,1.2,-.4);group.add(silo);const cap=new THREE.Mesh(new THREE.ConeGeometry(.62,.55,12),roof);cap.position.set(-1.4+i*1.4,2.55,-.4);group.add(cap);}
+    }else if(def.kind==='greenhouse'){
+      const glass=new THREE.MeshStandardMaterial({color:'#9cc8bc',transparent:true,opacity:.35,roughness:.2});
+      const shell=new THREE.Mesh(new THREE.BoxGeometry(4.2,1.8,2.8),glass);shell.position.y=1;group.add(shell);
+      for(let i=0;i<4;i++){const bar=new THREE.Mesh(new THREE.BoxGeometry(.07,2.2,.07),wall);bar.position.set(-1.9+i*1.25,1.1,0);group.add(bar);}
+      for(let row=0;row<2;row++)for(let col=0;col<5;col++){const crop=new THREE.Mesh(new THREE.ConeGeometry(.12,.5,5),new THREE.MeshStandardMaterial({color:'#5b8d4b'}));crop.position.set(-1.7+col*.8,.4,-.6+row*1.1);group.add(crop);}
+    }else{
+      const size=def.kind==='market'?4.4:3.6;
+      const hall=new THREE.Mesh(new THREE.BoxGeometry(size,1.8,2.7),wall);hall.position.y=1;hall.castShadow=true;group.add(hall);
+      const cap=new THREE.Mesh(new THREE.BoxGeometry(size+.25,.18,2.95),roof);cap.position.y=1.98;group.add(cap);
+      if(def.kind==='factory'){const chimney=new THREE.Mesh(new THREE.CylinderGeometry(.22,.28,2.4,8),new THREE.MeshStandardMaterial({color:'#9b634d'}));chimney.position.set(1.45,3,0);group.add(chimney);}
+      if(def.kind==='academy'){for(let i=0;i<3;i++){const win=new THREE.Mesh(new THREE.BoxGeometry(.55,.5,.05),new THREE.MeshStandardMaterial({color:'#78a9b2',metalness:.12,roughness:.2}));win.position.set(-1.15+i*1.15,1.25,1.38);group.add(win);}}
+      if(def.kind==='livestock'){/* Existing barn, pens and animal models are the live demonstration area. */}
+    }
+    const label=districtLabel(def.name+' · '+def.acres+' ac');label.position.set(0,3.6,0);group.add(label);
+    districtTargets.set(def.id,new THREE.Vector3(def.x,0,def.z));
+  }
+  districtDefinitions.forEach(addDistrict);
+
   const treeMat=new THREE.MeshStandardMaterial({color:'#39734d'});
   for(let i=0;i<28;i++){
     const x=(i%7-3)*7.4-2,z=(Math.floor(i/7)-1.5)*13;
