@@ -1,5 +1,6 @@
-# Boatswain Group cloud stack.
-# Review Render's service and database charges before applying this Blueprint.
+# Boatswain Group static web deployment.
+# The production customer API and auth remain on the configured Supabase project.
+# This avoids provisioning an unused duplicate API/database until a backend migration is approved.
 services:
   - type: web
     name: boatswain-group-web
@@ -20,35 +21,6 @@ services:
       - path: /*
         name: Permissions-Policy
         value: xr-spatial-tracking=(self)
-
-  - type: web
-    name: boatswain-group-api
-    runtime: node
-    region: frankfurt
-    plan: 0.5c-512mb
-    rootDir: backend
-    buildCommand: npm install --no-audit --no-fund && npx prisma generate && npm run build
-    startCommand: npx prisma migrate deploy && npm start
-    healthCheckPath: /ready
-    autoDeployTrigger: checksPass
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: DATABASE_URL
-        fromDatabase:
-          name: boatswain-group-postgres
-          property: connectionString
-      - key: JWT_SECRET
-        generateValue: true
-      - key: CORS_ORIGIN
-        value: https://boatswain-group-web.onrender.com
-      - key: PASSWORD_RESET_URL
-        value: https://boatswain-group-web.onrender.com/
-
-databases:
-  - name: boatswain-group-postgres
-    region: frankfurt
-    plan: 0.5c-1g
-    databaseName: boatswain
-    user: boatswain
-    ipAllowList: []
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=3600
