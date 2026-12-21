@@ -1,4 +1,4 @@
-import { cp, mkdir, rm } from 'node:fs/promises';
+import { cp, mkdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -14,6 +14,7 @@ await rm(output, { recursive: true, force: true });
 await mkdir(path.join(output, 'assets'), { recursive: true });
 await mkdir(path.join(output, 'vendor'), { recursive: true });
 await mkdir(path.join(output, 'docs'), { recursive: true });
+await mkdir(path.join(output, 'assets', '3d'), { recursive: true });
 
 for (const file of pages) {
   await cp(path.join(root, file), path.join(output, file));
@@ -29,6 +30,18 @@ for (const file of vendorFiles) {
 }
 for (const file of publicDocs) {
   await cp(path.join(root, 'docs', file), path.join(output, 'docs', file));
+}
+
+// Include the authored Blender scene when the reproducible 3D build has generated it.
+const runtimeScene = path.join(root, 'assets', '3d', 'boatswain-estate.glb');
+try {
+  const info = await stat(runtimeScene);
+  if (!info.isFile() || info.size < 1024) throw new Error('GLB asset is empty or invalid.');
+  await cp(runtimeScene, path.join(output, 'assets', '3d', 'boatswain-estate.glb'));
+  console.log('[cloud-site] Included authored Blender GLB runtime scene.');
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+  console.log('[cloud-site] No Blender GLB found; interactive procedural 3D scene remains available.');
 }
 
 console.log('[cloud-site] Prepared allow-listed public pages and browser assets in deploy/public.');
