@@ -15,7 +15,8 @@
     "dev:stack": "node scripts/dev.mjs",
     "verify:platform": "node scripts/verify-platform.mjs",
     "build:cloud": "node scripts/build-cloud-site.mjs",
-    "test:cloud": "npm run build:cloud && node scripts/test-cloud-site.mjs"
+    "test:cloud": "npm run build:cloud && node scripts/test-cloud-site.mjs",
+    "build:3d": "blender --background --python blender/boatswain_estate_scene.py -- --blend-output assets/3d/boatswain-estate.blend --glb-output assets/3d/boatswain-estate.glb"
   },
   "engines": {
     "node": ">=22"
