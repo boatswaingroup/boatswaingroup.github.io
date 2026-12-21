@@ -32,14 +32,14 @@ The Render Blueprint creates a static site only. It does not create a paid API s
 
 ## Deploy to Netlify
 
-1. Open [Netlify's Git import](https://app.netlify.com/start).
+1. Open [Import this Boatswain repository into Netlify](https://app.netlify.com/start/deploy?repository=https://github.com/boatswaingroup/boatswaingroup.github.io).
 2. Choose GitHub and select `boatswaingroup/boatswaingroup.github.io`.
 3. Netlify reads `netlify.toml`; confirm the build command `node scripts/build-cloud-site.mjs` and publish directory `deploy/public`.
 4. Deploy, then verify the same three main pages and the finance setup checklist.
 
 ## Deploy to Vercel
 
-1. Open [Vercel's new project page](https://vercel.com/new).
+1. Open [Import this Boatswain repository into Vercel](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fboatswaingroup%2Fboatswaingroup.github.io).
 2. Import `boatswaingroup/boatswaingroup.github.io` from GitHub.
 3. Vercel reads `vercel.json`; confirm the build command `node scripts/build-cloud-site.mjs` and output directory `deploy/public`.
 4. Deploy, then verify the same three main pages and the finance setup checklist.
