@@ -200,26 +200,36 @@ if (mount) {
   const animalTargets=[];
   const animalMat=new THREE.MeshStandardMaterial({color:'#f0e8d8'});
   for(let i=0;i<4;i++){
-    const body=new THREE.Mesh(new THREE.BoxGeometry(.9,.55,.48),animalMat.clone());body.position.set(7+i*1.25,.5,-5);body.userData={animalId:'cow-'+(i+1),animalType:'Cow',animalName:'Cow '+(i+1)};farm.add(body);animalTargets.push(body);
-    const head=new THREE.Mesh(new THREE.SphereGeometry(.24,8,6),animalMat);head.position.set(7.48+i*1.25,.72,-5);farm.add(head);
-    for(const legX of [-.28,.28])for(const legZ of [-.16,.16]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,.42,6),animalMat);leg.position.set(7+i*1.25+legX,.21,-5+legZ);farm.add(leg);}
-    for(const hornSide of [-1,1]){const horn=new THREE.Mesh(new THREE.ConeGeometry(.055,.22,5),new THREE.MeshStandardMaterial({color:'#d7c8a8'}));horn.position.set(7.56+i*1.25,.96,-5+hornSide*.14);horn.rotation.z=-.25;farm.add(horn);}
+    const x=7+i*1.25,z=-5,bodyMat=animalMat.clone();
+    const body=new THREE.Mesh(new THREE.SphereGeometry(.48,12,10),bodyMat);body.scale.set(1.18,.72,.72);body.position.set(x,.58,z);body.userData={animalId:'cow-'+(i+1),animalType:'Cow',animalName:'Cow '+(i+1)};body.castShadow=true;farm.add(body);animalTargets.push(body);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.235,10,8),animalMat);head.position.set(x+.48,.82,z);farm.add(head);
+    const muzzle=new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),new THREE.MeshStandardMaterial({color:'#d7b9a5',roughness:.95}));muzzle.scale.set(1,.78,.85);muzzle.position.set(x+.62,.72,z);farm.add(muzzle);
+    for(const side of [-1,1]){const ear=new THREE.Mesh(new THREE.SphereGeometry(.105,7,5),animalMat);ear.scale.set(1,.55,1.35);ear.position.set(x+.38,.92,z+side*.22);farm.add(ear);}
+    for(const legX of [-.29,.29])for(const legZ of [-.2,.2]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.065,.085,.48,8),animalMat);leg.position.set(x+legX,.25,z+legZ);leg.castShadow=true;farm.add(leg);}
+    for(const hornSide of [-1,1]){const horn=new THREE.Mesh(new THREE.ConeGeometry(.055,.22,6),new THREE.MeshStandardMaterial({color:'#d7c8a8'}));horn.position.set(x+.42,1.05,z+hornSide*.14);horn.rotation.z=-.25;farm.add(horn);}
+    const tail=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,.58,6),animalMat);tail.position.set(x-.5,.64,z);tail.rotation.z=-.4;farm.add(tail);
   }
   // Proposed starting farm stock from the project brief: 20 chickens and 3 horses.
   const chickenMat=new THREE.MeshStandardMaterial({color:'#fff7df'});
   for(let i=0;i<20;i++){
-    const x=(i%5)*.58+0.2,z=Math.floor(i/5)*.62+1.0;
-    const body=new THREE.Mesh(new THREE.SphereGeometry(.19,7,6),chickenMat.clone());body.scale.set(1.15,.8,1);body.position.set(x,.24,z);body.userData={animalId:'chicken-'+(i+1),animalType:'Chicken',animalName:'Chicken '+(i+1)};farm.add(body);animalTargets.push(body);
-    const beak=new THREE.Mesh(new THREE.ConeGeometry(.055,.16,5),new THREE.MeshStandardMaterial({color:'#d88a37'}));beak.rotation.z=-Math.PI/2;beak.position.set(x+.19,.28,z);farm.add(beak);
+    const x=(i%5)*.58+0.2,z=Math.floor(i/5)*.62+1.0,plumage=chickenMat.clone();
+    const body=new THREE.Mesh(new THREE.SphereGeometry(.19,10,8),plumage);body.scale.set(1.18,.82,1);body.position.set(x,.25,z);body.userData={animalId:'chicken-'+(i+1),animalType:'Chicken',animalName:'Chicken '+(i+1)};farm.add(body);animalTargets.push(body);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.105,8,7),plumage);head.position.set(x+.13,.42,z);farm.add(head);
+    const wing=new THREE.Mesh(new THREE.SphereGeometry(.105,8,6),new THREE.MeshStandardMaterial({color:i%2?'#ead8b8':'#d7c5a3',roughness:1}));wing.scale.set(1,.7,.55);wing.position.set(x-.015,.29,z+.14);farm.add(wing);
+    const comb=new THREE.Mesh(new THREE.SphereGeometry(.055,6,5),new THREE.MeshStandardMaterial({color:'#bd5142'}));comb.scale.y=1.4;comb.position.set(x+.13,.53,z);farm.add(comb);
+    const beak=new THREE.Mesh(new THREE.ConeGeometry(.045,.13,5),new THREE.MeshStandardMaterial({color:'#d88a37'}));beak.rotation.z=-Math.PI/2;beak.position.set(x+.245,.42,z);farm.add(beak);
+    for(const side of [-1,1]){const foot=new THREE.Mesh(new THREE.CylinderGeometry(.018,.025,.16,5),new THREE.MeshStandardMaterial({color:'#c77d38'}));foot.position.set(x+.015,.08,z+side*.07);farm.add(foot);}
   }
   const horseMat=new THREE.MeshStandardMaterial({color:'#8b5b3c'});
   for(let i=0;i<3;i++){
-    const x=10.2+(i%2)*1.3,z=1.3+Math.floor(i/2)*1.25;
-    const body=new THREE.Mesh(new THREE.BoxGeometry(1.05,.78,.48),horseMat.clone());body.position.set(x,.65,z);body.userData={animalId:'horse-'+(i+1),animalType:'Horse',animalName:'Horse '+(i+1)};farm.add(body);animalTargets.push(body);
-    const head=new THREE.Mesh(new THREE.BoxGeometry(.3,.62,.32),horseMat);head.position.set(x+.48,.92,z-.04);farm.add(head);
-    for(const legX of [-.32,.32])for(const legZ of [-.14,.14]){
-      const leg=new THREE.Mesh(new THREE.CylinderGeometry(.055,.07,.62,6),horseMat);leg.position.set(x+legX,.31,z+legZ);farm.add(leg);
-    }
+    const x=10.2+(i%2)*1.3,z=1.3+Math.floor(i/2)*1.25,coat=horseMat.clone();
+    const body=new THREE.Mesh(new THREE.SphereGeometry(.52,12,9),coat);body.scale.set(1.18,.78,.68);body.position.set(x,.72,z);body.userData={animalId:'horse-'+(i+1),animalType:'Horse',animalName:'Horse '+(i+1)};body.castShadow=true;farm.add(body);animalTargets.push(body);
+    const neck=new THREE.Mesh(new THREE.CapsuleGeometry(.18,.58,4,8),coat);neck.position.set(x+.38,1.04,z);neck.rotation.z=-.38;farm.add(neck);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.19,10,8),coat);head.scale.set(.85,1.3,.85);head.position.set(x+.62,1.38,z);farm.add(head);
+    const muzzle=new THREE.Mesh(new THREE.SphereGeometry(.105,8,6),new THREE.MeshStandardMaterial({color:'#6e4938',roughness:1}));muzzle.position.set(x+.73,1.27,z);farm.add(muzzle);
+    const mane=new THREE.Mesh(new THREE.ConeGeometry(.14,.68,7),new THREE.MeshStandardMaterial({color:'#34251e',roughness:1}));mane.position.set(x+.34,1.38,z);mane.rotation.z=-.38;farm.add(mane);
+    for(const legX of [-.34,.34])for(const legZ of [-.17,.17]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.055,.07,.7,8),coat);leg.position.set(x+legX,.34,z+legZ);leg.castShadow=true;farm.add(leg);}
+    const tail=new THREE.Mesh(new THREE.ConeGeometry(.09,.65,6),new THREE.MeshStandardMaterial({color:'#34251e',roughness:1}));tail.position.set(x-.62,.72,z);tail.rotation.z=Math.PI/2;farm.add(tail);
   }
   // 100 fish markers in the pond are illustrative stock markers, not a live count.
   const fishMat=new THREE.MeshStandardMaterial({color:'#e7a45b',roughness:.45});
@@ -227,8 +237,10 @@ if (mount) {
   for(let i=0;i<100;i++){
     const angle=(i%10)/10*Math.PI*2 + Math.floor(i/10)*.11;
     const radius=.35+(Math.floor(i/10)%5)*.31;
-    const fish=new THREE.Mesh(new THREE.SphereGeometry(.12,6,5),fishMat.clone());
+    const fish=new THREE.Mesh(new THREE.SphereGeometry(.12,10,7),fishMat.clone());
     fish.scale.set(1.7,.55,.8);fish.position.set(Math.cos(angle)*radius,.12,Math.sin(angle)*radius);fish.rotation.y=-angle;fish.userData={animalId:'fish-'+(i+1),animalType:'Fish',animalName:'Pond fish '+(i+1)};fishSchool.add(fish);animalTargets.push(fish);
+    const tailFin=new THREE.Mesh(new THREE.ConeGeometry(.09,.24,5),new THREE.MeshStandardMaterial({color:'#d28d4d',roughness:.65}));tailFin.position.set(.2,0,0);tailFin.rotation.z=Math.PI/2;fish.add(tailFin);
+    const dorsalFin=new THREE.Mesh(new THREE.ConeGeometry(.055,.18,5),new THREE.MeshStandardMaterial({color:'#d28d4d',roughness:.65}));dorsalFin.position.set(-.02,.09,0);fish.add(dorsalFin);
   }
 
 
