@@ -66,6 +66,12 @@ Attach a custom domain in the selected hosting provider and follow its DNS instr
 
 The deployment does not merge code, change DNS, provision Supabase, create merchant accounts, enable payment processing, issue virtual accounts, or certify production compliance. Those are separate authorized release steps.
 
+## Android APK packaging
+
+The Android build now calls the same allow-listed website builder before Capacitor sync. This keeps the estate 3D module, farm market, Farm World, Home Designer, architectural model and Clipper vendor asset together in the APK web bundle.
+
+After the changes are merged into `main`, open **Actions → Boatswain Group Android APK → Run workflow** to build the debug APK. The workflow verifies the APK signature and publishes an artifact named `boatswain-group-android-apk` with a SHA-256 checksum. This is a debug build for controlled testing, not a Play Store production release. WebXR/VR inside the Android WebView depends on device/browser support and must be tested on the target headset.
+
 ## Local development
 
 The repository's local development command remains `npm run dev`. It starts the frontend on port 5173, the Node API on port 5000 and PostgreSQL on port 5432 through the development stack. The local stack is not the same thing as the static production deployment described above.
