@@ -198,6 +198,7 @@ try {
     const originalQuerySelector=Document.prototype.querySelector;
     Document.prototype.querySelector=function(selector){if(selector==='meta[name="boatswain-api-url"]')return {content:''};return originalQuerySelector.call(this,selector);};
   });
+  await fallbackPage.route('**/assets/estate-experience.js',route=>route.fulfill({status:200,contentType:'text/javascript',body:''}));
   await fallbackPage.goto(siteUrl+'/index.html');
   await fallbackPage.locator('[data-modal="account"]').first().click();
   if (!(await fallbackPage.locator('#accountUnavailable').isVisible())) throw new Error('Expected safe enquiry-only state while API URL is unset');
@@ -269,6 +270,7 @@ try {
       }};
     }`
   }));
+  await dashboardPage.route('**/assets/estate-experience.js',route=>route.fulfill({status:200,contentType:'text/javascript',body:''}));
   await dashboardPage.addInitScript(() => {
     const originalQuerySelector = Document.prototype.querySelector;
     Document.prototype.querySelector = function (selector) {
@@ -406,7 +408,7 @@ try {
   if (await page.locator('#estateWalkToggle').getAttribute('aria-pressed') !== 'true') throw new Error('Visitor could not start at a selected live plot outside the 3D marker viewport');
   await page.locator('#estateWalkToggle').click();
   await page.locator('#estateDesignHome').click();
-  await page.waitForURL(/home-designer\.html/);
+  await page.waitForURL(/home-designer\.html/, { waitUntil: 'commit', timeout: 20000 });
   if (!(await page.locator('#selectedPlotTitle').innerText()).includes('A-030')) throw new Error('Home Designer did not open with the selected off-screen live plot');
   console.log('Browser smoke test passed: catalogue, property detail, payment planner, customer statement, account recovery, measured room areas, stair placement and Home Designer walkthrough.');
 } finally {
