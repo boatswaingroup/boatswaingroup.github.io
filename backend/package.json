@@ -37,5 +37,8 @@
     "supertest": "^7.0.0",
     "@types/supertest": "^6.0.2",
     "@types/nodemailer": "^6.4.17"
+  },
+  "engines": {
+    "node": ">=22 <23"
   }
 }
