@@ -251,6 +251,8 @@ if (mount) {
   const avatarRoles={resident:{shirt:'#315c48',trousers:'#34424a'},builder:{shirt:'#d49a38',trousers:'#4c5154'},farmer:{shirt:'#567d3e',trousers:'#6a4933'}};
   function setAvatarRole(role){const style=avatarRoles[role]||avatarRoles.resident;shirtMat.color.set(style.shirt);trouserMat.color.set(style.trousers);}
   function setAvatarSkin(tone){const tones={warm:'#a96f4e',deep:'#70432f',light:'#d7a47d',golden:'#bd875e'};skinMat.color.set(tones[tone]||tones.warm);}
+  function setAvatarBuild(build){const options={slim:{torsoX:.84,torsoZ:.9,shoulder:.29,stance:.12},average:{torsoX:1,torsoZ:1,shoulder:.34,stance:.14},athletic:{torsoX:1.2,torsoZ:1.12,shoulder:.39,stance:.16}};const style=options[build]||options.average;torso.scale.set(style.torsoX,1,style.torsoZ);armPivots.forEach((arm,index)=>{arm.position.x=(index===0?-1:1)*style.shoulder});legPivots.forEach((leg,index)=>{leg.position.x=(index===0?-1:1)*style.stance});}
+  function setAvatarHair(style){hair.visible=style!=='bald';hair.scale.set(1,style==='long'?1.45:style==='short'?.82:1,1);}
   let avatarWalking=false;const movementKeys=new Set();let walkHeading=0;
   const animalStatus=document.querySelector('#estateAnimalStatus');
   let activeAnimal=null;
@@ -448,6 +450,8 @@ if (mount) {
   document.querySelector('#estateStartPoint')?.addEventListener('change',e=>setStartPoint(e.target.value));
   document.querySelector('#estateAvatarRole')?.addEventListener('change',e=>setAvatarRole(e.target.value));
   document.querySelector('#estateAvatarSkin')?.addEventListener('change',e=>setAvatarSkin(e.target.value));
+  document.querySelector('#estateAvatarBuild')?.addEventListener('change',e=>setAvatarBuild(e.target.value));
+  document.querySelector('#estateAvatarHair')?.addEventListener('change',e=>setAvatarHair(e.target.value));
   document.querySelector('#estateDesignHome')?.addEventListener('click',()=>{
     if(!selected||selected.userData.source!=='live'||!liveEstate){if(detail)detail.textContent='Choose a published live plot first, then open Home Designer. Concept-only plot markers cannot be attached to a property design.';return;}
     const params=new URLSearchParams({estateId:liveEstate.id||'',estateName:liveEstate.name||'',plotId:selected.userData.id||'',plotCode:selected.userData.code||'',plotSizeSqm:String(selected.userData.sizeSqm||'')});
