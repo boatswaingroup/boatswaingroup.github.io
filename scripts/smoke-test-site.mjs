@@ -377,7 +377,7 @@ try {
   await page.locator('#estateModelPlot').selectOption('plot-demo-030');
   if (!(await page.locator('#estatePlotSelection').innerText()).includes('Selected from live inventory')) throw new Error('Live plot outside the first 25 3D markers could not be selected');
   await page.locator('#estateDesignHome').click();
-  await page.waitForURL(/home-designer\\.html/);
+  await page.waitForURL(/home-designer\.html/);
   if (!(await page.locator('#selectedPlotTitle').innerText()).includes('A-030')) throw new Error('Home Designer did not open with the selected off-screen live plot');
   console.log('Browser smoke test passed: catalogue, property detail, payment planner, customer statement, account recovery, measured room areas, stair placement and Home Designer walkthrough.');
 } finally {
