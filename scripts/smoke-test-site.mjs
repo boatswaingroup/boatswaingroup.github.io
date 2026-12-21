@@ -63,6 +63,7 @@ try {
   if (await page.locator('#estateModelEstate').isDisabled()) throw new Error('Published estate selector did not load live estate records');
   await page.locator('#estateModelPlot').selectOption('plot-demo-001');
   await page.waitForFunction(() => document.getElementById('estatePlotSelection')?.textContent.includes('A-001'));
+  if (await page.locator('#estateDistrictSelect option').count() !== 13) throw new Error('The conceptual estate masterplan must expose all 13 proposed districts');
   await page.locator('#estateDistrictSelect').selectOption('market-abattoir');
   await page.locator('#estateExploreDistrict').click();
   if (!(await page.locator('#estateDistrictStatus').innerText()).includes('6 acres')) throw new Error('3D district navigation did not load the market and abattoir allocation');
