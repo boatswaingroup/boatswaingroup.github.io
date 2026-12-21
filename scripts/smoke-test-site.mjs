@@ -281,6 +281,9 @@ try {
   await designerPage.goto(pathToFileURL(path.resolve('home-designer.html')).href+'?estateId=estate-demo&estateName=Boatswain%20Demo%20Estate&plotId=plot-demo-001&plotCode=A-001&plotSizeSqm=300');
   if (!(await designerPage.locator('#selectedPlotBanner').isVisible())) throw new Error('Selected estate plot context did not reach the home designer');
   if (!(await designerPage.locator('#selectedPlotTitle').innerText()).includes('A-001')) throw new Error('Home designer did not identify the selected plot');
+  const linkedDesignPayload = await designerPage.evaluate(() => window.BoatswainDesignProjectPayload?.());
+  if (linkedDesignPayload?.estateId !== 'estate-demo' || linkedDesignPayload?.plotId !== 'plot-demo-001') throw new Error('Cloud design payload did not retain the selected estate and plot IDs');
+  if (linkedDesignPayload?.document?.siteContext?.plotCode !== 'A-001') throw new Error('Saved design document did not retain the selected plot code');
   if (!(await designerPage.locator('#plan').count())) throw new Error('Home Designer 2D plan canvas is missing');
   await designerPage.locator('#plan').click({ position: { x: 140, y: 140 } });
   await designerPage.locator('#plan').click({ position: { x: 252, y: 140 } });
