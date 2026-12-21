@@ -138,6 +138,7 @@ if (mount) {
   const inventoryNote=document.querySelector('#estateInventoryNote');
   const estatePicker=document.querySelector('#estateModelEstate');
   const plotPicker=document.querySelector('#estateModelPlot');
+  const refreshInventoryButton=document.querySelector('#estateRefreshInventory');
   let liveEstate=null,livePlots=[];
   const formatNaira=kobo=>{const amount=Number(kobo);return Number.isFinite(amount)?new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:2}).format(amount/100):'Price on request';};
   function choose(mesh){
@@ -158,7 +159,7 @@ if (mount) {
     if(plotPicker){plotPicker.disabled=true;plotPicker.replaceChildren();}
     if(detail)detail.textContent='Loading published available plots…';
     try{
-      const response=await fetch(apiBase+'/api/estates/'+encodeURIComponent(slug)+'/plots',{headers:{Accept:'application/json'}});
+      const response=await fetch(apiBase+'/api/estates/'+encodeURIComponent(slug)+'/plots',{cache:'no-store',headers:{Accept:'application/json'}});
       if(!response.ok)throw new Error('Estate inventory request failed ('+response.status+')');
       const payload=await response.json();
       liveEstate=payload.estate||null;livePlots=Array.isArray(payload.plots)?payload.plots:[];
@@ -177,7 +178,7 @@ if (mount) {
         else{mesh.userData={code:'MODEL-'+String(index+1).padStart(2,'0'),status:'concept',source:'concept'};mesh.material.color.set(colors.concept);}
       });
       if(detail)detail.textContent=livePlots.length?Math.min(livePlots.length,plots.length)+' of '+livePlots.length+' available plot records are represented in the 3D concept layout. Choose a plot to inspect its published details.':(liveEstate?.name||'This estate')+' has no available plots published at the moment. The remaining 3D plots are concept placeholders.';
-      if(inventoryNote)inventoryNote.textContent=liveEstate?.name?liveEstate.name+': '+livePlots.length+' available plot record(s) loaded. Plot positions in this 3D concept are illustrative and are not surveyed boundaries.':'No published estate inventory is available. Showing concept placeholders only.';
+      if(inventoryNote)inventoryNote.textContent=liveEstate?.name?liveEstate.name+': '+livePlots.length+' available plot record(s) loaded. Refreshed '+new Date().toLocaleTimeString()+'. Plot positions in this 3D concept are illustrative and are not surveyed boundaries.':'No published estate inventory is available. Showing concept placeholders only.';
     }catch(error){
       liveEstate=null;livePlots=[];if(plotPicker){plotPicker.disabled=true;const option=document.createElement('option');option.value='';option.textContent='Inventory unavailable';plotPicker.append(option);}
       plots.forEach(mesh=>{mesh.userData={code:mesh.userData.code,status:'concept',source:'concept'};mesh.material.color.set(colors.concept);});
@@ -189,7 +190,7 @@ if (mount) {
   async function loadEstateInventory(){
     if(!apiBase){if(estatePicker){estatePicker.disabled=true;estatePicker.replaceChildren();const option=document.createElement('option');option.value='';option.textContent='Live inventory not configured';estatePicker.append(option);}if(inventoryNote)inventoryNote.textContent='Live estate inventory is not configured for this preview. Concept placeholders only; no live availability is shown.';return;}
     try{
-      const response=await fetch(apiBase+'/api/estates',{headers:{Accept:'application/json'}});
+      const response=await fetch(apiBase+'/api/estates',{cache:'no-store',headers:{Accept:'application/json'}});
       if(!response.ok)throw new Error('Published estate request failed ('+response.status+')');
       const payload=await response.json();const estates=Array.isArray(payload.estates)?payload.estates:[];
       if(estatePicker)estatePicker.replaceChildren();
@@ -204,6 +205,7 @@ if (mount) {
     }
   }
   estatePicker?.addEventListener('change',()=>loadEstatePlots(estatePicker.value));
+  refreshInventoryButton?.addEventListener('click',async()=>{refreshInventoryButton.disabled=true;refreshInventoryButton.textContent='Refreshing…';try{await loadEstateInventory();}finally{refreshInventoryButton.disabled=false;refreshInventoryButton.textContent='Refresh inventory';}});
   plotPicker?.addEventListener('change',()=>{
     const index=livePlots.findIndex(item=>item.id===plotPicker.value);
     if(index<0)return;
