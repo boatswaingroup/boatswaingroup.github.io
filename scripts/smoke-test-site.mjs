@@ -15,7 +15,8 @@ try {
   });
   await page.route('https://mock.boatswain.test/functions/v1/boatswain-api/**', async route => {
     const pathname = new URL(route.request().url()).pathname;
-    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, OPTIONS' };
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
     if (pathname.endsWith('/api/me/farm-world/interactions') && route.request().method() === 'POST') {
       if (route.request().headers()['authorization'] !== 'Bearer test-farm-session') throw new Error('Farm world interaction did not use the signed-in customer token');
       const body = route.request().postDataJSON();
