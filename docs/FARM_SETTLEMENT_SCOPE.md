@@ -79,3 +79,19 @@ The landscape masterplan graphic states a total of 1,500,000 m² while also desc
 4. Add crop blocks, livestock, aquaculture and facility registers.
 5. Add phase, operator, asset, production and maintenance records.
 6. Add cost and operational dashboards only when source data is verified.
+
+
+## Farm inventory ledger implementation status
+
+The database foundation now includes a controlled asset register for cattle, chickens, horses and fish; purchase orders with separate order lines; append-only stock movements; separately timestamped market observations; and four-month care-plan and cost records.
+
+Operational rules:
+
+- The stock balance is derived from signed movement entries. A new order line is additive; it does not overwrite an earlier purchase or its original unit cost.
+- Acquisition cost and market quote are different fields and must never be substituted for one another. Quotes are labelled with their source and observation time and are indicative unless independently verified.
+- Corrections are new movements. Existing stock movements and market observations cannot be edited or deleted.
+- Opening stock must be entered only after a physical count is approved. The project-brief examples (4 cattle, 20 chickens, 3 horses and 100 fish) are not automatically posted as real stock.
+- Care plans are budgets, not proof of feeding, veterinary treatment or maintenance. Actual service costs need dated evidence and a service reference.
+- Browser roles have no direct access to farm operational tables. Writes must go through authenticated server-side routes with role checks and validation.
+
+This migration establishes the database ledger and CI integration test. It does **not** yet expose live livestock trading, provider-sourced market feeds, supplier payment, customer-owned livestock portfolios or sale proceeds to the wallet. Those require server-side order/settlement workflows, verified market data, permissions and transaction documents before being represented as operational features.
