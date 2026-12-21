@@ -377,6 +377,18 @@ if (mount) {
       console.warn('[Boatswain 3D] Published estates unavailable:',error);
     }
   }
+  document.querySelector('#estateExploreDistrict')?.addEventListener('click',()=>{
+    const id=document.querySelector('#estateDistrictSelect')?.value,definition=districtDefinitions.find(item=>item.id===id),target=districtTargets.get(id);
+    if(!definition||!target)return;
+    stopTour();avatarWalking=false;movementKeys.clear();cameraGoal.copy(target);cameraGoal.y=.7;orbitGoal=0;tiltGoal=.62;distanceGoal=10;
+    const walkButton=document.querySelector('#estateWalkToggle');if(walkButton){walkButton.textContent='Walk as visitor';walkButton.setAttribute('aria-pressed','false');}
+    const status=document.querySelector('#estateDistrictStatus');if(status)status.textContent=definition.description+' The 3D location is a conceptual marker, not a surveyed boundary.';
+  });
+  document.querySelector('#estateMasterplanOverview')?.addEventListener('click',()=>{
+    stopTour();avatarWalking=false;movementKeys.clear();cameraGoal.set(0,0,0);orbitGoal=0;tiltGoal=.9;distanceGoal=48;
+    const walkButton=document.querySelector('#estateWalkToggle');if(walkButton){walkButton.textContent='Walk as visitor';walkButton.setAttribute('aria-pressed','false');}
+    const status=document.querySelector('#estateDistrictStatus');if(status)status.textContent='Whole estate overview · 150 proposed acres · 13 districts. Acreage follows the supplied concept schedule; site shape and exact positions await survey confirmation.';
+  });
   estatePicker?.addEventListener('change',()=>loadEstatePlots(estatePicker.value));
   refreshInventoryButton?.addEventListener('click',async()=>{refreshInventoryButton.disabled=true;refreshInventoryButton.textContent='Refreshing…';try{await loadEstateInventory();}finally{refreshInventoryButton.disabled=false;refreshInventoryButton.textContent='Refresh inventory';}});
   plotPicker?.addEventListener('change',()=>{
