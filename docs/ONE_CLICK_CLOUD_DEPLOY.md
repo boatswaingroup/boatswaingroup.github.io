@@ -1,56 +1,64 @@
 # Boatswain Group — one-click cloud deployment
 
-This repository includes a Render Blueprint at `render.yaml`. Once the Blueprint is merged into the repository's default branch, Render can provision the web frontend, API service and PostgreSQL database together.
+This repository has a shared, allow-listed static-site build and deployment manifests for Render, Netlify and Vercel. All three providers publish the same tested artifact from `deploy/public`.
 
-## What the Blueprint provisions
+## What gets deployed
 
-| Resource | Purpose |
-| --- | --- |
-| `boatswain-group-web` | CDN-hosted website, Farm World and Home Designer pages |
-| `boatswain-group-api` | Node.js API, Prisma client and database migrations |
-| `boatswain-group-postgres` | Private PostgreSQL database for the API |
+- Main Boatswain Group landing page.
+- Farm World page.
+- Home Designer page and its required browser-side modelling assets.
+- Interactive Three.js estate/farm experience, including WebXR entry when supported.
+- Public finance-provider setup checklist.
 
-The web build runs `scripts/build-cloud-site.mjs`. It publishes only the approved public HTML pages and browser assets into `deploy/public`; it does not publish backend source, migrations, environment files, documentation or the foundation archive.
+The build deliberately excludes backend source, database migrations, local environment files, private project documentation and the Winning Game foundation archive. The public finance setup checklist contains field names and instructions only; it must never contain credentials.
 
-The API build installs dependencies, generates Prisma Client and compiles TypeScript. Its start command applies checked-in Prisma migrations before starting the API. The `/ready` health check verifies database connectivity.
+## Production architecture boundary
 
-## One-click setup
+The live customer website currently uses the configured Boatswain Supabase project for authentication, the customer API and the existing finance/marketplace Edge Function. The public Supabase URL and publishable key are browser configuration, not secret credentials. The Render, Netlify and Vercel manifests deploy the web frontend; they do not migrate or replace Supabase.
 
-1. Merge the cloud-deployment pull request and its prerequisite pull requests into `main`.
+The Node/Prisma API and PostgreSQL setup in `backend/` remains available for local development and automated tests. It is not provisioned as a second production API/database by these static-site manifests because the current browser application does not authenticate against that API. Provisioning a duplicate backend would create disconnected customer records and unnecessary infrastructure. A future migration must explicitly unify identity, data, authorization, payments, webhooks and storage before switching the production API.
+
+No bank, virtual-account, payout or live livestock-market provider is provisioned by this deployment. Those integrations remain disabled until Boatswain completes provider onboarding, adds credentials to the server-side Supabase Secrets vault and passes sandbox reconciliation tests. SMTP password-reset delivery also requires secure server-side configuration.
+
+## Deploy to Render
+
+1. Merge the deployment changes and their prerequisite pull requests into the repository's default branch.
 2. Open [Render Blueprint setup](https://dashboard.render.com/blueprint/new?repo=https://github.com/boatswaingroup/boatswaingroup.github.io).
-3. Connect the GitHub repository if prompted and select the `main` branch.
-4. Review the three resources and their current charges before applying. The API and PostgreSQL use paid baseline plans; do not click Apply until the workspace owner accepts those costs.
-5. Render generates `JWT_SECRET` and provisions the database. Keep generated secrets in Render's environment settings; never add them to GitHub or chat.
-6. After the first deploy, verify the web URL, API `/health` and `/ready` endpoints, and the database connection in Render logs.
+3. Connect the GitHub repository and select the default branch.
+4. Review the static website resource and its settings, then apply the Blueprint.
+5. Wait for the build and verify the deployed homepage, Farm World and Home Designer pages.
 
-The API's CORS origin and password-reset URL are set to the Blueprint's predictable static-site hostname. If a custom domain is attached later, update both values to the final HTTPS origin and redeploy the API.
+The Render Blueprint creates a static site only. It does not create a paid API service or duplicate database. Automatic deployment is configured to wait for successful repository checks.
 
-## Optional email delivery
+## Deploy to Netlify
 
-Password-reset email delivery requires SMTP configuration. Add `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` and `SMTP_FROM` to the API service in Render's secret environment settings. Do not put credentials in this file. Until SMTP is configured and tested, password-reset delivery is not operational.
+1. Open [Netlify's Git import](https://app.netlify.com/start).
+2. Choose GitHub and select `boatswaingroup/boatswaingroup.github.io`.
+3. Netlify reads `netlify.toml`; confirm the build command `node scripts/build-cloud-site.mjs` and publish directory `deploy/public`.
+4. Deploy, then verify the same three main pages and the finance setup checklist.
 
-## Existing integrations and boundaries
+## Deploy to Vercel
 
-- The customer-facing website currently calls the configured Boatswain Supabase Edge Function for its existing account, finance and marketplace flows. The Render API/Postgres service is the separately deployed Node/Prisma API; this Blueprint does not migrate the Supabase project or its data.
-- No bank, virtual-account, payout or livestock-market provider credentials are provisioned by this Blueprint. Those integrations remain disabled until Boatswain completes provider onboarding and adds credentials securely.
-- The 3D estate and farm experience is a browser-based Three.js concept model. Plot colours and stock markers are illustrative, not surveyed cadastral boundaries, live inventory or an allocation promise. WebXR/VR depends on a compatible headset, browser and secure HTTPS context.
-- The Blueprint creates cloud resources only after a workspace owner reviews and approves the Render plan. It does not merge code, approve commercial charges, configure DNS or certify production readiness.
+1. Open [Vercel's new project page](https://vercel.com/new).
+2. Import `boatswaingroup/boatswaingroup.github.io` from GitHub.
+3. Vercel reads `vercel.json`; confirm the build command `node scripts/build-cloud-site.mjs` and output directory `deploy/public`.
+4. Deploy, then verify the same three main pages and the finance setup checklist.
 
-## Local verification
+## Verification after deployment
 
-From the repository root:
+- Open the main landing page and confirm that the 3D estate canvas renders.
+- Test plot selection, the farm camera, guided tour, full-screen mode and the Home Designer.
+- Test registration/login and customer dashboard against the existing Supabase project.
+- Check browser console/network errors and confirm that all local JS assets load.
+- Test on a desktop browser and a real mobile device. WebXR requires a compatible headset/browser and a secure HTTPS origin.
+- Confirm that Supabase Edge Function secrets, database policies and production backups are correctly configured independently of static hosting.
 
-```bash
-node scripts/build-cloud-site.mjs
-node scripts/test-cloud-site.mjs
-```
+## Domains and release safety
 
-For the API:
+Attach a custom domain in the selected hosting provider and follow its DNS instructions. The Supabase authentication redirect allowlist and any configured site-origin/CORS settings must include the final HTTPS domain before customer login is considered ready. Keep the existing domain live until the new deployment has passed smoke tests.
 
-```bash
-npm install --prefix backend
-npm run build:api
-npm run test:api
-```
+The deployment does not merge code, change DNS, provision Supabase, create merchant accounts, enable payment processing, issue virtual accounts, or certify production compliance. Those are separate authorized release steps.
 
-Run the full repository checks in GitHub Actions before merging.
+## Local development
+
+The repository's local development command remains `npm run dev`. It starts the frontend on port 5173, the Node API on port 5000 and PostgreSQL on port 5432 through the development stack. The local stack is not the same thing as the static production deployment described above.
