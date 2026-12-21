@@ -16,6 +16,12 @@ try {
   await page.route('https://mock.boatswain.test/functions/v1/boatswain-api/**', async route => {
     const pathname = new URL(route.request().url()).pathname;
     const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, OPTIONS' };
+    if (pathname.endsWith('/api/me/farm-world/interactions') && route.request().method() === 'POST') {
+      if (route.request().headers()['authorization'] !== 'Bearer test-farm-session') throw new Error('Farm world interaction did not use the signed-in customer token');
+      const body = route.request().postDataJSON();
+      if (body.animalReference !== 'cow-1' || body.animalType !== 'COW' || body.actionType !== 'FEED') throw new Error('Farm world interaction payload did not identify the selected animal and action');
+      return route.fulfill({ status: 201, contentType: 'application/json', headers, json: { interaction: { id: 'interaction-demo', ...body }, message: 'Your 3D farm-world interaction has been saved to your account history. It does not change operational livestock records.' } });
+    }
     if (pathname.endsWith('/api/estates')) {
       return route.fulfill({ status: 200, contentType: 'application/json', headers, json: { estates: [{ id: 'estate-demo', name: 'Boatswain Demo Estate', slug: 'boatswain-demo', location: 'Ibadan, Oyo State' }] } });
     }
@@ -79,6 +85,10 @@ try {
   if (!(await page.locator('#estateAnimalStatus').innerText()).includes('Cow 1 selected')) throw new Error('Accessible animal selection did not select a cow');
   await page.locator('#estateFeedAnimal').click();
   if (!(await page.locator('#estateAnimalStatus').innerText()).includes('Sign in to save')) throw new Error('Unsigned visitor interaction did not explain account history saving');
+  await page.evaluate(() => { window.BoatswainGetAccessToken = () => 'test-farm-session'; });
+  await page.locator('#estateFeedAnimal').click();
+  await page.waitForFunction(() => document.getElementById('estateAnimalStatus')?.textContent.includes('saved to your 3D world history'));
+  if (!(await page.locator('#estateAnimalStatus').innerText()).includes('does not change real livestock records')) throw new Error('Saved virtual interaction did not disclose operational farm-record boundary');
   if (!(await page.locator('#estateStageLabel').innerText()).includes('Homes & farm community')) throw new Error('Farm view did not activate the farm/community scene stage');
   await page.locator('#estateTour').click();
   if (!(await page.locator('#estateTour').innerText()).includes('Stop guided tour')) throw new Error('Guided tour did not start');
