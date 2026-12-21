@@ -11,3 +11,6 @@ coverage/
 
 # Generated static-site artifact for cloud deployment
 deploy/public/
+
+# Generated Capacitor web bundle
+android/www/
