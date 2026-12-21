@@ -195,12 +195,26 @@ if (mount) {
     const info=mesh.userData;
     if(animalStatus)animalStatus.textContent=info.animalName+' selected · '+info.animalType+' · Choose Feed or Water to perform a local care action.';
   }
-  function careForAnimal(action){
+  async function careForAnimal(action){
     if(!activeAnimal){if(animalStatus)animalStatus.textContent='Select an animal in the 3D farm first.';return;}
-    activeAnimal.userData[action+'Count']=(activeAnimal.userData[action+'Count']||0)+1;
-    activeAnimal.material.emissive=new THREE.Color(action==='feed'?'#567b36':'#397d99');
-    activeAnimal.material.emissiveIntensity=.28;
-    if(animalStatus)animalStatus.textContent=activeAnimal.userData.animalName+' · '+(action==='feed'?'Fed':'Water provided')+' · '+action+' actions: '+activeAnimal.userData[action+'Count']+'. Demo state only; no stock or health record has been changed.';
+    const animal=activeAnimal,info=animal.userData;
+    info[action+'Count']=(info[action+'Count']||0)+1;
+    animal.material.emissive=new THREE.Color(action==='feed'?'#567b36':'#397d99');
+    animal.material.emissiveIntensity=.28;
+    const token=window.BoatswainGetAccessToken?.();
+    if(!token){
+      if(animalStatus)animalStatus.textContent=info.animalName+' · '+(action==='feed'?'Fed':'Water provided')+' in this visit. Sign in to save this interaction to your account; this does not update operational farm records.';
+      return;
+    }
+    if(animalStatus)animalStatus.textContent='Saving '+action+' interaction for '+info.animalName+'…';
+    try{
+      const response=await fetch(apiBase+'/api/me/farm-world/interactions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({animalReference:info.animalId,animalType:info.animalType.toUpperCase(),actionType:action.toUpperCase()})});
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(result.error||'Interaction could not be saved.');
+      if(animalStatus)animalStatus.textContent=info.animalName+' · '+(action==='feed'?'Fed':'Water provided')+' · saved to your 3D world history. This is a virtual interaction and does not change real livestock records.';
+    }catch(error){
+      if(animalStatus)animalStatus.textContent=info.animalName+' · interaction shown in this visit but not saved: '+error.message;
+    }
   }
   function setStartPoint(value){
     if(value==='farm'){avatar.position.set(-22,0,0);setStage(3);setCameraPreset('farm');}
@@ -363,8 +377,8 @@ if (mount) {
     const params=new URLSearchParams({estateId:liveEstate.id||'',estateName:liveEstate.name||'',plotId:selected.userData.id||'',plotCode:selected.userData.code||'',plotSizeSqm:String(selected.userData.sizeSqm||'')});
     window.location.href='./home-designer.html?'+params.toString();
   });
-  document.querySelector('#estateFeedAnimal')?.addEventListener('click',()=>careForAnimal('feed'));
-  document.querySelector('#estateWaterAnimal')?.addEventListener('click',()=>careForAnimal('water'));
+  document.querySelector('#estateFeedAnimal')?.addEventListener('click',()=>{void careForAnimal('feed')});
+  document.querySelector('#estateWaterAnimal')?.addEventListener('click',()=>{void careForAnimal('water')});
   document.querySelectorAll('[data-avatar-move]').forEach(button=>{const key=button.dataset.avatarMove;button.addEventListener('pointerdown',e=>{e.preventDefault();movementKeys.add(key);button.setPointerCapture?.(e.pointerId)});['pointerup','pointercancel','lostpointercapture','pointerleave'].forEach(type=>button.addEventListener(type,()=>movementKeys.delete(key)));});
   window.addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key)&&avatarWalking){movementKeys.add(key);e.preventDefault();}});
   window.addEventListener('keyup',e=>movementKeys.delete(e.key.toLowerCase()));
