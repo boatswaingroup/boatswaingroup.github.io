@@ -52,7 +52,7 @@ async function customerFor(userId: string) {
   return data;
 }
 async function ownedProject(projectId: string, customerId: string) {
-  const { data, error } = await db.from("DesignProject").select("*")
+  const { data, error } = await db.from("DesignProject").select('*,estate:Estate(name),plot:Plot(plotCode,sizeSqm)')
     .eq("id", projectId).eq("customerId", customerId).maybeSingle();
   if (error) throw error;
   return data;
@@ -308,7 +308,7 @@ Deno.serve(async (req: Request) => {
     }
     if (req.method === "GET" && path === "/api/me/design-projects") {
       const { data, error } = await db.from("DesignProject")
-        .select('id,title,description,status,estateId,plotId,createdAt,updatedAt,versions:DesignVersion(id,versionNumber,createdAt),assets:DesignAsset(id)')
+        .select('id,title,description,status,estateId,plotId,createdAt,updatedAt,estate:Estate(name),plot:Plot(plotCode,sizeSqm),versions:DesignVersion(id,versionNumber,createdAt),assets:DesignAsset(id)')
         .eq("customerId", customer.id).order("updatedAt", { ascending: false });
       if (error) throw error;
       const projects=(data??[]).map((project:any)=>({...project,_count:{versions:project.versions?.length??0,assets:project.assets?.length??0}}));
