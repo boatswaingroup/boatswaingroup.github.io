@@ -19,28 +19,25 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Configure Pages
         uses: actions/configure-pages@v5
-      - name: Prepare public website bundle only
-        shell: bash
+      - name: Build the shared, allow-listed public website
         run: |
-          set -euo pipefail
-          mkdir -p public-site
-          cp index.html public-site/index.html
-          cp home-designer.html public-site/home-designer.html
-          cp farm-world.html public-site/farm-world.html
-          cp architectural-model.js public-site/architectural-model.js
-          mkdir -p public-site/vendor
-          cp vendor/clipper-lib-6.4.2.js public-site/vendor/clipper-lib-6.4.2.js
-          cp 404.html public-site/404.html
-          touch public-site/.nojekyll
-          test ! -e public-site/backend
-          test ! -e public-site/foundation
-          test ! -e public-site/docs
+          node scripts/build-cloud-site.mjs
+          touch deploy/public/.nojekyll
+          test -f deploy/public/assets/estate-experience.js
+          test -f deploy/public/assets/farm-market.js
+          test -f deploy/public/docs/FINANCE_PROVIDER_CREDENTIALS_SETUP.md
+          test ! -e deploy/public/backend
+          test ! -e deploy/public/foundation
       - name: Upload static website
         uses: actions/upload-pages-artifact@v3
         with:
-          path: public-site
+          path: deploy/public
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
