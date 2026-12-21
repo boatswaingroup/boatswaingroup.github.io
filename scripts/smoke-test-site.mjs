@@ -145,7 +145,17 @@ try {
     const pathname = new URL(route.request().url()).pathname;
     const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, OPTIONS' };
     if (pathname.endsWith('/api/estates')) return route.fulfill({ status: 200, contentType: 'application/json', headers, json: { estates: [{ id: 'estate-demo', name: 'Boatswain Demo Estate', slug: 'boatswain-demo', location: 'Ibadan, Oyo State' }] } });
-    if (pathname.endsWith('/api/estates/boatswain-demo/plots')) return route.fulfill({ status: 200, contentType: 'application/json', headers, json: { estate: { id: 'estate-demo', name: 'Boatswain Demo Estate', slug: 'boatswain-demo' }, plots: [{ id: 'plot-demo-001', plotCode: 'A-001', sizeSqm: 300, priceKobo: '350000000', status: 'AVAILABLE' }] } });
+    if (pathname.endsWith('/api/estates/boatswain-demo/plots')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers,
+        json: {
+          estate: { id: 'estate-demo', name: 'Boatswain Demo Estate', slug: 'boatswain-demo' },
+          plots: [{ id: 'plot-demo-001', plotCode: 'A-001', sizeSqm: 300, priceKobo: '350000000', status: 'AVAILABLE' }]
+        }
+      });
+    }
     return route.fulfill({ status: 404, contentType: 'application/json', headers, json: { error: 'Unexpected mobile mock API path: ' + pathname } });
   });
   await mobilePage.goto(pathToFileURL(path.resolve('index.html')).href);
