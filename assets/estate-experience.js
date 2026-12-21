@@ -28,12 +28,18 @@ if (mount) {
   ground.rotation.x = -Math.PI/2; ground.position.y = -0.08; ground.receiveShadow = true; scene.add(ground);
   const road = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 48), new THREE.MeshStandardMaterial({color:'#c5b99c'}));
   road.rotation.x=-Math.PI/2; road.position.set(0,0.01,0); scene.add(road);
+  const farmAccessRoad=new THREE.Mesh(new THREE.PlaneGeometry(29,3.2),new THREE.MeshStandardMaterial({color:'#b8ad91',roughness:1}));
+  farmAccessRoad.rotation.x=-Math.PI/2;farmAccessRoad.position.set(-14.2,.012,0);scene.add(farmAccessRoad);
+  const footpath=new THREE.Mesh(new THREE.PlaneGeometry(2.1,45),new THREE.MeshStandardMaterial({color:'#d8cfb8',roughness:1}));
+  footpath.rotation.x=-Math.PI/2;footpath.position.set(4.1,.014,0);scene.add(footpath);
+  const streetLights=new THREE.Group();scene.add(streetLights);
+  for(let i=0;i<6;i++){const z=-20+i*8;const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,3.2,7),new THREE.MeshStandardMaterial({color:'#344c42',metalness:.35,roughness:.6}));pole.position.set(3.05,1.6,z);streetLights.add(pole);const lamp=new THREE.Mesh(new THREE.SphereGeometry(.22,8,6),new THREE.MeshStandardMaterial({color:'#ffe5a1',emissive:'#d8a94d',emissiveIntensity:.45}));lamp.position.set(3.05,3.2,z);streetLights.add(lamp);}
   const plots = [];
   const plotGroup = new THREE.Group(); scene.add(plotGroup);
   const colors = {available:'#e8d9a5', selected:'#e0a83f', reserved:'#d98e76', allocated:'#87a9a0'};
   const plotMaterial = new THREE.MeshStandardMaterial({color:colors.available, roughness:.85});
   for(let row=0;row<5;row++) for(let col=0;col<6;col++) {
-    if(col===2 && row!==2) continue;
+    if(col===2) continue; // Keep the central service road clear in every row.
     const x=(col-2.5)*4.2, z=(row-2)*4.0;
     const mesh=new THREE.Mesh(new THREE.BoxGeometry(3.75,.22,3.55),plotMaterial.clone());
     mesh.position.set(x,.08,z); mesh.castShadow=true;mesh.receiveShadow=true;
@@ -64,6 +70,23 @@ if (mount) {
   }
   // Farm zone: crop rows, a pond, and simple low-poly livestock markers.
   const farm=new THREE.Group();farm.position.set(-22,0,0);scene.add(farm);
+  // A clearly defined farm compound, service barn and perimeter fencing.
+  const fenceMat=new THREE.MeshStandardMaterial({color:'#76583d',roughness:1});
+  for(let side=0;side<4;side++)for(let i=0;i<=10;i++){
+    const t=-1+i*.2;let x,z;
+    if(side===0){x=t*8;z=-8;}else if(side===1){x=t*8;z=9;}else if(side===2){x=-8;z=t*8.5+.5;}else{x=8;z=t*8.5+.5;}
+    const post=new THREE.Mesh(new THREE.BoxGeometry(.16,1.05,.16),fenceMat);post.position.set(x,.52,z);farm.add(post);
+  }
+  for(const z of [-8,9]){const rail=new THREE.Mesh(new THREE.BoxGeometry(16,.12,.12),fenceMat);rail.position.set(0,.72,z);farm.add(rail);}
+  for(const x of [-8,8]){const rail=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,17),fenceMat);rail.position.set(x,.72,.5);farm.add(rail);}
+  const barn=new THREE.Group();barn.position.set(-5.4,0,-5.5);farm.add(barn);
+  const barnBody=new THREE.Mesh(new THREE.BoxGeometry(4.4,2.5,3.4),new THREE.MeshStandardMaterial({color:'#a65f3f',roughness:.95}));barnBody.position.y=1.25;barnBody.castShadow=true;barn.add(barnBody);
+  const barnRoof=new THREE.Mesh(new THREE.ConeGeometry(3.1,1.25,4),new THREE.MeshStandardMaterial({color:'#5c4438',roughness:.9}));barnRoof.position.y=3.05;barnRoof.rotation.y=Math.PI/4;barn.add(barnRoof);
+  const barnDoor=new THREE.Mesh(new THREE.BoxGeometry(1.35,1.9,.09),new THREE.MeshStandardMaterial({color:'#513b2e'}));barnDoor.position.set(0,.95,1.75);barn.add(barnDoor);
+  const windmill=new THREE.Group();windmill.position.set(8.2,4.3,-7);farm.add(windmill);
+  const windHub=new THREE.Mesh(new THREE.SphereGeometry(.22,8,6),new THREE.MeshStandardMaterial({color:'#d7c49b'}));windmill.add(windHub);
+  for(let blade=0;blade<4;blade++){const vane=new THREE.Mesh(new THREE.BoxGeometry(.16,2.1,.09),new THREE.MeshStandardMaterial({color:'#e8e1cc'}));vane.position.y=1.05;vane.rotation.z=blade*Math.PI/2;windmill.add(vane);}
+
   for(let r=0;r<7;r++)for(let c=0;c<5;c++){
     const crop=new THREE.Mesh(new THREE.ConeGeometry(.22,.95,5),new THREE.MeshStandardMaterial({color:r%2?'#5d8b48':'#779c4f'}));
     crop.position.set(c*.85,.48,r*1.35-4);crop.rotation.z=(c%2)*.12;farm.add(crop);
@@ -160,6 +183,7 @@ if (mount) {
   function resize(){const w=mount.clientWidth||800,h=mount.clientHeight||470;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
   new ResizeObserver(resize).observe(mount);resize();
   renderer.setAnimationLoop(()=>{
+    windmill.rotation.z-=.012;
     const target=new THREE.Vector3(0,0,0);
     if(!renderer.xr.isPresenting){
       cameraTarget.lerp(cameraGoal,.085);orbit+=(orbitGoal-orbit)*.085;tilt+=(tiltGoal-tilt)*.085;distance+=(distanceGoal-distance)*.085;
