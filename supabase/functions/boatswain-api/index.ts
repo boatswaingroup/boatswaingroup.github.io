@@ -422,7 +422,7 @@ Deno.serve(async (req: Request) => {
       if(error)throw error;
       return response({fundings:data??[],total:count??0,limit,offset},200,origin);
     }
-    const financeReviewMatch=path.match(/^\\/api\\/staff\\/finance\\/fundings\\/([^/]+)\\/reviews$/);
+    const financeReviewMatch=path.match(/^\/api\/staff\/finance\/fundings\/([^/]+)\/reviews$/);
     if(req.method==="GET"&&financeReviewMatch){
       const fundingId=decodeURIComponent(financeReviewMatch[1]);
       const {data,error}=await db.from("FinanceFundingReview")
