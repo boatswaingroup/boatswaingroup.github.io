@@ -398,8 +398,55 @@ Deno.serve(async (req: Request) => {
     }
     const staffRoute = path.startsWith("/api/staff/");
     const activeStaff=customer?.accountStatus==="ACTIVE"&&["ADMIN","SALES","FINANCE"].includes(customer?.role);
-    if (staffRoute && (!activeStaff || (path !== "/api/staff/enquiries" && customer?.role !== "ADMIN"))) {
-      return fail("An active authorized staff account is required",403,origin);
+    const financeStaffRoute=path.startsWith("/api/staff/finance/");
+    const salesEnquiryRoute=path==="/api/staff/enquiries"&&req.method==="GET";
+    if (staffRoute && (!activeStaff || (customer?.role!=="ADMIN" && !(customer?.role==="FINANCE"&&financeStaffRoute) && !(customer?.role==="SALES"&&salesEnquiryRoute)))) {
+      return fail("An active authorized staff account with the required department permission is required",403,origin);
+    }
+    if(req.method==="GET"&&path==="/api/staff/finance/summary"){
+      const {data,error}=await db.rpc("get_finance_funding_summary");
+      if(error)throw error;
+      return response({summary:data??{}},200,origin);
+    }
+    if(req.method==="GET"&&path==="/api/staff/finance/fundings"){
+      const status=url.searchParams.get("status");
+      const allowedStatuses=["RECEIVED","SETTLED","REJECTED","REVERSED"];
+      if(status&&!allowedStatuses.includes(status))return fail("Invalid funding status filter",400,origin);
+      const limit=Math.min(100,Math.max(1,Number(url.searchParams.get("limit")??25)||25));
+      const offset=Math.max(0,Number(url.searchParams.get("offset")??0)||0);
+      const query=db.from("WalletFunding")
+        .select('id,provider,providerTransactionId,amountKobo,currency,status,settledAt,createdAt,customer:Customer(id,fullName,email,phone),virtualAccount:VirtualAccount(id,accountName,bankName,accountNumber,status)',{count:"exact"})
+        .order("createdAt",{ascending:false}).range(offset,offset+limit-1);
+      if(status)query.eq("status",status);
+      const {data,error,count}=await query;
+      if(error)throw error;
+      return response({fundings:data??[],total:count??0,limit,offset},200,origin);
+    }
+    const financeReviewMatch=path.match(/^\\/api\\/staff\\/finance\\/fundings\\/([^/]+)\\/reviews$/);
+    if(req.method==="GET"&&financeReviewMatch){
+      const fundingId=decodeURIComponent(financeReviewMatch[1]);
+      const {data,error}=await db.from("FinanceFundingReview")
+        .select('id,disposition,reason,externalReference,createdAt,reviewer:Customer(fullName,email)')
+        .eq("walletFundingId",fundingId).order("createdAt",{ascending:false}).limit(100);
+      if(error)throw error;
+      return response({reviews:data??[]},200,origin);
+    }
+    if(req.method==="POST"&&financeReviewMatch){
+      const fundingId=decodeURIComponent(financeReviewMatch[1]),body=await readJson(req);
+      if(!validId(fundingId))return fail("Invalid funding record identifier",400,origin);
+      if(!body||!["MATCHED","INVESTIGATING","ESCALATED"].includes(body.disposition)||typeof body.reason!=="string"||body.reason.trim().length<5||body.reason.length>1000)
+        return fail("Choose MATCHED, INVESTIGATING or ESCALATED and provide a review reason of 5–1000 characters",400,origin);
+      const externalReference=body.externalReference===undefined||body.externalReference===null?"":String(body.externalReference).trim();
+      if(externalReference.length>160)return fail("External reference must be 160 characters or fewer",400,origin);
+      const {data:funding,error:fundingError}=await db.from("WalletFunding").select("id").eq("id",fundingId).maybeSingle();
+      if(fundingError)throw fundingError;
+      if(!funding)return fail("Funding record not found",404,origin);
+      const {data,error}=await db.from("FinanceFundingReview").insert({
+        id:crypto.randomUUID(),walletFundingId:fundingId,reviewedByCustomerId:customer.id,
+        disposition:body.disposition,reason:body.reason.trim(),externalReference:externalReference||null
+      }).select("id,disposition,reason,externalReference,createdAt").single();
+      if(error)throw error;
+      return response({review:data,ledgerChanged:false,message:"Finance review recorded. Wallet balances change only after trusted provider verification and settlement."},201,origin);
     }
     if (req.method === "GET" && path === "/api/staff/customers") {
       const {data,error}=await db.from("Customer").select('id,"fullName",email,phone,role,"accountStatus","createdAt"')
