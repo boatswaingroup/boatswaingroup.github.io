@@ -1,6 +1,6 @@
 # Boatswain Group — one-click cloud deployment
 
-This repository has a shared, allow-listed static-site build and deployment manifests for Render, Netlify and Vercel. All three providers publish the same tested artifact from `deploy/public`.
+This repository has a shared, allow-listed static-site build and deployment manifests for Render, Netlify and Vercel, plus a GitHub Pages Actions workflow. All three providers publish the same tested artifact from `deploy/public`.
 
 ## What gets deployed
 
@@ -19,6 +19,13 @@ The live customer website currently uses the configured Boatswain Supabase proje
 The Node/Prisma API and PostgreSQL setup in `backend/` remains available for local development and automated tests. It is not provisioned as a second production API/database by these static-site manifests because the current browser application does not authenticate against that API. Provisioning a duplicate backend would create disconnected customer records and unnecessary infrastructure. A future migration must explicitly unify identity, data, authorization, payments, webhooks and storage before switching the production API.
 
 No bank, virtual-account, payout or live livestock-market provider is provisioned by this deployment. Those integrations remain disabled until Boatswain completes provider onboarding, adds credentials to the server-side Supabase Secrets vault and passes sandbox reconciliation tests. SMTP password-reset delivery also requires secure server-side configuration.
+
+## Deploy to GitHub Pages
+
+1. Merge the deployment changes into `main`.
+2. In the GitHub repository, open **Settings → Pages** and set the build/deployment source to **GitHub Actions** if it is not already selected.
+3. The `.github/workflows/pages.yml` workflow builds the same allow-listed `deploy/public` artifact and deploys it automatically on pushes to `main`.
+4. Open the Pages URL shown in the workflow run and verify the estate 3D assets, Farm World and Home Designer.
 
 ## Deploy to Render
 
