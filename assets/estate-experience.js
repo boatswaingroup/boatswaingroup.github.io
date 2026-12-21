@@ -240,6 +240,11 @@ if (mount) {
   const hairMat=new THREE.MeshStandardMaterial({color:'#30251f',roughness:1});
   const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.28,.68,4,8),shirtMat);torso.position.y=1.22;torso.castShadow=true;avatar.add(torso);
   const head=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),skinMat);head.position.y=1.92;head.castShadow=true;avatar.add(head);
+  const eyeWhite=new THREE.MeshStandardMaterial({color:'#fffaf0',roughness:.55}),eyeDark=new THREE.MeshStandardMaterial({color:'#28231f',roughness:.45});
+  for(const side of [-1,1]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.038,8,6),eyeWhite);eye.position.set(side*.075,.025,.19);head.add(eye);const pupil=new THREE.Mesh(new THREE.SphereGeometry(.018,7,5),eyeDark);pupil.position.set(side*.075,.025,.222);head.add(pupil);}
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(.035,7,5),skinMat);nose.scale.set(.8,1.25,.8);nose.position.set(0,-.045,.205);head.add(nose);
+  const builderHelmet=new THREE.Mesh(new THREE.SphereGeometry(.255,12,7,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:'#e6b63e',roughness:.65}));builderHelmet.position.y=2.08;builderHelmet.visible=false;avatar.add(builderHelmet);
+  const farmerHat=new THREE.Mesh(new THREE.CylinderGeometry(.31,.34,.07,12),new THREE.MeshStandardMaterial({color:'#8a6a42',roughness:1}));farmerHat.position.y=2.12;farmerHat.visible=false;avatar.add(farmerHat);
   const hair=new THREE.Mesh(new THREE.SphereGeometry(.225,12,8,0,Math.PI*2,0,Math.PI*.55),hairMat);hair.position.y=2.02;avatar.add(hair);
   const armPivots=[],legPivots=[];
   for(const side of [-1,1]){
@@ -249,7 +254,7 @@ if (mount) {
   const shoes=new THREE.Mesh(new THREE.BoxGeometry(.48,.12,.34),new THREE.MeshStandardMaterial({color:'#302d29'}));shoes.position.set(0,.08,.04);avatar.add(shoes);
   avatar.position.set(2,0,18);scene.add(avatar);
   const avatarRoles={resident:{shirt:'#315c48',trousers:'#34424a'},builder:{shirt:'#d49a38',trousers:'#4c5154'},farmer:{shirt:'#567d3e',trousers:'#6a4933'}};
-  function setAvatarRole(role){const style=avatarRoles[role]||avatarRoles.resident;shirtMat.color.set(style.shirt);trouserMat.color.set(style.trousers);}
+  function setAvatarRole(role){const style=avatarRoles[role]||avatarRoles.resident;shirtMat.color.set(style.shirt);trouserMat.color.set(style.trousers);builderHelmet.visible=role==='builder';farmerHat.visible=role==='farmer';}
   function setAvatarSkin(tone){const tones={warm:'#a96f4e',deep:'#70432f',light:'#d7a47d',golden:'#bd875e'};skinMat.color.set(tones[tone]||tones.warm);}
   function setAvatarBuild(build){const options={slim:{torsoX:.84,torsoZ:.9,shoulder:.29,stance:.12},average:{torsoX:1,torsoZ:1,shoulder:.34,stance:.14},athletic:{torsoX:1.2,torsoZ:1.12,shoulder:.39,stance:.16}};const style=options[build]||options.average;torso.scale.set(style.torsoX,1,style.torsoZ);armPivots.forEach((arm,index)=>{arm.position.x=(index===0?-1:1)*style.shoulder});legPivots.forEach((leg,index)=>{leg.position.x=(index===0?-1:1)*style.stance});}
   function setAvatarHair(style){hair.visible=style!=='bald';hair.scale.set(1,style==='long'?1.45:style==='short'?.82:1,1);}
