@@ -107,16 +107,32 @@ CREATE TABLE public."FarmCareCost" (
 CREATE VIEW public."FarmInventoryBalance" AS
 SELECT a."id" AS "assetId", a."code", a."displayName", a."category", a."unit",
        COALESCE(sum(m."quantityDelta"),0)::numeric(18,3) AS "onHandQuantity",
-       CASE WHEN sum(CASE WHEN m."quantityDelta" > 0 THEN m."quantityDelta" ELSE 0 END) > 0
-         THEN round(
-           sum(CASE WHEN m."quantityDelta" > 0 THEN m."quantityDelta" * m."unitCostKobo" ELSE 0 END)
-           / NULLIF(sum(CASE WHEN m."quantityDelta" > 0 THEN m."quantityDelta" ELSE 0 END),0)
-         )::bigint
+       CASE WHEN COALESCE(sum(m."quantityDelta"),0) > 0
+         THEN round(sum(m."quantityDelta" * m."unitCostKobo") / NULLIF(sum(m."quantityDelta"),0))::bigint
          ELSE NULL END AS "weightedAcquisitionCostKobo",
        max(m."createdAt") AS "lastMovementAt"
 FROM public."FarmAsset" a
 LEFT JOIN public."FarmInventoryMovement" m ON m."assetId"=a."id"
 GROUP BY a."id",a."code",a."displayName",a."category",a."unit";
+
+CREATE FUNCTION public.enforce_farm_nonnegative_balance()
+RETURNS trigger LANGUAGE plpgsql AS $
+DECLARE current_quantity numeric(18,3);
+BEGIN
+  -- Serialize movements per asset so two concurrent sales cannot oversell stock.
+  PERFORM 1 FROM public."FarmAsset" WHERE "id"=NEW."assetId" FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Farm asset does not exist'; END IF;
+  SELECT COALESCE(sum("quantityDelta"),0) INTO current_quantity
+  FROM public."FarmInventoryMovement" WHERE "assetId"=NEW."assetId";
+  IF current_quantity + NEW."quantityDelta" < 0 THEN
+    RAISE EXCEPTION 'Farm movement would make stock negative for asset %',NEW."assetId";
+  END IF;
+  RETURN NEW;
+END;
+$;
+CREATE TRIGGER "FarmInventoryMovement_nonnegative"
+BEFORE INSERT ON public."FarmInventoryMovement"
+FOR EACH ROW EXECUTE FUNCTION public.enforce_farm_nonnegative_balance();
 
 CREATE FUNCTION public.prevent_farm_ledger_mutation()
 RETURNS trigger LANGUAGE plpgsql AS $$
