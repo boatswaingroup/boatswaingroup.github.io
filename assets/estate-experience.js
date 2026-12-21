@@ -85,7 +85,7 @@ if (mount) {
   const barnDoor=new THREE.Mesh(new THREE.BoxGeometry(1.35,1.9,.09),new THREE.MeshStandardMaterial({color:'#513b2e'}));barnDoor.position.set(0,.95,1.75);barn.add(barnDoor);
   const windmill=new THREE.Group();windmill.position.set(8.2,4.3,-7);farm.add(windmill);
   const windHub=new THREE.Mesh(new THREE.SphereGeometry(.22,8,6),new THREE.MeshStandardMaterial({color:'#d7c49b'}));windmill.add(windHub);
-  for(let blade=0;blade<4;blade++){const vane=new THREE.Mesh(new THREE.BoxGeometry(.16,2.1,.09),new THREE.MeshStandardMaterial({color:'#e8e1cc'}));vane.position.y=1.05;vane.rotation.z=blade*Math.PI/2;windmill.add(vane);}
+  for(let blade=0;blade<4;blade++){const angle=blade*Math.PI/2;const vane=new THREE.Mesh(new THREE.BoxGeometry(.16,2.1,.09),new THREE.MeshStandardMaterial({color:'#e8e1cc'}));vane.position.set(Math.sin(angle)*1.05,Math.cos(angle)*1.05,0);vane.rotation.z=-angle;windmill.add(vane);}
 
   for(let r=0;r<7;r++)for(let c=0;c<5;c++){
     const crop=new THREE.Mesh(new THREE.ConeGeometry(.22,.95,5),new THREE.MeshStandardMaterial({color:r%2?'#5d8b48':'#779c4f'}));
