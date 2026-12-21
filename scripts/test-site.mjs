@@ -17,6 +17,7 @@ assert.ok(financeMigration.includes('get_finance_funding_summary'), 'Finance sum
 assert.ok(!financeMigration.includes('INSERT INTO public."LedgerEntry"'), 'Finance review migration must never create wallet ledger credits');
 assert.ok(financeApi.includes('customer?.role==="FINANCE"&&financeStaffRoute'), 'Finance role must be explicitly scoped to finance routes');
 assert.ok(financeApi.includes('ledgerChanged:false'), 'Finance review endpoint must explicitly avoid changing wallet balances');
+assert.ok(financeApi.includes('Number.isSafeInteger(requestedOffset)'), 'Finance funding pagination must reject invalid offsets');
 assert.ok(financeApi.includes('Wallet balances change only after trusted provider verification'), 'Finance review responses must explain the provider verification boundary');
 assert.ok(walletMigration.includes('get_customer_wallet_balance'), 'Wallet balance must be aggregated over the complete ledger');
 assert.ok(walletMigration.includes('TO service_role'), 'Only the trusted server role may execute the full-ledger wallet balance function');
