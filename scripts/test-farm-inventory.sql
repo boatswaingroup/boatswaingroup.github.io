@@ -32,6 +32,14 @@ BEGIN
   IF (SELECT count(*) FROM public."FarmOrderLine" WHERE "orderId"='farm-order-1') <> 2 THEN
     RAISE EXCEPTION 'Additional purchases must remain separate order lines';
   END IF;
+  BEGIN
+    INSERT INTO public."FarmInventoryMovement"
+      ("id","assetId","movementType","quantityDelta","unitCostKobo","reference")
+    VALUES ('farm-oversell','farm-chicken','SALE',-24,260000,'farm-ref-oversell');
+    RAISE EXCEPTION 'Overselling inventory unexpectedly succeeded';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE 'Farm movement would make stock negative%' THEN RAISE; END IF;
+  END;
   IF has_table_privilege('anon','public."FarmInventoryMovement"','SELECT')
      OR has_table_privilege('authenticated','public."FarmOrder"','INSERT')
      OR NOT has_table_privilege('service_role','public."FarmInventoryMovement"','INSERT') THEN
