@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const output = path.join(root, 'deploy', 'public');
-const pages = ['index.html', 'farm-world.html', 'home-designer.html'];
+const pages = ['index.html', 'farm-world.html', 'home-designer.html', '404.html'];
 const rootAssets = ['architectural-model.js'];
 const assetFiles = ['estate-experience.js', 'farm-market.js'];
 const vendorFiles = ['clipper-lib-6.4.2.js'];
