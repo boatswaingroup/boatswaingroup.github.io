@@ -158,10 +158,12 @@ describe('Boatswain Property API', () => {
   });
 
   it('stores versioned design projects per customer and creates an indicative estimate', async () => {
-    const body = { title: 'Test family home', description: 'A concept design', document: { schemaVersion: 3, level: 'Ground floor', gridMetres: 1, items: [{ type: 'wall', id: 'ground-wall', x: 1, y: 1, x2: 4, y2: 1 }], floors: { 'Ground floor': [{ type: 'wall', id: 'ground-wall', x: 1, y: 1, x2: 4, y2: 1 }], 'First floor': [{ type: 'wall', id: 'first-wall', x: 1, y: 1, x2: 4, y2: 1 }, { type: 'stairwell', id: 'first-stair-void', x: 2, y: 2, x2: 3, y2: 6 }] }, architecture: { schemaVersion: 2, levels: { 'Ground floor': { metrics: { grossFloorAreaSqm: 100, voidAreaSqm: 0 } }, 'First floor': { metrics: { grossFloorAreaSqm: 100, voidAreaSqm: 4 } } } } } };
+    const body = { title: 'Test family home', description: 'A concept design', estateId, plotId, document: { schemaVersion: 3, level: 'Ground floor', gridMetres: 1, items: [{ type: 'wall', id: 'ground-wall', x: 1, y: 1, x2: 4, y2: 1 }], floors: { 'Ground floor': [{ type: 'wall', id: 'ground-wall', x: 1, y: 1, x2: 4, y2: 1 }], 'First floor': [{ type: 'wall', id: 'first-wall', x: 1, y: 1, x2: 4, y2: 1 }, { type: 'stairwell', id: 'first-stair-void', x: 2, y: 2, x2: 3, y2: 6 }] }, architecture: { schemaVersion: 2, levels: { 'Ground floor': { metrics: { grossFloorAreaSqm: 100, voidAreaSqm: 0 } }, 'First floor': { metrics: { grossFloorAreaSqm: 100, voidAreaSqm: 4 } } } } } };
     expect((await request(app).post('/api/me/design-projects').send(body)).status).toBe(401);
     const created = await request(app).post('/api/me/design-projects').set('Authorization', `Bearer ${customerToken}`).send(body);
     expect(created.status).toBe(201);
+    expect(created.body.project.estateId).toBe(estateId);
+    expect(created.body.project.plotId).toBe(plotId);
     const id = created.body.project.id as string;
     const glbFixture = Buffer.alloc(12); glbFixture.write('glTF', 0, 'ascii'); glbFixture.writeUInt32LE(2, 4); glbFixture.writeUInt32LE(12, 8);
     const uploadedAsset = await request(app).post(`/api/me/design-projects/${id}/assets`).set('Authorization', `Bearer ${customerToken}`).set('Content-Type', 'model/gltf-binary').set('X-Asset-Filename', 'family-home.glb').send(glbFixture);
@@ -194,6 +196,8 @@ describe('Boatswain Property API', () => {
     const crossProjectAsset = await request(app).put(`/api/me/design-projects/${separateProject.body.project.id}`).set('Authorization', `Bearer ${customerToken}`).send({ ...body, document: { ...body.document, assetRefs: [{ id: uploadedAsset.body.asset.id }] } });
     expect(crossProjectAsset.status).toBe(400);
     expect((await request(app).put(`/api/me/design-projects/${id}`).set('Authorization', `Bearer ${secondCustomerToken}`).send(body)).status).toBe(404);
+    const mismatchedLocation = await request(app).post('/api/me/design-projects').set('Authorization', `Bearer ${customerToken}`).send({ ...body, estateId: 'ckzzzzzzzzzzzzzzzzzzzzzz' });
+    expect(mismatchedLocation.status).toBe(400);
     const estimate = await request(app).post(`/api/me/design-projects/${id}/estimates`).set('Authorization', `Bearer ${customerToken}`)
       .send({ floorAreaSqm: 120, rateNairaPerSqm: 250000, contingencyPercent: 10, assumptions: { source: 'customer-entered scenario' } });
     expect(estimate.status).toBe(201);
@@ -205,6 +209,8 @@ describe('Boatswain Property API', () => {
     expect(decimalEstimate.body.estimate.baseAmountKobo).toBe('3012500000');
     expect(decimalEstimate.body.estimate.totalEstimateKobo).toBe('3313750000');
     const loaded = await request(app).get(`/api/me/design-projects/${id}`).set('Authorization', `Bearer ${customerToken}`);
+    expect(loaded.body.project.estateId).toBe(estateId);
+    expect(loaded.body.project.plotId).toBe(plotId);
     expect(loaded.body.project.versions).toHaveLength(2);
     expect(loaded.body.project.versions[0].document.floors['First floor'][1].type).toBe('stairwell');
     expect(loaded.body.project.versions[0].document.assetRefs[0].id).toBe(uploadedAsset.body.asset.id);
