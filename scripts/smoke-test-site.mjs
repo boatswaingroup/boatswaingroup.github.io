@@ -5,6 +5,7 @@ import path from 'node:path';
 const browser = await chromium.launch({ headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--disable-dev-shm-usage'] });
 try {
   const page = await browser.newPage();
+  const browserDiagnostics=[];page.on('pageerror',error=>browserDiagnostics.push('pageerror: '+error.message));page.on('console',message=>{if(message.type()==='error')browserDiagnostics.push('console: '+message.text())});
   await page.addInitScript(() => {
     window.open = (url) => { window.__boatswainOpenedUrl = String(url); return null; };
     const originalQuerySelector = Document.prototype.querySelector;
@@ -59,7 +60,7 @@ try {
   if (!(await page.locator('#estateLandscapeMode').count())) throw new Error('Landscape workspace control is missing');
   if (!(await page.locator('#estateLandscapeHint').count())) throw new Error('Landscape workspace guidance is missing');
   for (const id of ['estateStartPoint','estateAvatarRole','estateAvatarSkin','estateAvatarBuild','estateAvatarHair','estateWalkToggle','estateDesignHome','estateFeedAnimal','estateWaterAnimal','estateInspectAnimal','estatePetAnimal','estateLoadCareHistory','estateCareHistory','estateAnimalStatus','estateAnimalPicker','estateDistrictSelect','estateExploreDistrict','estateMasterplanOverview','estateDistrictStatus']) if (!(await page.locator('#'+id).count())) throw new Error('Estate visitor/home/farm interaction control is missing: '+id);
-  await page.locator('#estate3dCanvas canvas').waitFor({ state: 'visible', timeout: 20000 });
+  try{await page.locator('#estate3dCanvas canvas').waitFor({ state: 'visible', timeout: 20000 });}catch(error){throw new Error('3D canvas did not initialize. Mount text: '+await page.locator('#estate3dCanvas').innerText()+'; browser diagnostics: '+browserDiagnostics.join(' | ')+'; original: '+error.message)}
   await page.waitForFunction(() => document.getElementById('estateModelEstate')?.value === 'boatswain-demo');
   if (await page.locator('#estateModelEstate').isDisabled()) throw new Error('Published estate selector did not load live estate records');
   await page.locator('#estateModelPlot').selectOption('plot-demo-001');
