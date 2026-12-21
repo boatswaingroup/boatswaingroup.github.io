@@ -4,7 +4,6 @@ services:
   - type: web
     name: boatswain-group-web
     runtime: static
-    region: frankfurt
     buildCommand: node scripts/build-cloud-site.mjs
     staticPublishPath: ./deploy/public
     autoDeployTrigger: checksPass
