@@ -33,10 +33,12 @@ assert.equal(catalogue.status,200,'Public estate catalogue endpoint must be read
 const catalogueBody=await catalogue.json();
 assert.ok(Array.isArray(catalogueBody.estates),'Public estate catalogue must return an estates array');
 
-for(const path of ['/api/me','/api/me/reservations','/api/me/payment-plans','/api/me/wallet','/api/me/virtual-account','/api/me/design-projects','/api/staff/estates','/api/staff/customers','/api/staff/finance/summary','/api/staff/finance/fundings','/api/staff/finance/fundings/test-funding-id/reviews']){
+for(const path of ['/api/me','/api/me/reservations','/api/me/payment-plans','/api/me/wallet','/api/me/virtual-account','/api/me/design-projects','/api/me/farm-world/interactions','/api/staff/estates','/api/staff/customers','/api/staff/finance/summary','/api/staff/finance/fundings','/api/staff/finance/fundings/test-funding-id/reviews']){
   const protectedResponse=await request(path);
   assert.equal(protectedResponse.status,401, path+' must reject unauthenticated access');
 }
+const farmInteractionWrite=await request('/api/me/farm-world/interactions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({animalReference:'cow-1',animalType:'COW',actionType:'FEED'})});
+assert.equal(farmInteractionWrite.status,401,'Farm world interactions must reject unauthenticated writes');
 const financeReviewWrite=await request('/api/staff/finance/fundings/test-funding-id/reviews',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({disposition:'MATCHED',reason:'unauthenticated test'})});
 assert.equal(financeReviewWrite.status,401,'Finance review writes must reject unauthenticated access');
 const authSettingsResponse=await fetch(supabaseUrl+'/auth/v1/settings',{headers:{apikey:publishableKey}});
