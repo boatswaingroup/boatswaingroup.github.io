@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { access, readFile } from 'node:fs/promises';
+import { access, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -17,6 +17,14 @@ const required = [
   'docs/FINANCE_PROVIDER_CREDENTIALS_SETUP.md'
 ];
 for (const file of required) await access(path.join(output, file));
+const authoredGlb = path.join(root, 'assets', '3d', 'boatswain-estate.glb');
+try {
+  const sourceInfo = await stat(authoredGlb);
+  assert.ok(sourceInfo.isFile() && sourceInfo.size >= 1024, 'Authored Blender GLB must be a non-empty binary asset');
+  await access(path.join(output, 'assets', '3d', 'boatswain-estate.glb'));
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+}
 const home = await readFile(path.join(output, 'index.html'), 'utf8');
 assert.match(home, /assets\/estate-experience\.js/);
 assert.match(home, /farm-world\.html/);
