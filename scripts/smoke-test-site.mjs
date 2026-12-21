@@ -5,13 +5,23 @@ import path from 'node:path';
 const browser = await chromium.launch({ headless: true });
 try {
   const page = await browser.newPage();
-  await page.addInitScript(() => { window.open = (url) => { window.__boatswainOpenedUrl = String(url); return null; }; });
+  await page.addInitScript(() => {
+    window.open = (url) => { window.__boatswainOpenedUrl = String(url); return null; };
+    const originalQuerySelector = Document.prototype.querySelector;
+    Document.prototype.querySelector = function (selector) {
+      if (selector === 'meta[name="boatswain-api-url"]') return { content: '' };
+      return originalQuerySelector.call(this, selector);
+    };
+  });
   await page.goto(pathToFileURL(path.resolve('index.html')).href);
   await page.waitForLoadState('domcontentloaded');
   if (!(await page.locator('#estate-experience').count())) throw new Error('Interactive estate experience landing section is missing');
   if (!(await page.locator('#estate3dCanvas').count())) throw new Error('3D estate scene mount is missing');
   if (!(await page.locator('#estateStage').count())) throw new Error('Estate development timeline control is missing');
   if (!(await page.locator('#estateVrButton').count())) throw new Error('VR entry point is missing');
+  if (!(await page.locator('#estateViewFarm').count())) throw new Error('Farm camera preset is missing');
+  if (!(await page.locator('#estateTour').count())) throw new Error('Guided 3D tour control is missing');
+  if (!(await page.locator('#estateFullscreen').count())) throw new Error('3D full-screen control is missing');
   if (await page.locator('#farmMarketAssets .market-asset').count() !== 4) throw new Error('Expected four farm market demo assets');
   if (!(await page.locator('#marketMessage').count())) throw new Error('Paper market order status is missing');
   if (!(await page.locator('#marketCash').innerText()).includes('10,000.00')) throw new Error('Paper market wallet did not initialize');
