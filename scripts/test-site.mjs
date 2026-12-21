@@ -9,6 +9,11 @@ const walletMigration = await fs.readFile(new URL('../supabase/migrations/202612
 const financeMigration = await fs.readFile(new URL('../supabase/migrations/20261221130000_boatswain_finance_funding_reviews.sql', import.meta.url), 'utf8');
 const financeApi = await fs.readFile(new URL('../supabase/functions/boatswain-api/index.ts', import.meta.url), 'utf8');
 const providerSetup = await fs.readFile(new URL('../docs/FINANCE_PROVIDER_CREDENTIALS_SETUP.md', import.meta.url), 'utf8');
+const readinessMatrix = await fs.readFile(new URL('../docs/PRODUCTION_READINESS_MATRIX.md', import.meta.url), 'utf8');
+assert.ok(readinessMatrix.includes('Release rule'), 'Production readiness must be gated by evidence, not prototypes');
+assert.ok(readinessMatrix.includes('Known CI caveat'), 'Known development-stack CI failure and fix must be tracked');
+assert.ok(readinessMatrix.includes('Required farm and livestock controls'), 'Livestock production controls must be documented');
+assert.ok(readinessMatrix.includes('Mandatory finance controls'), 'Finance security controls must be documented');
 assert.ok(providerSetup.includes('Supabase project → Edge Functions → Secrets'), 'Provider credentials must have a documented server-side vault destination');
 assert.ok(providerSetup.includes('BOATSWAIN_PAYMENT_PROVIDER=none'), 'Provider setup must default to no connected provider');
 assert.ok(providerSetup.includes('Non-negotiable settlement rule'), 'Provider setup must document verified settlement requirements');
