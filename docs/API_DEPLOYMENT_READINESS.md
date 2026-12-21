@@ -32,7 +32,8 @@
 - `GET /api/me` — safe customer profile.
 - `GET /api/me/reservations` — the signed-in customer's reservations.
 - `GET /api/me/payment-plans` — payment plans and related ledger entries.
-- `GET /api/me/wallet` — NGN balance calculated from ledger entries.
+- `GET /api/me/wallet` — NGN balance aggregated across the complete immutable ledger; returns the latest 100 entries and indicates whether older entries remain.
+- Customers can print a transaction record for a wallet ledger entry; this is not represented as a bank-issued receipt or tax invoice.
 - `GET /api/me/virtual-account` — shows provider-issued account details only when an account is actually active; otherwise returns a clear unavailable state.
 - `GET/POST /api/me/design-projects` — list and create owned projects.
 - `GET/PUT /api/me/design-projects/:projectId` — load the latest version and save a new version.
