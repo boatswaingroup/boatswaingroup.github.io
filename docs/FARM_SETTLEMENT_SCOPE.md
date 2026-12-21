@@ -95,3 +95,9 @@ Operational rules:
 - Browser roles have no direct access to farm operational tables. Writes must go through authenticated server-side routes with role checks and validation.
 
 This migration establishes the database ledger and CI integration test. It does **not** yet expose live livestock trading, provider-sourced market feeds, supplier payment, customer-owned livestock portfolios or sale proceeds to the wallet. Those require server-side order/settlement workflows, verified market data, permissions and transaction documents before being represented as operational features.
+
+## 3D farm-world interaction history
+
+The 3D estate world can now save a signed-in customer's virtual interactions with demonstration animals (feed, water, inspect and pet) to a private append-only `FarmWorldInteraction` history. The browser sends these events through the authenticated Boatswain API; the database migration grants access only to the service role and does not expose the table directly to browser roles.
+
+These are **virtual-world interactions**, not operational animal-care records. They do not assert that feed was physically delivered, water was supplied, an animal was examined, or that inventory, health, veterinary schedules, staff work or costs changed. Operational care records must remain a separate staff-authorized workflow with evidence and audit controls.
