@@ -44,6 +44,12 @@ jobs:
           node --check assets/farm-market.js
           node scripts/test-site.mjs
           node scripts/test-supabase-api.mjs
+      - name: Test wallet settlement and finance migrations against PostgreSQL
+        env:
+          PGPASSWORD: boatswain-test
+        run: |
+          createdb -h 127.0.0.1 -p 5433 -U boatswain boatswain_finance_test
+          psql -h 127.0.0.1 -p 5433 -U boatswain -d boatswain_finance_test -v ON_ERROR_STOP=1 -f scripts/test-finance-migrations.sql
       - name: Validate and build property API
         working-directory: backend
         env:
