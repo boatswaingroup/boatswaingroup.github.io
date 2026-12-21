@@ -2,6 +2,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 import { VRButton } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/webxr/VRButton.js';
 
 const mount = document.querySelector('#estate3dCanvas');
+const apiBase = document.querySelector('meta[name="boatswain-api-url"]')?.content.trim().replace(/\/$/, '') || '';
 if (mount) {
   try {
   const scene = new THREE.Scene();
@@ -40,15 +41,15 @@ if (mount) {
   for(let i=0;i<6;i++){const z=-20+i*8;const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,3.2,7),new THREE.MeshStandardMaterial({color:'#344c42',metalness:.35,roughness:.6}));pole.position.set(3.05,1.6,z);streetLights.add(pole);const lamp=new THREE.Mesh(new THREE.SphereGeometry(.22,8,6),new THREE.MeshStandardMaterial({color:'#ffe5a1',emissive:'#d8a94d',emissiveIntensity:.45}));lamp.position.set(3.05,3.2,z);streetLights.add(lamp);}
   const plots = [];
   const plotGroup = new THREE.Group(); scene.add(plotGroup);
-  const colors = {available:'#e8d9a5', selected:'#e0a83f', reserved:'#d98e76', allocated:'#87a9a0'};
-  const plotMaterial = new THREE.MeshStandardMaterial({color:colors.available, roughness:.85});
+  const colors = {available:'#e8d9a5', selected:'#e0a83f', reserved:'#d98e76', allocated:'#87a9a0', concept:'#b8c4b4'};
+  const plotMaterial = new THREE.MeshStandardMaterial({color:colors.concept, roughness:.85});
   for(let row=0;row<5;row++) for(let col=0;col<6;col++) {
     if(col===2) continue; // Keep the central service road clear in every row.
     const x=(col-2.5)*4.2, z=(row-2)*4.0;
     const mesh=new THREE.Mesh(new THREE.BoxGeometry(3.75,.22,3.55),plotMaterial.clone());
     mesh.position.set(x,.08,z); mesh.castShadow=true;mesh.receiveShadow=true;
-    mesh.userData={code:`P-${String(row+1).padStart(2,'0')}-${String(col+1).padStart(2,'0')}`, status:(row===0&&col===0)?'reserved':'available'};
-    if(mesh.userData.status==='reserved')mesh.material.color.set(colors.reserved);
+    mesh.userData={code:'MODEL-'+String(row+1).padStart(2,'0')+'-'+String(col+1).padStart(2,'0'), status:'concept', source:'concept'};
+    mesh.material.color.set(colors.concept);
     plotGroup.add(mesh);plots.push(mesh);
     const border=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry),new THREE.LineBasicMaterial({color:'#647d63'}));
     border.position.copy(mesh.position);plotGroup.add(border);
@@ -134,11 +135,81 @@ if (mount) {
   let selected=null, stage=0, dragging=false, dragMoved=false, dragButton=0, lastX=0, lastY=0, orbit=0, tilt=.62, distance=34;
   let cameraTarget=new THREE.Vector3(0,0,0), cameraGoal=new THREE.Vector3(0,0,0), orbitGoal=0, tiltGoal=.62, distanceGoal=34, tourTimer=null, tourIndex=0, pinching=false, pinchDistance=0;
   const detail=document.querySelector('#estatePlotSelection');
+  const inventoryNote=document.querySelector('#estateInventoryNote');
+  const estatePicker=document.querySelector('#estateModelEstate');
+  const plotPicker=document.querySelector('#estateModelPlot');
+  let liveEstate=null,livePlots=[];
+  const formatNaira=kobo=>{const amount=Number(kobo);return Number.isFinite(amount)?new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:2}).format(amount/100):'Price on request';};
   function choose(mesh){
-    if(selected)selected.material.color.set(selected.userData.status==='reserved'?colors.reserved:colors.available);
+    if(selected)selected.material.color.set(selected.userData.source==='live'?colors.available:colors.concept);
     selected=mesh;selected.material.color.set(colors.selected);
-    if(detail)detail.textContent=`${mesh.userData.code} · ${mesh.userData.status==='reserved'?'Reserved in this demonstration':'Available in this demonstration'} · Select a verified plot in the inventory below to make a real reservation.`;
+    if(mesh.userData.source==='live'){
+      const item=mesh.userData;
+      if(plotPicker&&item.id)plotPicker.value=item.id;
+      const size=item.sizeSqm?item.sizeSqm+' m²':'Size not published';
+      const price=item.priceKobo!=null?formatNaira(item.priceKobo):'Price on request';
+      if(detail)detail.textContent=(liveEstate?.name||'Published estate')+' · '+item.code+' · Available · '+size+' · '+price+' · Model placement is illustrative, not a surveyed boundary.';
+    }else if(detail){
+      detail.textContent=mesh.userData.code+' · Concept-only plot placement. No live plot record is connected to this position; choose a published plot from the inventory selectors.';
+    }
   }
+  async function loadEstatePlots(slug){
+    if(!apiBase||!slug)return;
+    if(plotPicker){plotPicker.disabled=true;plotPicker.replaceChildren();}
+    if(detail)detail.textContent='Loading published available plots…';
+    try{
+      const response=await fetch(apiBase+'/api/estates/'+encodeURIComponent(slug)+'/plots',{headers:{Accept:'application/json'}});
+      if(!response.ok)throw new Error('Estate inventory request failed ('+response.status+')');
+      const payload=await response.json();
+      liveEstate=payload.estate||null;livePlots=Array.isArray(payload.plots)?payload.plots:[];
+      const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent=livePlots.length?'Choose an available plot…':'No available plots published';plotPicker?.append(placeholder);
+      livePlots.forEach(item=>{
+        const option=document.createElement('option');option.value=item.id;
+        const size=item.sizeSqm?' · '+item.sizeSqm+' m²':'';
+        const price=item.priceKobo!=null?' · '+formatNaira(item.priceKobo):'';
+        option.textContent=item.plotCode+size+price;plotPicker?.append(option);
+      });
+      if(plotPicker)plotPicker.disabled=livePlots.length===0;
+      selected=null;
+      plots.forEach((mesh,index)=>{
+        const item=livePlots[index];
+        if(item){mesh.userData={code:item.plotCode,id:item.id,status:item.status,source:'live',sizeSqm:item.sizeSqm,priceKobo:item.priceKobo};mesh.material.color.set(colors.available);}
+        else{mesh.userData={code:'MODEL-'+String(index+1).padStart(2,'0'),status:'concept',source:'concept'};mesh.material.color.set(colors.concept);}
+      });
+      if(detail)detail.textContent=livePlots.length?Math.min(livePlots.length,plots.length)+' of '+livePlots.length+' available plot records are represented in the 3D concept layout. Choose a plot to inspect its published details.':(liveEstate?.name||'This estate')+' has no available plots published at the moment. The remaining 3D plots are concept placeholders.';
+      if(inventoryNote)inventoryNote.textContent=liveEstate?.name?liveEstate.name+': '+livePlots.length+' available plot record(s) loaded. Plot positions in this 3D concept are illustrative and are not surveyed boundaries.':'No published estate inventory is available. Showing concept placeholders only.';
+    }catch(error){
+      liveEstate=null;livePlots=[];if(plotPicker){plotPicker.disabled=true;const option=document.createElement('option');option.value='';option.textContent='Inventory unavailable';plotPicker.append(option);}
+      plots.forEach(mesh=>{mesh.userData={code:mesh.userData.code,status:'concept',source:'concept'};mesh.material.color.set(colors.concept);});
+      if(detail)detail.textContent='Live plot inventory could not be loaded. No plot availability is being represented as verified.';
+      if(inventoryNote)inventoryNote.textContent='Live inventory connection unavailable. Please refresh later or contact Boatswain. The 3D scene remains a concept model.';
+      console.warn('[Boatswain 3D] Estate inventory unavailable:',error);
+    }
+  }
+  async function loadEstateInventory(){
+    if(!apiBase){if(estatePicker){estatePicker.disabled=true;estatePicker.replaceChildren();const option=document.createElement('option');option.value='';option.textContent='Live inventory not configured';estatePicker.append(option);}if(inventoryNote)inventoryNote.textContent='Live estate inventory is not configured for this preview. Concept placeholders only; no live availability is shown.';return;}
+    try{
+      const response=await fetch(apiBase+'/api/estates',{headers:{Accept:'application/json'}});
+      if(!response.ok)throw new Error('Published estate request failed ('+response.status+')');
+      const payload=await response.json();const estates=Array.isArray(payload.estates)?payload.estates:[];
+      if(estatePicker)estatePicker.replaceChildren();
+      if(!estates.length){if(estatePicker){const option=document.createElement('option');option.value='';option.textContent='No published estates';estatePicker.append(option);estatePicker.disabled=true;}if(inventoryNote)inventoryNote.textContent='No published estates are available in the live inventory. Concept placeholders only.';return;}
+      estates.forEach(estate=>{const option=document.createElement('option');option.value=estate.slug;option.textContent=estate.name+(estate.location?' · '+estate.location:'');estatePicker?.append(option);});
+      if(estatePicker){estatePicker.disabled=false;estatePicker.value=estates[0].slug;}
+      await loadEstatePlots(estates[0].slug);
+    }catch(error){
+      if(estatePicker){estatePicker.disabled=true;estatePicker.replaceChildren();const option=document.createElement('option');option.value='';option.textContent='Inventory unavailable';estatePicker.append(option);}
+      if(inventoryNote)inventoryNote.textContent='Live estate inventory could not be reached. Concept placeholders only; no live availability is shown.';
+      console.warn('[Boatswain 3D] Published estates unavailable:',error);
+    }
+  }
+  estatePicker?.addEventListener('change',()=>loadEstatePlots(estatePicker.value));
+  plotPicker?.addEventListener('change',()=>{
+    const index=livePlots.findIndex(item=>item.id===plotPicker.value);
+    if(index<0)return;
+    if(index<plots.length)choose(plots[index]);
+    else if(detail)detail.textContent=(liveEstate?.name||'Estate')+' · '+livePlots[index].plotCode+' · Available in live inventory, but outside the current 3D concept viewport. Confirm its surveyed position with Boatswain.';
+  });
   renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
   renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;dragMoved=false;dragButton=e.button;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture?.(e.pointerId);});
   const endDrag=()=>{dragging=false;};
@@ -208,6 +279,7 @@ if (mount) {
   });
   setStage(2);
   setCameraPreset('estate');
+  void loadEstateInventory();
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopTour();});
   } catch (error) {
     console.error('[Boatswain 3D] Unable to initialize the interactive scene:', error);
