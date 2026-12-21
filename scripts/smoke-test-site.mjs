@@ -9,9 +9,20 @@ try {
     window.open = (url) => { window.__boatswainOpenedUrl = String(url); return null; };
     const originalQuerySelector = Document.prototype.querySelector;
     Document.prototype.querySelector = function (selector) {
-      if (selector === 'meta[name="boatswain-api-url"]') return { content: '' };
+      if (selector === 'meta[name="boatswain-api-url"]') return { content: 'https://mock.boatswain.test/functions/v1/boatswain-api' };
       return originalQuerySelector.call(this, selector);
     };
+  });
+  await page.route('https://mock.boatswain.test/functions/v1/boatswain-api/**', async route => {
+    const pathname = new URL(route.request().url()).pathname;
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, OPTIONS' };
+    if (pathname.endsWith('/api/estates')) {
+      return route.fulfill({ status: 200, contentType: 'application/json', headers, json: { estates: [{ id: 'estate-demo', name: 'Boatswain Demo Estate', slug: 'boatswain-demo', location: 'Ibadan, Oyo State' }] } });
+    }
+    if (pathname.endsWith('/api/estates/boatswain-demo/plots')) {
+      return route.fulfill({ status: 200, contentType: 'application/json', headers, json: { estate: { id: 'estate-demo', name: 'Boatswain Demo Estate', slug: 'boatswain-demo' }, plots: [{ id: 'plot-demo-001', plotCode: 'A-001', sizeSqm: 300, priceKobo: '350000000', status: 'AVAILABLE' }, { id: 'plot-demo-002', plotCode: 'A-002', sizeSqm: 450, priceKobo: '500000000', status: 'AVAILABLE' }] } } });
+    }
+    return route.fulfill({ status: 404, contentType: 'application/json', headers, json: { error: 'Unexpected mock estate API path: ' + pathname } });
   });
   await page.goto(pathToFileURL(path.resolve('index.html')).href);
   await page.waitForLoadState('domcontentloaded');
@@ -23,6 +34,12 @@ try {
   if (!(await page.locator('#estateTour').count())) throw new Error('Guided 3D tour control is missing');
   if (!(await page.locator('#estateFullscreen').count())) throw new Error('3D full-screen control is missing');
   await page.locator('#estate3dCanvas canvas').waitFor({ state: 'visible', timeout: 20000 });
+  await page.waitForFunction(() => document.getElementById('estateModelEstate')?.value === 'boatswain-demo');
+  if (await page.locator('#estateModelEstate').isDisabled()) throw new Error('Published estate selector did not load live estate records');
+  await page.locator('#estateModelPlot').selectOption('plot-demo-001');
+  await page.waitForFunction(() => document.getElementById('estatePlotSelection')?.textContent.includes('A-001'));
+  if (!(await page.locator('#estatePlotSelection').innerText()).includes('₦3,500,000.00')) throw new Error('3D plot inspector did not display the published Naira price');
+  if (!(await page.locator('#estateInventoryNote').innerText()).includes('illustrative')) throw new Error('3D inventory must disclose that plot positions are illustrative');
   const sceneCanvas = page.locator('#estate3dCanvas canvas');
   if (await sceneCanvas.getAttribute('tabindex') !== '0') throw new Error('3D canvas must be keyboard focusable');
   if (!(await sceneCanvas.getAttribute('aria-label'))?.includes('pinch or scroll to zoom')) throw new Error('3D canvas interaction instructions are missing');
