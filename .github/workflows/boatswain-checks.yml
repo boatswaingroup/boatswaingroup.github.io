@@ -44,6 +44,7 @@ jobs:
           node --check assets/farm-market.js
           node --check scripts/build-cloud-site.mjs
           node --check scripts/test-cloud-site.mjs
+          node --check scripts/smoke-test-site.mjs
           node --check android/scripts/build-web.mjs
           npm run test:cloud
           node android/scripts/build-web.mjs
