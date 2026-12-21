@@ -92,6 +92,24 @@ try {
   const openedUrl = await page.evaluate(() => window.__boatswainOpenedUrl || '');
   if (!openedUrl.startsWith('https://wa.me/2348033635755?text=')) throw new Error('WhatsApp enquiry handoff did not generate the expected destination URL');
   const dashboardPage = await browser.newPage();
+  await dashboardPage.route('https://esm.sh/@supabase/supabase-js@2.49.1', route => route.fulfill({
+    status: 200,
+    contentType: 'application/javascript',
+    headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, OPTIONS' },
+    body: `export function createClient(){
+      let session=null;const listeners=new Set();
+      const notify=(event)=>listeners.forEach(listener=>listener(event,session));
+      return {auth:{
+        async getSession(){return {data:{session},error:null}},
+        onAuthStateChange(listener){listeners.add(listener);return {data:{subscription:{unsubscribe(){listeners.delete(listener)}}}}},
+        async signInWithPassword({email}){session={access_token:'mock-session-token',user:{email}};notify('SIGNED_IN');return {data:{session},error:null}},
+        async signUp(){return {data:{session:null},error:null}},
+        async signOut(){session=null;notify('SIGNED_OUT');return {error:null}},
+        async resetPasswordForEmail(){return {error:null}},
+        async updateUser(){return {error:null}}
+      }};
+    }`
+  }));
   await dashboardPage.addInitScript(() => {
     const originalQuerySelector = Document.prototype.querySelector;
     Document.prototype.querySelector = function (selector) {
