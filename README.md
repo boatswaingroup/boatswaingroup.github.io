@@ -151,4 +151,4 @@ Useful candidate patterns include React/TypeScript, Express, PostgreSQL/Prisma, 
 
 ## One-click cloud deployment
 
-Shared static-site deployment manifests are provided for Render (`render.yaml`), Netlify (`netlify.toml`) and Vercel (`vercel.json`). Each provider builds the same allow-listed artifact into `deploy/public`. The live customer API/authentication remains on the configured Supabase project; the local Node/Prisma API and PostgreSQL stack are not provisioned as a disconnected duplicate production backend. See the [cloud deployment guide](./docs/ONE_CLICK_CLOUD_DEPLOY.md) for one-click setup and release checks.
+Shared static-site deployment is configured for GitHub Pages (`.github/workflows/pages.yml`), Render (`render.yaml`), Netlify (`netlify.toml`) and Vercel (`vercel.json`). Each provider builds the same allow-listed artifact into `deploy/public`. The live customer API/authentication remains on the configured Supabase project; the local Node/Prisma API and PostgreSQL stack are not provisioned as a disconnected duplicate production backend. See the [cloud deployment guide](./docs/ONE_CLICK_CLOUD_DEPLOY.md) for one-click setup and release checks.
