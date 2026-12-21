@@ -116,7 +116,7 @@ LEFT JOIN public."FarmInventoryMovement" m ON m."assetId"=a."id"
 GROUP BY a."id",a."code",a."displayName",a."category",a."unit";
 
 CREATE FUNCTION public.enforce_farm_nonnegative_balance()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE current_quantity numeric(18,3);
 BEGIN
   -- Serialize movements per asset so two concurrent sales cannot oversell stock.
