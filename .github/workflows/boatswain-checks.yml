@@ -44,7 +44,13 @@ jobs:
           node --check assets/farm-market.js
           node --check scripts/build-cloud-site.mjs
           node --check scripts/test-cloud-site.mjs
+          node --check android/scripts/build-web.mjs
           npm run test:cloud
+          node android/scripts/build-web.mjs
+          test -s android/www/assets/estate-experience.js
+          test -s android/www/farm-world.html
+          test -s android/www/home-designer.html
+          test -s android/www/architectural-model.js
           node scripts/test-site.mjs
           node scripts/test-supabase-api.mjs
       - name: Test wallet settlement and finance migrations against PostgreSQL
