@@ -35,6 +35,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Set up Deno for Supabase Edge API validation
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Supabase Edge API
+        run: deno check supabase/functions/boatswain-api/index.ts
       - name: Check helper script syntax
         run: |
           python3 -m py_compile blender/boatswain_estate_scene.py
