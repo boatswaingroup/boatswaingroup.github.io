@@ -7,6 +7,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const output = path.join(root, 'deploy', 'public');
 const required = [
   'index.html',
+  '404.html',
   'farm-world.html',
   'home-designer.html',
   'architectural-model.js',
@@ -25,7 +26,7 @@ await assert.rejects(access(path.join(output, 'backend')));
 await assert.rejects(access(path.join(output, 'supabase')));
 const financeGuide = await readFile(path.join(output, 'docs/FINANCE_PROVIDER_CREDENTIALS_SETUP.md'), 'utf8');
 assert.match(financeGuide, /Never paste secret values/);
-for (const pageName of ['index.html', 'farm-world.html', 'home-designer.html']) {
+for (const pageName of ['index.html', '404.html', 'farm-world.html', 'home-designer.html']) {
   const html = await readFile(path.join(output, pageName), 'utf8');
   const refs = [...html.matchAll(/(?:src|href)=["']([^"']+)["']/g)].map(match => match[1]);
   for (const raw of refs) {
