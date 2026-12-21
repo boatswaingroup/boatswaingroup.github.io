@@ -13,6 +13,9 @@ if (mount) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, compactDevice ? 1.25 : 2));
   renderer.shadowMap.enabled = !compactDevice;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
   renderer.xr.enabled = true;
   renderer.domElement.style.touchAction = 'none';
   renderer.domElement.style.userSelect = 'none';
@@ -40,18 +43,24 @@ if (mount) {
     const border=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry),new THREE.LineBasicMaterial({color:'#647d63'}));
     border.position.copy(mesh.position);plotGroup.add(border);
   }
-  const buildingMat=new THREE.MeshStandardMaterial({color:'#eee9d9'});
+  const landscapeGroup=new THREE.Group();scene.add(landscapeGroup);
+  const communityGroup=new THREE.Group();scene.add(communityGroup);
+  const buildingMat=new THREE.MeshStandardMaterial({color:'#eee9d9',roughness:.82});
+  const roofMat=new THREE.MeshStandardMaterial({color:'#805746',roughness:.9});
   function building(x,z,w=3.2,d=2.6,h=1.8){
-    const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),buildingMat);b.position.set(x,h/2,z);b.castShadow=true;scene.add(b);
-    const roof=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*.72,.9,4),new THREE.MeshStandardMaterial({color:'#805746'}));roof.position.set(x,h+.4,z);roof.rotation.y=Math.PI/4;scene.add(roof);
+    const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),buildingMat);b.position.set(x,h/2,z);b.castShadow=true;b.receiveShadow=true;communityGroup.add(b);
+    const roof=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*.72,.9,4),roofMat);roof.position.set(x,h+.4,z);roof.rotation.y=Math.PI/4;roof.castShadow=true;communityGroup.add(roof);
+    const porch=new THREE.Mesh(new THREE.BoxGeometry(w*.34,.12,.8),new THREE.MeshStandardMaterial({color:'#c6b99d'}));porch.position.set(x,h*.18,z+d*.52);communityGroup.add(porch);
+    const door=new THREE.Mesh(new THREE.BoxGeometry(.48,1.05,.08),new THREE.MeshStandardMaterial({color:'#76513c'}));door.position.set(x,h*.28,z+d/2+.045);communityGroup.add(door);
+    for(const side of [-1,1]){const windowMesh=new THREE.Mesh(new THREE.BoxGeometry(.62,.55,.08),new THREE.MeshStandardMaterial({color:'#78a6ad',metalness:.12,roughness:.2}));windowMesh.position.set(x+side*w*.27,h*.63,z+d/2+.05);communityGroup.add(windowMesh);}
   }
   building(-13,-12,5,4,2.4);building(13,-12,4,3.5,2);building(13,12,3.5,3,1.8);
   const treeMat=new THREE.MeshStandardMaterial({color:'#39734d'});
   for(let i=0;i<28;i++){
     const x=(i%7-3)*7.4-2,z=(Math.floor(i/7)-1.5)*13;
     if(Math.abs(x)<5)continue;
-    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.2,1.3,7),new THREE.MeshStandardMaterial({color:'#75553c'}));trunk.position.set(x,.65,z);scene.add(trunk);
-    const crown=new THREE.Mesh(new THREE.SphereGeometry(1.05,9,7),treeMat);crown.position.set(x,1.85,z);crown.scale.y=1.2;scene.add(crown);
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.2,1.3,7),new THREE.MeshStandardMaterial({color:'#75553c'}));trunk.position.set(x,.65,z);landscapeGroup.add(trunk);
+    const crown=new THREE.Mesh(new THREE.SphereGeometry(1.05,9,7),treeMat);crown.position.set(x,1.85,z);crown.scale.y=1.2;landscapeGroup.add(crown);
   }
   // Farm zone: crop rows, a pond, and simple low-poly livestock markers.
   const farm=new THREE.Group();farm.position.set(-22,0,0);scene.add(farm);
@@ -93,6 +102,7 @@ if (mount) {
 
   const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
   let selected=null, stage=0, dragging=false, dragMoved=false, lastX=0, lastY=0, orbit=0, tilt=.62, distance=34;
+  let cameraTarget=new THREE.Vector3(0,0,0), tourTimer=null, tourIndex=0;
   const detail=document.querySelector('#estatePlotSelection');
   function choose(mesh){
     if(selected)selected.material.color.set(selected.userData.status==='reserved'?colors.reserved:colors.available);
@@ -116,16 +126,30 @@ if (mount) {
     const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
     raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObjects(plots)[0];if(hit)choose(hit.object);
   });
-  const stageNames=['Natural site','Roads & infrastructure','Estate plots','Homes & community'];
+  const stageNames=['Natural site','Roads & infrastructure','Estate plots','Homes & farm community'];
   function setStage(value){
-    stage=Number(value);document.querySelector('#estateStageLabel').textContent=stageNames[stage];
+    stage=Math.max(0,Math.min(3,Number(value)||0));
+    const slider=document.querySelector('#estateStage');if(slider)slider.value=String(stage);
+    const label=document.querySelector('#estateStageLabel');if(label)label.textContent=stageNames[stage];
     plotGroup.visible=stage>=2;
     road.visible=stage>=1;
-    scene.children.forEach(obj=>{if(obj.geometry?.type==='BoxGeometry'&&obj!==road)obj.visible=stage>=3||!plots.includes(obj)});
+    communityGroup.visible=stage>=3;
+    farm.visible=stage>=3;
+    landscapeGroup.visible=true;
   }
+  function setCameraPreset(preset){
+    const presets={estate:{target:new THREE.Vector3(0,0,0),orbit:0,tilt:.62,distance:34},farm:{target:new THREE.Vector3(-16,0,0),orbit:-.25,tilt:.72,distance:29},community:{target:new THREE.Vector3(0,0,-10),orbit:.25,tilt:.58,distance:25},plots:{target:new THREE.Vector3(0,0,0),orbit:0,tilt:.78,distance:25}};
+    const view=presets[preset]||presets.estate;cameraTarget.copy(view.target);orbit=view.orbit;tilt=view.tilt;distance=view.distance;
+  }
+  const tourStops=['estate','farm','community','plots'];
+  function stopTour(){if(tourTimer){clearInterval(tourTimer);tourTimer=null;}const button=document.querySelector('#estateTour');if(button){button.textContent='Start guided tour';button.setAttribute('aria-pressed','false');}}
+  function startTour(){if(tourTimer){stopTour();return;}tourIndex=0;const button=document.querySelector('#estateTour');if(button){button.textContent='Stop guided tour';button.setAttribute('aria-pressed','true');}const visit=()=>{const stop=tourStops[tourIndex%tourStops.length];setStage(stop==='farm'||stop==='community'?3:2);setCameraPreset(stop);tourIndex++;};visit();tourTimer=setInterval(visit,6500);}
   document.querySelector('#estateStage')?.addEventListener('input',e=>setStage(e.target.value));
-  document.querySelector('#estateViewReset')?.addEventListener('click',()=>{orbit=0;tilt=.62;distance=34;setStage(2)});
-  document.querySelector('#estateViewPlots')?.addEventListener('click',()=>{setStage(2);document.querySelector('#estateStage').value='2'});
+  document.querySelector('#estateViewReset')?.addEventListener('click',()=>{stopTour();setCameraPreset('estate');setStage(2)});
+  document.querySelector('#estateViewPlots')?.addEventListener('click',()=>{stopTour();setCameraPreset('plots');setStage(2)});
+  document.querySelector('#estateViewFarm')?.addEventListener('click',()=>{stopTour();setCameraPreset('farm');setStage(3)});
+  document.querySelector('#estateTour')?.addEventListener('click',startTour);
+  document.querySelector('#estateFullscreen')?.addEventListener('click',async()=>{try{if(!document.fullscreenElement)await mount.requestFullscreen?.();else await document.exitFullscreen?.();}catch{if(detail)detail.textContent='Full-screen mode is not available in this browser.';}});
   const vrHost=document.querySelector('#estateVrButton');
   if(navigator.xr&&vrHost){
     try{vrHost.append(VRButton.createButton(renderer));}
@@ -136,10 +160,12 @@ if (mount) {
   renderer.setAnimationLoop(()=>{
     const target=new THREE.Vector3(0,0,0);
     if(!renderer.xr.isPresenting){
-      camera.position.set(Math.sin(orbit)*Math.cos(tilt)*distance,Math.sin(tilt)*distance,Math.cos(orbit)*Math.cos(tilt)*distance);
-      camera.lookAt(target);
+      camera.position.set(cameraTarget.x+Math.sin(orbit)*Math.cos(tilt)*distance,cameraTarget.y+Math.sin(tilt)*distance,cameraTarget.z+Math.cos(orbit)*Math.cos(tilt)*distance);
+      camera.lookAt(cameraTarget);
     }
     renderer.render(scene,camera);
   });
   setStage(2);
+  setCameraPreset('estate');
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopTour();});
 }
