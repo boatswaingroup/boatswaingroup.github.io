@@ -222,16 +222,22 @@ Deno.serve(async (req: Request) => {
       return response({virtualAccount:account,available:true},200,origin);
     }
     if (req.method === "GET" && path === "/api/me/wallet") {
-      const {data,error}=await db.from("LedgerEntry")
-        .select('id,direction,entryType,amountKobo,currency,reference,description,createdAt')
-        .eq("customerId",customer.id).eq("currency","NGN").order("createdAt",{ascending:false}).limit(200);
-      if(error)throw error;
-      let balance=0n;
-      for(const entry of (data??[])){
-        const amount=BigInt(entry.amountKobo??"0");
-        balance+=entry.direction==="CREDIT"?amount:-amount;
-      }
-      return response({currency:"NGN",balanceKobo:balance.toString(),entries:data??[]},200,origin);
+      const [{ data: balanceKobo, error: balanceError }, { data: entries, error: entriesError }] = await Promise.all([
+        db.rpc("get_customer_wallet_balance", { p_customer_id: customer.id }),
+        db.from("LedgerEntry")
+          .select('id,direction,entryType,amountKobo,currency,reference,description,createdAt')
+          .eq("customerId", customer.id).eq("currency", "NGN")
+          .order("createdAt", { ascending: false }).order("id", { ascending: false }).limit(101)
+      ]);
+      if (balanceError) throw balanceError;
+      if (entriesError) throw entriesError;
+      const recentEntries = entries ?? [];
+      return response({
+        currency: "NGN",
+        balanceKobo: String(balanceKobo ?? "0"),
+        entries: recentEntries.slice(0, 100),
+        hasMore: recentEntries.length > 100
+      }, 200, origin);
     }
     if (req.method === "GET" && path === "/api/me/reservations") {
       const { data, error } = await db.from("Reservation")
