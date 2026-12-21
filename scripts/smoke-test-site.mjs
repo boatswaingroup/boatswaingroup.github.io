@@ -20,7 +20,18 @@ try {
       return route.fulfill({ status: 200, contentType: 'application/json', headers, json: { estates: [{ id: 'estate-demo', name: 'Boatswain Demo Estate', slug: 'boatswain-demo', location: 'Ibadan, Oyo State' }] } });
     }
     if (pathname.endsWith('/api/estates/boatswain-demo/plots')) {
-      return route.fulfill({ status: 200, contentType: 'application/json', headers, json: { estate: { id: 'estate-demo', name: 'Boatswain Demo Estate', slug: 'boatswain-demo' }, plots: [{ id: 'plot-demo-001', plotCode: 'A-001', sizeSqm: 300, priceKobo: '350000000', status: 'AVAILABLE' }, { id: 'plot-demo-002', plotCode: 'A-002', sizeSqm: 450, priceKobo: '500000000', status: 'AVAILABLE' }] } } });
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers,
+        json: {
+          estate: { id: 'estate-demo', name: 'Boatswain Demo Estate', slug: 'boatswain-demo' },
+          plots: [
+            { id: 'plot-demo-001', plotCode: 'A-001', sizeSqm: 300, priceKobo: '350000000', status: 'AVAILABLE' },
+            { id: 'plot-demo-002', plotCode: 'A-002', sizeSqm: 450, priceKobo: '500000000', status: 'AVAILABLE' }
+          ]
+        }
+      });
     }
     return route.fulfill({ status: 404, contentType: 'application/json', headers, json: { error: 'Unexpected mock estate API path: ' + pathname } });
   });
