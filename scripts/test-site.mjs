@@ -10,6 +10,8 @@ const financeMigration = await fs.readFile(new URL('../supabase/migrations/20261
 const financeApi = await fs.readFile(new URL('../supabase/functions/boatswain-api/index.ts', import.meta.url), 'utf8');
 assert.ok(financeMigration.includes('CREATE TABLE public."FinanceFundingReview"'), 'Finance funding reviews must be stored in an audit table');
 assert.ok(financeMigration.includes('ENABLE ROW LEVEL SECURITY'), 'Finance review records must have RLS enabled');
+assert.ok(financeMigration.includes('FinanceFundingReview_immutable'), 'Finance review events must be append-only');
+assert.ok(financeMigration.includes('prevent_finance_funding_review_mutation'), 'Finance review update/delete must be rejected by the database');
 assert.ok(financeMigration.includes('REVOKE ALL ON public."FinanceFundingReview" FROM PUBLIC, anon, authenticated'), 'Finance review records must not be directly writable by browser clients');
 assert.ok(financeMigration.includes('get_finance_funding_summary'), 'Finance summary must be calculated server-side');
 assert.ok(!financeMigration.includes('INSERT INTO public."LedgerEntry"'), 'Finance review migration must never create wallet ledger credits');
