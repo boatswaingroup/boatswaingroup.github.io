@@ -46,10 +46,19 @@ try {
   if (!(await page.locator('#estateFullscreen').count())) throw new Error('3D full-screen control is missing');
   if (!(await page.locator('#estateLandscapeMode').count())) throw new Error('Landscape workspace control is missing');
   if (!(await page.locator('#estateLandscapeHint').count())) throw new Error('Landscape workspace guidance is missing');
+  for (const id of ['estateStartPoint','estateAvatarRole','estateWalkToggle','estateDesignHome','estateFeedAnimal','estateWaterAnimal','estateAnimalStatus']) if (!(await page.locator('#'+id).count())) throw new Error('Estate visitor/home/farm interaction control is missing: '+id);
   await page.locator('#estate3dCanvas canvas').waitFor({ state: 'visible', timeout: 20000 });
   await page.waitForFunction(() => document.getElementById('estateModelEstate')?.value === 'boatswain-demo');
   if (await page.locator('#estateModelEstate').isDisabled()) throw new Error('Published estate selector did not load live estate records');
   await page.locator('#estateModelPlot').selectOption('plot-demo-001');
+  await page.waitForFunction(() => document.getElementById('estatePlotSelection')?.textContent.includes('A-001'));
+  await page.locator('#estateStartPoint').selectOption('plot');
+  await page.locator('#estateAvatarRole').selectOption('builder');
+  await page.locator('#estateWalkToggle').click();
+  if (await page.locator('#estateWalkToggle').getAttribute('aria-pressed') !== 'true') throw new Error('Visitor avatar walking mode did not activate');
+  await page.keyboard.down('w'); await page.waitForTimeout(150); await page.keyboard.up('w');
+  await page.locator('#estateWalkToggle').click();
+  const designerHref = await page.locator('#estateDesignHome').getAttribute('data-href');
   await page.waitForFunction(() => document.getElementById('estatePlotSelection')?.textContent.includes('A-001'));
   if (!(await page.locator('#estatePlotSelection').innerText()).includes('₦3,500,000.00')) throw new Error('3D plot inspector did not display the published Naira price');
   if (!(await page.locator('#estateInventoryNote').innerText()).includes('illustrative')) throw new Error('3D inventory must disclose that plot positions are illustrative');
@@ -66,6 +75,7 @@ try {
   await page.locator('#estateStage').evaluate(element => { element.value = '3'; element.dispatchEvent(new Event('input', { bubbles: true })); });
   if (!(await page.locator('#estateStageLabel').innerText()).includes('Homes & farm community')) throw new Error('4D timeline did not reveal the farm/community stage');
   await page.locator('#estateViewFarm').click();
+  if (!(await page.locator('#estateAnimalStatus').innerText()).includes('Select an animal')) throw new Error('Farm animal care instructions are missing');
   if (!(await page.locator('#estateStageLabel').innerText()).includes('Homes & farm community')) throw new Error('Farm view did not activate the farm/community scene stage');
   await page.locator('#estateTour').click();
   if (!(await page.locator('#estateTour').innerText()).includes('Stop guided tour')) throw new Error('Guided tour did not start');
@@ -268,7 +278,9 @@ try {
   if (!(await dashboardPage.locator('#loginForm').isVisible())) throw new Error('Successful reset did not return the customer to sign-in');
   await dashboardPage.close();
   const designerPage = await browser.newPage();
-  await designerPage.goto(pathToFileURL(path.resolve('home-designer.html')).href);
+  await designerPage.goto(pathToFileURL(path.resolve('home-designer.html')).href+'?estateId=estate-demo&estateName=Boatswain%20Demo%20Estate&plotId=plot-demo-001&plotCode=A-001&plotSizeSqm=300');
+  if (!(await designerPage.locator('#selectedPlotBanner').isVisible())) throw new Error('Selected estate plot context did not reach the home designer');
+  if (!(await designerPage.locator('#selectedPlotTitle').innerText()).includes('A-001')) throw new Error('Home designer did not identify the selected plot');
   if (!(await designerPage.locator('#plan').count())) throw new Error('Home Designer 2D plan canvas is missing');
   await designerPage.locator('#plan').click({ position: { x: 140, y: 140 } });
   await designerPage.locator('#plan').click({ position: { x: 252, y: 140 } });
