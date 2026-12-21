@@ -6,7 +6,14 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'farm-world.html'
+      - 'home-designer.html'
+      - '404.html'
+      - 'architectural-model.js'
       - 'assets/**'
+      - 'vendor/**'
+      - 'docs/FINANCE_PROVIDER_CREDENTIALS_SETUP.md'
+      - 'scripts/build-cloud-site.mjs'
       - 'android/**'
       - '.github/workflows/boatswain-android-apk.yml'
 
