@@ -172,7 +172,7 @@ const supabaseClientPromise=import('https://esm.sh/@supabase/supabase-js@2.49.1'
   client.auth.onAuthStateChange((event,session)=>{
     accessToken=session?.access_token||null;
     if(event==='PASSWORD_RECOVERY'){openModal();showAuth('reset-confirm');authMessage('Your secure password reset session is ready. Choose a new password.');return}
-    if(session&&event!=='SIGNED_IN'){void loadProfile()}else if(event==='SIGNED_OUT'){currentCustomer=null;document.getElementById('customerDashboard').hidden=true;showAuth('login')}
+    if(session){void loadProfile()}else if(event==='SIGNED_OUT'){currentCustomer=null;document.getElementById('customerDashboard').hidden=true;showAuth('login')}
   });
   return client;
 });
