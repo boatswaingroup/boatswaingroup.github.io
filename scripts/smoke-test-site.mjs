@@ -22,6 +22,13 @@ try {
   if (!(await page.locator('#estateViewFarm').count())) throw new Error('Farm camera preset is missing');
   if (!(await page.locator('#estateTour').count())) throw new Error('Guided 3D tour control is missing');
   if (!(await page.locator('#estateFullscreen').count())) throw new Error('3D full-screen control is missing');
+  await page.locator('#estate3dCanvas canvas').waitFor({ state: 'visible', timeout: 20000 });
+  await page.locator('#estateViewFarm').click();
+  if (!(await page.locator('#estateStageLabel').innerText()).includes('Homes & farm community')) throw new Error('Farm view did not activate the farm/community scene stage');
+  await page.locator('#estateTour').click();
+  if (!(await page.locator('#estateTour').innerText()).includes('Stop guided tour')) throw new Error('Guided tour did not start');
+  await page.locator('#estateTour').click();
+  if (!(await page.locator('#estateTour').innerText()).includes('Start guided tour')) throw new Error('Guided tour did not stop');
   if (await page.locator('#farmMarketAssets .market-asset').count() !== 4) throw new Error('Expected four farm market demo assets');
   if (!(await page.locator('#marketMessage').count())) throw new Error('Paper market order status is missing');
   if (!(await page.locator('#marketCash').innerText()).includes('10,000.00')) throw new Error('Paper market wallet did not initialize');
