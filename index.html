@@ -49,6 +49,32 @@
 
 .farm-market{background:#f6f4ed}.market-shell{border:1px solid #dce4dc;border-radius:22px;background:#fff;padding:24px;box-shadow:var(--shadow)}.market-top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.market-wallet{background:#102a24;color:white;border-radius:14px;padding:14px 18px;min-width:190px}.market-wallet small{display:block;color:#c9d8ce;font-size:11px;text-transform:uppercase;letter-spacing:.12em}.market-wallet strong{font-size:24px}.market-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:20px}.market-asset{border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}.market-asset h3{margin:0 0 4px;font-size:18px}.market-asset .market-price{font-size:24px;font-weight:850;margin:10px 0 2px}.market-asset .market-change{font-size:12px;font-weight:750}.market-asset .market-stock{font-size:12px;color:var(--muted)}.market-chart{width:100%;height:44px;margin:8px 0}.market-chart polyline{fill:none;stroke:#28745b;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}.market-order{display:flex;gap:7px;margin-top:10px}.market-order input{width:64px;min-width:0;border:1px solid var(--line);border-radius:9px;padding:8px}.market-order button{flex:1;border:0;border-radius:9px;padding:8px 9px;font-weight:750;cursor:pointer}.market-buy{background:#dceee2;color:#15563b}.market-sell{background:#f8e5df;color:#8a3e31}.market-foot{font-size:12px;color:var(--muted);margin:16px 0 0}.market-ledger{width:100%;border-collapse:collapse;margin-top:20px;font-size:13px}.market-ledger th,.market-ledger td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}.market-ledger th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em}.market-empty{color:var(--muted);padding:16px 8px}@media(max-width:900px){.market-grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:520px){.market-shell{padding:15px}.market-grid{grid-template-columns:1fr}.market-asset{display:grid;grid-template-columns:1fr auto;gap:0 10px}.market-asset h3,.market-asset .market-stock,.market-asset .market-chart{grid-column:1}.market-asset .market-price,.market-asset .market-change{grid-column:2;text-align:right}.market-order{grid-column:1/-1}}
 
+
+/* Immersive landscape workspace: the 3D experience remains a single, self-contained block. */
+.estate-experience .experience-shell.landscape-mode{position:fixed;inset:0;z-index:1000;width:100%;height:100dvh;max-width:none;overflow-y:auto;border-radius:0;padding:clamp(12px,2vw,26px);background:#102a24}
+.estate-experience .experience-shell.landscape-mode .experience-head{align-items:center;margin-bottom:10px}
+.estate-experience .experience-shell.landscape-mode .experience-head h2{font-size:clamp(21px,3vw,30px);margin:2px 0}
+.estate-experience .experience-shell.landscape-mode .experience-head p{font-size:13px;max-width:720px}
+.estate-experience .experience-shell.landscape-mode .experience-view{height:calc(100dvh - 250px);min-height:240px;max-height:none}
+.estate-experience .experience-shell.landscape-mode .experience-controls{gap:8px;margin-top:10px}
+.estate-experience .experience-shell.landscape-mode .experience-controls select{min-width:125px;max-width:190px;padding:8px 11px}
+.estate-experience .experience-shell.landscape-mode .experience-controls .btn{padding:9px 13px}
+.estate-experience .experience-shell.landscape-mode .experience-caption{font-size:11px;margin-top:7px}
+.estate-experience .experience-shell.landscape-mode .experience-next{margin-top:8px}
+.estate-experience .experience-shell.landscape-mode .experience-overlay{top:10px;left:10px}
+.estate-experience .landscape-hint{display:none;color:#f4d58e;font-size:12px;margin:6px 0 0}
+.estate-experience .experience-shell.landscape-mode .landscape-hint{display:block}
+@media(max-width:760px) and (orientation:landscape){
+ .estate-experience .experience-shell.landscape-mode .experience-head p{display:none}
+ .estate-experience .experience-shell.landscape-mode .experience-view{height:calc(100dvh - 205px);min-height:190px}
+ .estate-experience .experience-shell.landscape-mode .experience-controls label[for="estateStage"]{display:none}
+ .estate-experience .experience-shell.landscape-mode .experience-controls input[type=range]{min-width:90px}
+ .estate-experience .experience-shell.landscape-mode .experience-caption:last-of-type{display:none}
+}
+@media(max-width:760px) and (orientation:portrait){
+ .estate-experience .experience-shell.landscape-mode .experience-view{height:52dvh;min-height:260px}
+ .estate-experience .experience-shell.landscape-mode .experience-controls{display:flex}
+}
 </style>
 </head>
 <body>
@@ -74,7 +100,7 @@
     <label for="estateStage">4D development timeline</label>
     <input id="estateStage" type="range" min="0" max="3" step="1" value="2" aria-label="Estate development stage">
     <strong id="estateStageLabel" style="color:#f4d58e;min-width:150px">Estate plots</strong>
-    <button class="btn" id="estateViewReset" type="button">Reset view</button>
+    <button class="btn" id="estateLandscapeMode" type="button" aria-pressed="false">Enter landscape mode</button><button class="btn" id="estateViewReset" type="button">Reset view</button>
     <button class="btn outline" id="estateViewPlots" type="button">Show plots</button>
     <button class="btn outline" id="estateViewFarm" type="button">Explore farm</button>
     <button class="btn outline" id="estateTour" type="button" aria-pressed="false">Start guided tour</button>
@@ -82,6 +108,7 @@
     <span class="estate-vr-slot" id="estateVrButton"></span>
    </div>
    <p class="estate-selection" id="estatePlotSelection" aria-live="polite">Select a plot in the 3D model to inspect its status.</p>
+   <p class="landscape-hint" id="estateLandscapeHint" aria-live="polite">Landscape workspace is active. Rotate your phone sideways for the widest view; all plot, farm, tour, inventory and VR controls remain available.</p>
    <p class="experience-caption" id="estateInventoryNote" aria-live="polite">Loading published estate inventory. Model placement is illustrative and is not a surveyed plot boundary.</p>
    <p class="experience-caption">Controls: drag with a mouse or one finger to orbit; use the mouse wheel or two-finger pinch to zoom; right-drag to pan; focus the model and use arrow keys to move the view. Use the timeline to reveal site works, roads, plots, homes and farm features. The 4D timeline represents development over time, not a fourth spatial dimension. This illustrative model is not a cadastral survey, legal boundary, live inventory or allocation promise. Confirm exact plot coordinates, dimensions, status and price with Boatswain before purchase.</p>
    <div class="experience-next"><a href="#properties">Browse property listings ↓</a><a href="./home-designer.html">Design your home ↓</a><a href="#accountModal" data-modal="account">Open customer account / dashboard ↓</a><a href="#agribusiness">Explore agribusiness ↓</a><a href="#farm-market">Open farm market ↓</a></div>
