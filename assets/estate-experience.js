@@ -100,6 +100,8 @@ if (mount) {
   for(let i=0;i<4;i++){
     const body=new THREE.Mesh(new THREE.BoxGeometry(.9,.55,.48),animalMat);body.position.set(7+i*1.25,.5,-5);farm.add(body);
     const head=new THREE.Mesh(new THREE.SphereGeometry(.24,8,6),animalMat);head.position.set(7.48+i*1.25,.72,-5);farm.add(head);
+    for(const legX of [-.28,.28])for(const legZ of [-.16,.16]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,.42,6),animalMat);leg.position.set(7+i*1.25+legX,.21,-5+legZ);farm.add(leg);}
+    for(const hornSide of [-1,1]){const horn=new THREE.Mesh(new THREE.ConeGeometry(.055,.22,5),new THREE.MeshStandardMaterial({color:'#d7c8a8'}));horn.position.set(7.56+i*1.25,.96,-5+hornSide*.14);horn.rotation.z=-.25;farm.add(horn);}
   }
   // Proposed starting farm stock from the project brief: 20 chickens and 3 horses.
   const chickenMat=new THREE.MeshStandardMaterial({color:'#fff7df'});
@@ -119,11 +121,12 @@ if (mount) {
   }
   // 100 fish markers in the pond are illustrative stock markers, not a live count.
   const fishMat=new THREE.MeshStandardMaterial({color:'#e7a45b',roughness:.45});
+  const fishSchool=new THREE.Group();fishSchool.position.set(6,0,6);farm.add(fishSchool);
   for(let i=0;i<100;i++){
     const angle=(i%10)/10*Math.PI*2 + Math.floor(i/10)*.11;
     const radius=.35+(Math.floor(i/10)%5)*.31;
     const fish=new THREE.Mesh(new THREE.SphereGeometry(.12,6,5),fishMat);
-    fish.scale.set(1.7,.55,.8);fish.position.set(6+Math.cos(angle)*radius,.12,6+Math.sin(angle)*radius);farm.add(fish);
+    fish.scale.set(1.7,.55,.8);fish.position.set(Math.cos(angle)*radius,.12,Math.sin(angle)*radius);fish.rotation.y=-angle;fishSchool.add(fish);
   }
 
   const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
@@ -193,6 +196,7 @@ if (mount) {
   new ResizeObserver(resize).observe(mount);resize();
   renderer.setAnimationLoop(()=>{
     windmill.rotation.z-=.012;
+    fishSchool.rotation.y+=.0018;
     const target=new THREE.Vector3(0,0,0);
     if(!renderer.xr.isPresenting){
       cameraTarget.lerp(cameraGoal,.085);orbit+=(orbitGoal-orbit)*.085;tilt+=(tiltGoal-tilt)*.085;distance+=(distanceGoal-distance)*.085;
