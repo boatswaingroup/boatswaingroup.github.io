@@ -257,6 +257,34 @@ Deno.serve(async (req: Request) => {
         hasMore: recentEntries.length > 100
       }, 200, origin);
     }
+    if (req.method === "GET" && path === "/api/me/farm-world/interactions") {
+      const requested = Number(url.searchParams.get("limit") ?? 30);
+      const limit = Number.isInteger(requested) ? Math.max(1, Math.min(100, requested)) : 30;
+      const { data, error } = await db.from("FarmWorldInteraction")
+        .select('id,animalReference,animalType,actionType,worldArea,details,createdAt')
+        .eq("customerId", customer.id).order("createdAt", { ascending: false }).limit(limit);
+      if (error) throw error;
+      return response({ interactions: data ?? [] }, 200, origin);
+    }
+    if (req.method === "POST" && path === "/api/me/farm-world/interactions") {
+      const body = await readJson(req);
+      const animalTypes = new Set(["COW","CHICKEN","HORSE","FISH"]);
+      const actionTypes = new Set(["FEED","WATER","INSPECT","PET"]);
+      const animalReference = typeof body?.animalReference === "string" ? body.animalReference.trim() : "";
+      const animalType = typeof body?.animalType === "string" ? body.animalType.toUpperCase() : "";
+      const actionType = typeof body?.actionType === "string" ? body.actionType.toUpperCase() : "";
+      if (!/^(cow|chicken|horse|fish)-[1-9][0-9]{0,3}$/i.test(animalReference) ||
+          !animalTypes.has(animalType) || !actionTypes.has(actionType)) {
+        return fail("Choose a valid demonstration animal and interaction.",400,origin);
+      }
+      const worldArea = animalType === "FISH" ? "AQUACULTURE" : animalType === "COW" || animalType === "HORSE" ? "LIVESTOCK" : "FARM";
+      const { data, error } = await db.from("FarmWorldInteraction").insert({
+        id: crypto.randomUUID(), customerId: customer.id, animalReference, animalType,
+        actionType, worldArea, details: { source: "estate-3d", mode: "interactive-demonstration" }
+      }).select('id,animalReference,animalType,actionType,worldArea,details,createdAt').single();
+      if (error) throw error;
+      return response({ interaction: data, message: "Your 3D farm-world interaction has been saved to your account history. It does not change operational livestock records." },201,origin);
+    }
     if (req.method === "GET" && path === "/api/me/reservations") {
       const { data, error } = await db.from("Reservation")
         .select('id,status,expiresAt,createdAt,plot:Plot(plotCode,sizeSqm,priceKobo,estate:Estate(name,location))')
