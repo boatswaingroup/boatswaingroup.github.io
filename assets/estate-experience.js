@@ -377,6 +377,7 @@ if (mount) {
     const params=new URLSearchParams({estateId:liveEstate.id||'',estateName:liveEstate.name||'',plotId:selected.userData.id||'',plotCode:selected.userData.code||'',plotSizeSqm:String(selected.userData.sizeSqm||'')});
     window.location.href='./home-designer.html?'+params.toString();
   });
+  document.querySelector('#estateAnimalPicker')?.addEventListener('change',e=>{const target=animalTargets.find(mesh=>mesh.userData.animalId===e.target.value);if(target)selectAnimal(target);});
   document.querySelector('#estateFeedAnimal')?.addEventListener('click',()=>{void careForAnimal('feed')});
   document.querySelector('#estateWaterAnimal')?.addEventListener('click',()=>{void careForAnimal('water')});
   document.querySelectorAll('[data-avatar-move]').forEach(button=>{const key=button.dataset.avatarMove;button.addEventListener('pointerdown',e=>{e.preventDefault();movementKeys.add(key);button.setPointerCapture?.(e.pointerId)});['pointerup','pointercancel','lostpointercapture','pointerleave'].forEach(type=>button.addEventListener(type,()=>movementKeys.delete(key)));});
