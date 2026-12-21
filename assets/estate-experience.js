@@ -163,6 +163,9 @@ if (mount) {
     const label=document.querySelector('#estateStageLabel');if(label)label.textContent=stageNames[stage];
     plotGroup.visible=stage>=2;
     road.visible=stage>=1;
+    farmAccessRoad.visible=stage>=1;
+    footpath.visible=stage>=1;
+    streetLights.visible=stage>=1;
     communityGroup.visible=stage>=3;
     farm.visible=stage>=3;
     landscapeGroup.visible=true;
