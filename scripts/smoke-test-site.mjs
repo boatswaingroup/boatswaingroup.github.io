@@ -20,7 +20,7 @@ try {
     if (pathname.endsWith('/api/me/farm-world/interactions') && route.request().method() === 'POST') {
       if (route.request().headers()['authorization'] !== 'Bearer test-farm-session') throw new Error('Farm world interaction did not use the signed-in customer token');
       const body = route.request().postDataJSON();
-      if (body.animalReference !== 'cow-1' || body.animalType !== 'COW' || body.actionType !== 'FEED') throw new Error('Farm world interaction payload did not identify the selected animal and action');
+      if (body.animalReference !== 'cow-1' || body.animalType !== 'COW' || !['FEED','WATER','INSPECT','PET'].includes(body.actionType)) throw new Error('Farm world interaction payload did not identify the selected animal and action');
       return route.fulfill({ status: 201, contentType: 'application/json', headers, json: { interaction: { id: 'interaction-demo', ...body }, message: 'Your 3D farm-world interaction has been saved to your account history. It does not change operational livestock records.' } });
     }
     if (pathname.endsWith('/api/estates')) {
@@ -53,7 +53,7 @@ try {
   if (!(await page.locator('#estateFullscreen').count())) throw new Error('3D full-screen control is missing');
   if (!(await page.locator('#estateLandscapeMode').count())) throw new Error('Landscape workspace control is missing');
   if (!(await page.locator('#estateLandscapeHint').count())) throw new Error('Landscape workspace guidance is missing');
-  for (const id of ['estateStartPoint','estateAvatarRole','estateAvatarSkin','estateWalkToggle','estateDesignHome','estateFeedAnimal','estateWaterAnimal','estateAnimalStatus','estateAnimalPicker','estateDistrictSelect','estateExploreDistrict','estateMasterplanOverview','estateDistrictStatus']) if (!(await page.locator('#'+id).count())) throw new Error('Estate visitor/home/farm interaction control is missing: '+id);
+  for (const id of ['estateStartPoint','estateAvatarRole','estateAvatarSkin','estateWalkToggle','estateDesignHome','estateFeedAnimal','estateWaterAnimal','estateInspectAnimal','estatePetAnimal','estateAnimalStatus','estateAnimalPicker','estateDistrictSelect','estateExploreDistrict','estateMasterplanOverview','estateDistrictStatus']) if (!(await page.locator('#'+id).count())) throw new Error('Estate visitor/home/farm interaction control is missing: '+id);
   await page.locator('#estate3dCanvas canvas').waitFor({ state: 'visible', timeout: 20000 });
   await page.waitForFunction(() => document.getElementById('estateModelEstate')?.value === 'boatswain-demo');
   if (await page.locator('#estateModelEstate').isDisabled()) throw new Error('Published estate selector did not load live estate records');
@@ -95,6 +95,10 @@ try {
   await page.locator('#estateFeedAnimal').click();
   await page.waitForFunction(() => document.getElementById('estateAnimalStatus')?.textContent.includes('saved to your 3D world history'));
   if (!(await page.locator('#estateAnimalStatus').innerText()).includes('does not change real livestock records')) throw new Error('Saved virtual interaction did not disclose operational farm-record boundary');
+  await page.locator('#estateInspectAnimal').click();
+  await page.waitForFunction(() => document.getElementById('estateAnimalStatus')?.textContent.includes('saved to your 3D world history'));
+  await page.locator('#estatePetAnimal').click();
+  await page.waitForFunction(() => document.getElementById('estateAnimalStatus')?.textContent.includes('saved to your 3D world history'));
   if (!(await page.locator('#estateStageLabel').innerText()).includes('Homes & farm community')) throw new Error('Farm view did not activate the farm/community scene stage');
   await page.locator('#estateTour').click();
   if (!(await page.locator('#estateTour').innerText()).includes('Stop guided tour')) throw new Error('Guided tour did not start');
