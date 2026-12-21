@@ -4,7 +4,7 @@
 The estate experience provides a landscape-mode workspace, estate/plot selectors, a procedural visitor avatar, selectable starting locations (entrance, selected plot, farm compound and home community), keyboard movement (W/A/S/D or arrow keys), and a touch direction pad. Visitor appearance controls change the avatar's work role and skin tone.
 
 ## Farm interaction
-The 3D farm contains selectable cow, chicken, horse and fish demonstration meshes. Selecting an animal and using Feed or Give Water changes its local visual state and shows an interaction count. This is a browser demonstration only: it does not write livestock inventory, health, feeding schedules, water records, costs or wallet transactions to the backend.
+The 3D farm contains selectable cow, chicken, horse and fish demonstration meshes. Selecting an animal and using Feed, Give Water, Inspect or Pet changes its local visual state and records an interaction count. Signed-in customers can save and view these virtual actions in their private account history. This is a browser demonstration only: it does not write livestock inventory, health, feeding schedules, water records, costs or wallet transactions to the backend.
 
 ## Plot-linked home design
 A published live plot selected from the estate inventory can be passed to `home-designer.html`. The designer receives estate ID/name, plot ID/code and published plot area in its URL context, displays the selected plot and carries that context into local design JSON. The 3D walkthrough displays an approximate square area outline when plot area is available.
