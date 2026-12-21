@@ -48,6 +48,8 @@
 - `POST /api/staff/estates/:estateId/plots` — add a plot.
 - `PATCH /api/staff/plots/:plotId` — update a plot.
 - `GET /api/staff/enquiries` — active SALES/FINANCE/ADMIN enquiry inbox.
+- `GET /api/staff/finance/summary` and `GET /api/staff/finance/fundings` — finance/admin-only incoming provider-funding dashboard, aggregate totals and paginated funding records.
+- `GET/POST /api/staff/finance/fundings/:fundingId/reviews` — append-only finance review history (`MATCHED`, `INVESTIGATING`, `ESCALATED`). Review notes never settle funding or change wallet balances.
 - `PATCH /api/staff/customers/:customerId/role` — audited CUSTOMER/SALES/FINANCE assignment; ADMIN role remains owner-controlled.
 - `GET /api/staff/customers`, `PATCH /api/staff/customers/:customerId/status`, `PATCH /api/staff/customers/:customerId/role` and `GET /api/staff/customers/:customerId/reviews` — administrator customer approval, role assignment, suspension and review history with mandatory reasons.
 
@@ -74,6 +76,7 @@
 | Wallet funding settlement | Database idempotent settlement function is ready; provider verification adapter is not |
 | Full-ledger wallet balance | Migration `20261221120000_boatswain_full_ledger_wallet_balance.sql` is committed on the upgrade branch; it must be applied and verified in Supabase before deploying the matching Edge Function |
 | Printable wallet transaction records | Customer dashboard generates a clearly labelled printable ledger record; this is not a bank receipt or tax invoice |
+| Finance funding review workflow | New append-only finance review migration and scoped API/dashboard are committed on the upgrade branch; apply migration and test Finance-role access before deployment |
 | Production monitoring, backup and restore drill | Outstanding |
 | Official support, privacy and customer contracts | Require business approval |
 
@@ -83,6 +86,7 @@
 - The browser may use only the project URL and publishable key. RLS is mandatory.
 - Every protected request must derive its user from a verified Supabase Auth token. Never trust a client-supplied customer ID or role.
 - Keep `Customer.role` server-controlled. New Auth users receive only `CUSTOMER`; the staff console may assign SALES/FINANCE with an audit reason, but ADMIN is owner-controlled.
+- Finance staff may read incoming provider funding records and append investigation notes only. They cannot create wallet credits, settle or reverse transfers, manage customer roles, or change account approval. Finance review events are append-only.
 - Account approval status is audited, but KYC document collection/verification is not yet implemented. Do not approve a real buyer until the business-approved identity checks have been completed and recorded.
 - Keep enquiries, password-reset data, sessions and payment provider events inaccessible to browser roles.
 - Never display a pending virtual account number. Never invent account details.
