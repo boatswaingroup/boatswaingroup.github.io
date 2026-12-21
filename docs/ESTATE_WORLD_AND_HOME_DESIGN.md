@@ -23,3 +23,17 @@ The existing designer supports multi-level concept plans, wall segments, room bo
 - Obtain qualified architect, surveyor and structural engineer review before treating any design as build-ready.
 
 The 3D scene, plot outline and home designer are concept tools; none certifies plot boundaries, legal title, planning approval, structural safety or construction documentation.
+
+## Estate district navigation update
+
+The interactive estate scene now includes a conceptual 13-district layer using the supplied 150-acre allocation schedule: crop plantations (62 acres), residential estates (25), roads/green corridors (18), livestock/aquaculture (10), feed mill (4), greenhouse/nursery (5), market/abattoir (6), farm input market (2), storage/cold chain (5), energy farm (3), water/biogas (3), waste management (2), and community/training (5). Users can choose a district, fly the camera to its concept marker, or return to the whole-estate overview.
+
+These are navigable concept markers and simple illustrative facility forms, not a survey-derived layout. The source reference's stated 150-acre total is approximately 607,028 m²; another supplied graphic's 1,500,000 m² label conflicts and requires owner/survey confirmation. The 13 acreage figures are the concept schedule, not proof of actual site dimensions or facility construction.
+
+## Linked cloud home design
+
+The Home Designer cloud payload now carries estate ID and plot ID. The Supabase API validates that the estate is published and that the plot belongs to that estate, then stores the relationship on the customer's design project. Project lists show the linked plot code, and loading a saved project restores its estate/plot banner and metadata.
+
+## Virtual animal interactions
+
+Signed-in visitors can save FEED/WATER/INSPECT/PET interactions for the demonstration animals to a private append-only account history through the authenticated API. This is a record of a virtual world action only; it does not update the operational farm inventory, animal health, feed stores, staff activity or service-cost ledgers. The new Supabase migration must be applied and the Edge Function redeployed before this account-history route is available in production.
