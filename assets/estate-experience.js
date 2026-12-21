@@ -132,7 +132,7 @@ if (mount) {
   const districtTargets=new Map();
   function addDistrict(def){
     const group=new THREE.Group();group.position.set(def.x,0,def.z);districtGroup.add(group);
-    const pad=new THREE.Mesh(new THREE.BoxGeometry(def.kind==='crop'?10:6,.16,def.kind==='crop'?7:4.5),new THREE.MeshStandardMaterial({color:def.kind==='crop'?'#789653':'#b7ad91',roughness:.94,transparent:true,opacity:.72}));
+    const pad=new THREE.Mesh(new THREE.BoxGeometry(def.kind==='crop'?10:6,.16,def.kind==='crop'?7:4.5),new THREE.MeshStandardMaterial({color:def.kind==='crop'?'#789653':'#b7ad91',roughness:.94,transparent:true,opacity:def.kind==='roads'?.12:.72}));
     pad.position.y=.08;pad.receiveShadow=true;group.add(pad);
     const wall=new THREE.MeshStandardMaterial({color:'#e6e1d2',roughness:.9});
     const roof=new THREE.MeshStandardMaterial({color:'#805a43',roughness:.9});
@@ -380,12 +380,12 @@ if (mount) {
   document.querySelector('#estateExploreDistrict')?.addEventListener('click',()=>{
     const id=document.querySelector('#estateDistrictSelect')?.value,definition=districtDefinitions.find(item=>item.id===id),target=districtTargets.get(id);
     if(!definition||!target)return;
-    stopTour();avatarWalking=false;movementKeys.clear();cameraGoal.copy(target);cameraGoal.y=.7;orbitGoal=0;tiltGoal=.62;distanceGoal=10;
+    stopTour();avatarWalking=false;movementKeys.clear();setStage(3);cameraGoal.copy(target);cameraGoal.y=.7;orbitGoal=0;tiltGoal=.62;distanceGoal=10;
     const walkButton=document.querySelector('#estateWalkToggle');if(walkButton){walkButton.textContent='Walk as visitor';walkButton.setAttribute('aria-pressed','false');}
     const status=document.querySelector('#estateDistrictStatus');if(status)status.textContent=definition.description+' The 3D location is a conceptual marker, not a surveyed boundary.';
   });
   document.querySelector('#estateMasterplanOverview')?.addEventListener('click',()=>{
-    stopTour();avatarWalking=false;movementKeys.clear();cameraGoal.set(0,0,0);orbitGoal=0;tiltGoal=.9;distanceGoal=48;
+    stopTour();avatarWalking=false;movementKeys.clear();setStage(3);cameraGoal.set(0,0,0);orbitGoal=0;tiltGoal=.9;distanceGoal=48;
     const walkButton=document.querySelector('#estateWalkToggle');if(walkButton){walkButton.textContent='Walk as visitor';walkButton.setAttribute('aria-pressed','false');}
     const status=document.querySelector('#estateDistrictStatus');if(status)status.textContent='Whole estate overview · 150 proposed acres · 13 districts. Acreage follows the supplied concept schedule; site shape and exact positions await survey confirmation.';
   });
