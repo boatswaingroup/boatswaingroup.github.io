@@ -8,6 +8,13 @@ const farmWorld = await fs.readFile(new URL('../farm-world.html', import.meta.ur
 const walletMigration = await fs.readFile(new URL('../supabase/migrations/20261221120000_boatswain_full_ledger_wallet_balance.sql', import.meta.url), 'utf8');
 const financeMigration = await fs.readFile(new URL('../supabase/migrations/20261221130000_boatswain_finance_funding_reviews.sql', import.meta.url), 'utf8');
 const financeApi = await fs.readFile(new URL('../supabase/functions/boatswain-api/index.ts', import.meta.url), 'utf8');
+const providerSetup = await fs.readFile(new URL('../docs/FINANCE_PROVIDER_CREDENTIALS_SETUP.md', import.meta.url), 'utf8');
+assert.ok(providerSetup.includes('Supabase project → Edge Functions → Secrets'), 'Provider credentials must have a documented server-side vault destination');
+assert.ok(providerSetup.includes('BOATSWAIN_PAYMENT_PROVIDER=none'), 'Provider setup must default to no connected provider');
+assert.ok(providerSetup.includes('Non-negotiable settlement rule'), 'Provider setup must document verified settlement requirements');
+assert.ok(html.includes('/functions/secrets'), 'Finance workspace must link to the secure provider credential vault');
+assert.ok(html.includes('FINANCE_PROVIDER_CREDENTIALS_SETUP.md'), 'Finance workspace must link to the provider setup sheet');
+assert.ok(!html.includes('PAYSTACK_SECRET_KEY'), 'Provider secret names must not be embedded in customer-facing HTML');
 assert.ok(financeMigration.includes('CREATE TABLE public."FinanceFundingReview"'), 'Finance funding reviews must be stored in an audit table');
 assert.ok(financeMigration.includes('ENABLE ROW LEVEL SECURITY'), 'Finance review records must have RLS enabled');
 assert.ok(financeMigration.includes('FinanceFundingReview_immutable'), 'Finance review events must be append-only');
