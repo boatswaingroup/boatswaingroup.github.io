@@ -11,6 +11,11 @@ CREATE TABLE public."FinanceFundingReview" (
   "createdAt" timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE INDEX "WalletFunding_createdAt_idx"
+  ON public."WalletFunding"("createdAt" DESC);
+CREATE INDEX "WalletFunding_status_createdAt_idx"
+  ON public."WalletFunding"("status","createdAt" DESC);
+
 CREATE INDEX "FinanceFundingReview_walletFundingId_createdAt_idx"
   ON public."FinanceFundingReview"("walletFundingId","createdAt" DESC);
 CREATE INDEX "FinanceFundingReview_reviewedByCustomerId_createdAt_idx"
