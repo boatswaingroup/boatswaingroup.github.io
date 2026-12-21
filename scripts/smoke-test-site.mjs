@@ -23,6 +23,11 @@ try {
   if (!(await page.locator('#estateTour').count())) throw new Error('Guided 3D tour control is missing');
   if (!(await page.locator('#estateFullscreen').count())) throw new Error('3D full-screen control is missing');
   await page.locator('#estate3dCanvas canvas').waitFor({ state: 'visible', timeout: 20000 });
+  const sceneCanvas = page.locator('#estate3dCanvas canvas');
+  if (await sceneCanvas.getAttribute('tabindex') !== '0') throw new Error('3D canvas must be keyboard focusable');
+  if (!(await sceneCanvas.getAttribute('aria-label'))?.includes('pinch or scroll to zoom')) throw new Error('3D canvas interaction instructions are missing');
+  await page.locator('#estateStage').evaluate(element => { element.value = '3'; element.dispatchEvent(new Event('input', { bubbles: true })); });
+  if (!(await page.locator('#estateStageLabel').innerText()).includes('Homes & farm community')) throw new Error('4D timeline did not reveal the farm/community stage');
   await page.locator('#estateViewFarm').click();
   if (!(await page.locator('#estateStageLabel').innerText()).includes('Homes & farm community')) throw new Error('Farm view did not activate the farm/community scene stage');
   await page.locator('#estateTour').click();
