@@ -49,6 +49,8 @@ const required = [
   'staffEnquiryPanel',
   'staffFinancePanel',
   'financeFundingList',
+  'financeFundingLoadMore',
+  'financeFundingOffset',
   'financeReceivedAmount',
   'loadStaffFinanceWorkspace',
   'recordFinanceFundingReview',
