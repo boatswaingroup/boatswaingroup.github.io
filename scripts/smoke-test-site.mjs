@@ -192,16 +192,24 @@ try {
   await page.locator('#primaryNav a[href="#properties"]').click();
   if (await page.locator('#primaryNav').isVisible()) throw new Error('Mobile navigation did not close after selection');
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.locator('[data-modal="account"]').first().click();
-  if (!(await page.locator('#accountUnavailable').isVisible())) throw new Error('Expected safe enquiry-only state while API URL is unset');
-  if (await page.locator('#accountAuth').isVisible()) throw new Error('Customer login must not appear before API configuration');
-  await page.locator('#accountForm [name="name"]').fill('Browser Test Customer');
-  await page.locator('#accountForm [name="email"]').fill('browser-test@example.test');
-  await page.locator('#accountForm [name="phone"]').fill('+2348030000000');
-  await page.locator('#accountForm input[type="checkbox"]').check();
-  await page.locator('#accountForm button[type="submit"]').click();
-  const openedUrl = await page.evaluate(() => window.__boatswainOpenedUrl || '');
+  const fallbackPage=await browser.newPage();
+  await fallbackPage.addInitScript(() => {
+    window.open=(url)=>{window.__boatswainOpenedUrl=String(url);return null;};
+    const originalQuerySelector=Document.prototype.querySelector;
+    Document.prototype.querySelector=function(selector){if(selector==='meta[name="boatswain-api-url"]')return {content:''};return originalQuerySelector.call(this,selector);};
+  });
+  await fallbackPage.goto(siteUrl+'/index.html');
+  await fallbackPage.locator('[data-modal="account"]').first().click();
+  if (!(await fallbackPage.locator('#accountUnavailable').isVisible())) throw new Error('Expected safe enquiry-only state while API URL is unset');
+  if (await fallbackPage.locator('#accountAuth').isVisible()) throw new Error('Customer login must not appear before API configuration');
+  await fallbackPage.locator('#accountForm [name="name"]').fill('Browser Test Customer');
+  await fallbackPage.locator('#accountForm [name="email"]').fill('browser-test@example.test');
+  await fallbackPage.locator('#accountForm [name="phone"]').fill('+2348030000000');
+  await fallbackPage.locator('#accountForm input[type="checkbox"]').check();
+  await fallbackPage.locator('#accountForm button[type="submit"]').click();
+  const openedUrl=await fallbackPage.evaluate(()=>window.__boatswainOpenedUrl||'');
   if (!openedUrl.startsWith('https://wa.me/2348033635755?text=')) throw new Error('WhatsApp enquiry handoff did not generate the expected destination URL');
+  await fallbackPage.close();
   const mobilePage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await mobilePage.addInitScript(() => {
     const originalQuerySelector = Document.prototype.querySelector;
