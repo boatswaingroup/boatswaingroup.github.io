@@ -399,8 +399,8 @@ Deno.serve(async (req: Request) => {
     const staffRoute = path.startsWith("/api/staff/");
     const activeStaff=customer?.accountStatus==="ACTIVE"&&["ADMIN","SALES","FINANCE"].includes(customer?.role);
     const financeStaffRoute=path.startsWith("/api/staff/finance/");
-    const salesEnquiryRoute=path==="/api/staff/enquiries"&&req.method==="GET";
-    if (staffRoute && (!activeStaff || (customer?.role!=="ADMIN" && !(customer?.role==="FINANCE"&&financeStaffRoute) && !(customer?.role==="SALES"&&salesEnquiryRoute)))) {
+    const staffEnquiryRoute=path==="/api/staff/enquiries"&&req.method==="GET";
+    if (staffRoute && (!activeStaff || (customer?.role!=="ADMIN" && !(customer?.role==="FINANCE"&&(financeStaffRoute||staffEnquiryRoute)) && !(customer?.role==="SALES"&&staffEnquiryRoute)))) {
       return fail("An active authorized staff account with the required department permission is required",403,origin);
     }
     if(req.method==="GET"&&path==="/api/staff/finance/summary"){
