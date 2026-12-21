@@ -376,6 +376,9 @@ try {
   await designerPage.close();
   await page.locator('#estateModelPlot').selectOption('plot-demo-030');
   if (!(await page.locator('#estatePlotSelection').innerText()).includes('Selected from live inventory')) throw new Error('Live plot outside the first 25 3D markers could not be selected');
+  await page.locator('#estateStartPoint').selectOption('plot');
+  if (await page.locator('#estateWalkToggle').getAttribute('aria-pressed') !== 'true') throw new Error('Visitor could not start at a selected live plot outside the 3D marker viewport');
+  await page.locator('#estateWalkToggle').click();
   await page.locator('#estateDesignHome').click();
   await page.waitForURL(/home-designer\.html/);
   if (!(await page.locator('#selectedPlotTitle').innerText()).includes('A-030')) throw new Error('Home Designer did not open with the selected off-screen live plot');
