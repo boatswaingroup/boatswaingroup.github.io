@@ -120,6 +120,32 @@ try {
   await page.locator('#accountForm button[type="submit"]').click();
   const openedUrl = await page.evaluate(() => window.__boatswainOpenedUrl || '');
   if (!openedUrl.startsWith('https://wa.me/2348033635755?text=')) throw new Error('WhatsApp enquiry handoff did not generate the expected destination URL');
+  const mobilePage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await mobilePage.addInitScript(() => {
+    const originalQuerySelector = Document.prototype.querySelector;
+    Document.prototype.querySelector = function (selector) {
+      if (selector === 'meta[name="boatswain-api-url"]') return { content: 'https://mock.boatswain.test/functions/v1/boatswain-api' };
+      return originalQuerySelector.call(this, selector);
+    };
+  });
+  await mobilePage.route('https://mock.boatswain.test/functions/v1/boatswain-api/**', async route => {
+    const pathname = new URL(route.request().url()).pathname;
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, OPTIONS' };
+    if (pathname.endsWith('/api/estates')) return route.fulfill({ status: 200, contentType: 'application/json', headers, json: { estates: [{ id: 'estate-demo', name: 'Boatswain Demo Estate', slug: 'boatswain-demo', location: 'Ibadan, Oyo State' }] } });
+    if (pathname.endsWith('/api/estates/boatswain-demo/plots')) return route.fulfill({ status: 200, contentType: 'application/json', headers, json: { estate: { id: 'estate-demo', name: 'Boatswain Demo Estate', slug: 'boatswain-demo' }, plots: [{ id: 'plot-demo-001', plotCode: 'A-001', sizeSqm: 300, priceKobo: '350000000', status: 'AVAILABLE' }] } });
+    return route.fulfill({ status: 404, contentType: 'application/json', headers, json: { error: 'Unexpected mobile mock API path: ' + pathname } });
+  });
+  await mobilePage.goto(pathToFileURL(path.resolve('index.html')).href);
+  await mobilePage.locator('#estate3dCanvas canvas').waitFor({ state: 'visible', timeout: 20000 });
+  const mobileCanvasBox = await mobilePage.locator('#estate3dCanvas canvas').boundingBox();
+  if (!mobileCanvasBox || mobileCanvasBox.width < 300 || mobileCanvasBox.height < 250) throw new Error('3D scene did not size correctly on a mobile viewport');
+  if (!(await mobilePage.locator('#estateModelEstate').isVisible())) throw new Error('Live estate selector is not visible on mobile');
+  if (!(await mobilePage.locator('#estateModelPlot').isVisible())) throw new Error('Available plot selector is not visible on mobile');
+  await mobilePage.locator('#estateModelPlot').selectOption('plot-demo-001');
+  if (!(await mobilePage.locator('#estatePlotSelection').innerText()).includes('A-001')) throw new Error('Mobile plot selection did not update the 3D inspector');
+  await mobilePage.locator('#estateTour').click();
+  await mobilePage.locator('#estateTour').click();
+  await mobilePage.close();
   const dashboardPage = await browser.newPage();
   await dashboardPage.route('https://esm.sh/@supabase/supabase-js@2.49.1', route => route.fulfill({
     status: 200,
