@@ -186,6 +186,7 @@ if (mount) {
   avatar.position.set(2,0,18);scene.add(avatar);
   const avatarRoles={resident:{shirt:'#315c48',trousers:'#34424a'},builder:{shirt:'#d49a38',trousers:'#4c5154'},farmer:{shirt:'#567d3e',trousers:'#6a4933'}};
   function setAvatarRole(role){const style=avatarRoles[role]||avatarRoles.resident;shirtMat.color.set(style.shirt);trouserMat.color.set(style.trousers);}
+  function setAvatarSkin(tone){const tones={warm:'#a96f4e',deep:'#70432f',light:'#d7a47d',golden:'#bd875e'};skinMat.color.set(tones[tone]||tones.warm);}
   let avatarWalking=false;const movementKeys=new Set();let walkHeading=0;
   const animalStatus=document.querySelector('#estateAnimalStatus');
   let activeAnimal=null;
@@ -356,6 +357,12 @@ if (mount) {
   document.querySelector('#estateWalkToggle')?.addEventListener('click',()=>{avatarWalking=!avatarWalking;const button=document.querySelector('#estateWalkToggle');button.textContent=avatarWalking?'Stop walking':'Walk as visitor';button.setAttribute('aria-pressed',String(avatarWalking));});
   document.querySelector('#estateStartPoint')?.addEventListener('change',e=>setStartPoint(e.target.value));
   document.querySelector('#estateAvatarRole')?.addEventListener('change',e=>setAvatarRole(e.target.value));
+  document.querySelector('#estateAvatarSkin')?.addEventListener('change',e=>setAvatarSkin(e.target.value));
+  document.querySelector('#estateDesignHome')?.addEventListener('click',()=>{
+    if(!selected||selected.userData.source!=='live'||!liveEstate){if(detail)detail.textContent='Choose a published live plot first, then open Home Designer. Concept-only plot markers cannot be attached to a property design.';return;}
+    const params=new URLSearchParams({estateId:liveEstate.id||'',estateName:liveEstate.name||'',plotId:selected.userData.id||'',plotCode:selected.userData.code||'',plotSizeSqm:String(selected.userData.sizeSqm||'')});
+    window.location.href='./home-designer.html?'+params.toString();
+  });
   document.querySelector('#estateFeedAnimal')?.addEventListener('click',()=>careForAnimal('feed'));
   document.querySelector('#estateWaterAnimal')?.addEventListener('click',()=>careForAnimal('water'));
   document.querySelectorAll('[data-avatar-move]').forEach(button=>{const key=button.dataset.avatarMove;button.addEventListener('pointerdown',e=>{e.preventDefault();movementKeys.add(key);button.setPointerCapture?.(e.pointerId)});['pointerup','pointercancel','lostpointercapture','pointerleave'].forEach(type=>button.addEventListener(type,()=>movementKeys.delete(key)));});
