@@ -133,9 +133,10 @@ if (mount) {
   }
   const pond=new THREE.Mesh(new THREE.CircleGeometry(2.2,32),new THREE.MeshStandardMaterial({color:'#6daeb5',roughness:.25,metalness:.12}));
   pond.rotation.x=-Math.PI/2;pond.position.set(6,.02,6);farm.add(pond);
+  const animalTargets=[];
   const animalMat=new THREE.MeshStandardMaterial({color:'#f0e8d8'});
   for(let i=0;i<4;i++){
-    const body=new THREE.Mesh(new THREE.BoxGeometry(.9,.55,.48),animalMat);body.position.set(7+i*1.25,.5,-5);farm.add(body);
+    const body=new THREE.Mesh(new THREE.BoxGeometry(.9,.55,.48),animalMat.clone());body.position.set(7+i*1.25,.5,-5);body.userData={animalId:'cow-'+(i+1),animalType:'Cow',animalName:'Cow '+(i+1)};farm.add(body);animalTargets.push(body);
     const head=new THREE.Mesh(new THREE.SphereGeometry(.24,8,6),animalMat);head.position.set(7.48+i*1.25,.72,-5);farm.add(head);
     for(const legX of [-.28,.28])for(const legZ of [-.16,.16]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,.42,6),animalMat);leg.position.set(7+i*1.25+legX,.21,-5+legZ);farm.add(leg);}
     for(const hornSide of [-1,1]){const horn=new THREE.Mesh(new THREE.ConeGeometry(.055,.22,5),new THREE.MeshStandardMaterial({color:'#d7c8a8'}));horn.position.set(7.56+i*1.25,.96,-5+hornSide*.14);horn.rotation.z=-.25;farm.add(horn);}
@@ -144,13 +145,13 @@ if (mount) {
   const chickenMat=new THREE.MeshStandardMaterial({color:'#fff7df'});
   for(let i=0;i<20;i++){
     const x=(i%5)*.58+0.2,z=Math.floor(i/5)*.62+1.0;
-    const body=new THREE.Mesh(new THREE.SphereGeometry(.19,7,6),chickenMat);body.scale.set(1.15,.8,1);body.position.set(x,.24,z);farm.add(body);
+    const body=new THREE.Mesh(new THREE.SphereGeometry(.19,7,6),chickenMat.clone());body.scale.set(1.15,.8,1);body.position.set(x,.24,z);body.userData={animalId:'chicken-'+(i+1),animalType:'Chicken',animalName:'Chicken '+(i+1)};farm.add(body);animalTargets.push(body);
     const beak=new THREE.Mesh(new THREE.ConeGeometry(.055,.16,5),new THREE.MeshStandardMaterial({color:'#d88a37'}));beak.rotation.z=-Math.PI/2;beak.position.set(x+.19,.28,z);farm.add(beak);
   }
   const horseMat=new THREE.MeshStandardMaterial({color:'#8b5b3c'});
   for(let i=0;i<3;i++){
     const x=10.2+(i%2)*1.3,z=1.3+Math.floor(i/2)*1.25;
-    const body=new THREE.Mesh(new THREE.BoxGeometry(1.05,.78,.48),horseMat);body.position.set(x,.65,z);farm.add(body);
+    const body=new THREE.Mesh(new THREE.BoxGeometry(1.05,.78,.48),horseMat.clone());body.position.set(x,.65,z);body.userData={animalId:'horse-'+(i+1),animalType:'Horse',animalName:'Horse '+(i+1)};farm.add(body);animalTargets.push(body);
     const head=new THREE.Mesh(new THREE.BoxGeometry(.3,.62,.32),horseMat);head.position.set(x+.48,.92,z-.04);farm.add(head);
     for(const legX of [-.32,.32])for(const legZ of [-.14,.14]){
       const leg=new THREE.Mesh(new THREE.CylinderGeometry(.055,.07,.62,6),horseMat);leg.position.set(x+legX,.31,z+legZ);farm.add(leg);
@@ -162,8 +163,66 @@ if (mount) {
   for(let i=0;i<100;i++){
     const angle=(i%10)/10*Math.PI*2 + Math.floor(i/10)*.11;
     const radius=.35+(Math.floor(i/10)%5)*.31;
-    const fish=new THREE.Mesh(new THREE.SphereGeometry(.12,6,5),fishMat);
-    fish.scale.set(1.7,.55,.8);fish.position.set(Math.cos(angle)*radius,.12,Math.sin(angle)*radius);fish.rotation.y=-angle;fishSchool.add(fish);
+    const fish=new THREE.Mesh(new THREE.SphereGeometry(.12,6,5),fishMat.clone());
+    fish.scale.set(1.7,.55,.8);fish.position.set(Math.cos(angle)*radius,.12,Math.sin(angle)*radius);fish.rotation.y=-angle;fish.userData={animalId:'fish-'+(i+1),animalType:'Fish',animalName:'Pond fish '+(i+1)};fishSchool.add(fish);animalTargets.push(fish);
+  }
+
+
+  // A navigable third-person guide avatar; appearance is selectable and movement works with keyboard or touch controls.
+  const avatar=new THREE.Group();avatar.name='Boatswain visitor avatar';
+  const skinMat=new THREE.MeshStandardMaterial({color:'#a96f4e',roughness:.86});
+  const shirtMat=new THREE.MeshStandardMaterial({color:'#315c48',roughness:.82});
+  const trouserMat=new THREE.MeshStandardMaterial({color:'#34424a',roughness:.9});
+  const hairMat=new THREE.MeshStandardMaterial({color:'#30251f',roughness:1});
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.28,.68,4,8),shirtMat);torso.position.y=1.22;torso.castShadow=true;avatar.add(torso);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),skinMat);head.position.y=1.92;head.castShadow=true;avatar.add(head);
+  const hair=new THREE.Mesh(new THREE.SphereGeometry(.225,12,8,0,Math.PI*2,0,Math.PI*.55),hairMat);hair.position.y=2.02;avatar.add(hair);
+  const armPivots=[],legPivots=[];
+  for(const side of [-1,1]){
+    const arm=new THREE.Group();arm.position.set(side*.34,1.48,0);const armMesh=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.48,3,7),shirtMat);armMesh.position.y=-.28;arm.add(armMesh);avatar.add(arm);armPivots.push(arm);
+    const leg=new THREE.Group();leg.position.set(side*.14,.78,0);const legMesh=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.52,3,7),trouserMat);legMesh.position.y=-.27;leg.add(legMesh);avatar.add(leg);legPivots.push(leg);
+  }
+  const shoes=new THREE.Mesh(new THREE.BoxGeometry(.48,.12,.34),new THREE.MeshStandardMaterial({color:'#302d29'}));shoes.position.set(0,.08,.04);avatar.add(shoes);
+  avatar.position.set(2,0,18);scene.add(avatar);
+  const avatarRoles={resident:{shirt:'#315c48',trousers:'#34424a'},builder:{shirt:'#d49a38',trousers:'#4c5154'},farmer:{shirt:'#567d3e',trousers:'#6a4933'}};
+  function setAvatarRole(role){const style=avatarRoles[role]||avatarRoles.resident;shirtMat.color.set(style.shirt);trouserMat.color.set(style.trousers);}
+  let avatarWalking=false;const movementKeys=new Set();let walkHeading=0;
+  const animalStatus=document.querySelector('#estateAnimalStatus');
+  let activeAnimal=null;
+  function selectAnimal(mesh){
+    activeAnimal=mesh;
+    const info=mesh.userData;
+    if(animalStatus)animalStatus.textContent=info.animalName+' selected · '+info.animalType+' · Choose Feed or Water to perform a local care action.';
+  }
+  function careForAnimal(action){
+    if(!activeAnimal){if(animalStatus)animalStatus.textContent='Select an animal in the 3D farm first.';return;}
+    activeAnimal.userData[action+'Count']=(activeAnimal.userData[action+'Count']||0)+1;
+    activeAnimal.material.emissive=new THREE.Color(action==='feed'?'#567b36':'#397d99');
+    activeAnimal.material.emissiveIntensity=.28;
+    if(animalStatus)animalStatus.textContent=activeAnimal.userData.animalName+' · '+(action==='feed'?'Fed':'Water provided')+' · '+action+' actions: '+activeAnimal.userData[action+'Count']+'. Demo state only; no stock or health record has been changed.';
+  }
+  function setStartPoint(value){
+    if(value==='farm'){avatar.position.set(-22,0,0);setStage(3);setCameraPreset('farm');}
+    else if(value==='community'){avatar.position.set(0,0,-12);setStage(3);setCameraPreset('community');}
+    else if(value==='plot'&&selected){avatar.position.set(selected.position.x,0,selected.position.z+2);setStage(2);cameraGoal.copy(selected.position);cameraGoal.z+=2;}
+    else{avatar.position.set(2,0,18);setStage(2);setCameraPreset('estate');}
+    avatarWalking=true;
+    const toggle=document.querySelector('#estateWalkToggle');if(toggle){toggle.textContent='Stop walking';toggle.setAttribute('aria-pressed','true');}
+  }
+  function moveAvatar(delta){
+    let x=0,z=0;
+    if(movementKeys.has('w')||movementKeys.has('arrowup'))z-=1;
+    if(movementKeys.has('s')||movementKeys.has('arrowdown'))z+=1;
+    if(movementKeys.has('a')||movementKeys.has('arrowleft'))x-=1;
+    if(movementKeys.has('d')||movementKeys.has('arrowright'))x+=1;
+    if(!x&&!z)return false;
+    const length=Math.hypot(x,z);x/=length;z/=length;
+    const speed=4.2*delta;
+    avatar.position.x=THREE.MathUtils.clamp(avatar.position.x+x*speed,-29,29);
+    avatar.position.z=THREE.MathUtils.clamp(avatar.position.z+z*speed,-24,24);
+    walkHeading=Math.atan2(x,z);avatar.rotation.y=walkHeading;
+    const swing=Math.sin(performance.now()*.012)*.62;armPivots[0].rotation.x=swing;armPivots[1].rotation.x=-swing;legPivots[0].rotation.x=-swing;legPivots[1].rotation.x=swing;
+    return true;
   }
 
   const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
@@ -266,7 +325,7 @@ if (mount) {
   renderer.domElement.addEventListener('click',e=>{
     if(dragMoved){dragMoved=false;return;}
     const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
-    raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObjects(plots)[0];if(hit)choose(hit.object);
+    raycaster.setFromCamera(pointer,camera);const animalHit=raycaster.intersectObjects(animalTargets,false)[0];if(animalHit){selectAnimal(animalHit.object);return;}const hit=raycaster.intersectObjects(plots)[0];if(hit)choose(hit.object);
   });
   const stageNames=['Natural site','Roads & infrastructure','Estate plots','Homes & farm community'];
   function setStage(value){
@@ -294,6 +353,14 @@ if (mount) {
   document.querySelector('#estateViewPlots')?.addEventListener('click',()=>{stopTour();setCameraPreset('plots');setStage(2)});
   document.querySelector('#estateViewFarm')?.addEventListener('click',()=>{stopTour();setCameraPreset('farm');setStage(3)});
   document.querySelector('#estateTour')?.addEventListener('click',startTour);
+  document.querySelector('#estateWalkToggle')?.addEventListener('click',()=>{avatarWalking=!avatarWalking;const button=document.querySelector('#estateWalkToggle');button.textContent=avatarWalking?'Stop walking':'Walk as visitor';button.setAttribute('aria-pressed',String(avatarWalking));});
+  document.querySelector('#estateStartPoint')?.addEventListener('change',e=>setStartPoint(e.target.value));
+  document.querySelector('#estateAvatarRole')?.addEventListener('change',e=>setAvatarRole(e.target.value));
+  document.querySelector('#estateFeedAnimal')?.addEventListener('click',()=>careForAnimal('feed'));
+  document.querySelector('#estateWaterAnimal')?.addEventListener('click',()=>careForAnimal('water'));
+  document.querySelectorAll('[data-avatar-move]').forEach(button=>{const key=button.dataset.avatarMove;button.addEventListener('pointerdown',e=>{e.preventDefault();movementKeys.add(key);button.setPointerCapture?.(e.pointerId)});['pointerup','pointercancel','lostpointercapture','pointerleave'].forEach(type=>button.addEventListener(type,()=>movementKeys.delete(key)));});
+  window.addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key)&&avatarWalking){movementKeys.add(key);e.preventDefault();}});
+  window.addEventListener('keyup',e=>movementKeys.delete(e.key.toLowerCase()));
   document.querySelector('#estateFullscreen')?.addEventListener('click',async()=>{try{if(!document.fullscreenElement)await mount.requestFullscreen?.();else await document.exitFullscreen?.();}catch{if(detail)detail.textContent='Full-screen mode is not available in this browser.';}});
   const landscapeButton=document.querySelector('#estateLandscapeMode');
   const landscapeHint=document.querySelector('#estateLandscapeHint');
@@ -349,16 +416,15 @@ if (mount) {
     fishSchool.rotation.y+=.0018;
     const target=new THREE.Vector3(0,0,0);
     if(!renderer.xr.isPresenting){
-      cameraTarget.lerp(cameraGoal,.085);orbit+=(orbitGoal-orbit)*.085;tilt+=(tiltGoal-tilt)*.085;distance+=(distanceGoal-distance)*.085;
-      camera.position.set(cameraTarget.x+Math.sin(orbit)*Math.cos(tilt)*distance,cameraTarget.y+Math.sin(tilt)*distance,cameraTarget.z+Math.cos(orbit)*Math.cos(tilt)*distance);
-      camera.lookAt(cameraTarget);
+      if(avatarWalking){const delta=Math.min(.05,renderer.info.render.frame?1/60:1/60);moveAvatar(delta);cameraTarget.lerp(new THREE.Vector3(avatar.position.x,avatar.position.y+1.1,avatar.position.z),.16);camera.position.set(avatar.position.x+Math.sin(walkHeading)*7,avatar.position.y+3.5,avatar.position.z+Math.cos(walkHeading)*7);camera.lookAt(cameraTarget);}
+      else{cameraTarget.lerp(cameraGoal,.085);orbit+=(orbitGoal-orbit)*.085;tilt+=(tiltGoal-tilt)*.085;distance+=(distanceGoal-distance)*.085;camera.position.set(cameraTarget.x+Math.sin(orbit)*Math.cos(tilt)*distance,cameraTarget.y+Math.sin(tilt)*distance,cameraTarget.z+Math.cos(orbit)*Math.cos(tilt)*distance);camera.lookAt(cameraTarget);}
     }
     renderer.render(scene,camera);
   });
   setStage(2);
   setCameraPreset('estate');
   void loadEstateInventory();
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopTour();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopTour();movementKeys.clear();}});
   } catch (error) {
     console.error('[Boatswain 3D] Unable to initialize the interactive scene:', error);
     mount.replaceChildren();
