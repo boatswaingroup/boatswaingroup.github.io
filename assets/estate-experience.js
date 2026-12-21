@@ -423,7 +423,7 @@ if (mount) {
     fishSchool.rotation.y+=.0018;
     const target=new THREE.Vector3(0,0,0);
     if(!renderer.xr.isPresenting){
-      if(avatarWalking){const delta=Math.min(.05,renderer.info.render.frame?1/60:1/60);moveAvatar(delta);cameraTarget.lerp(new THREE.Vector3(avatar.position.x,avatar.position.y+1.1,avatar.position.z),.16);camera.position.set(avatar.position.x+Math.sin(walkHeading)*7,avatar.position.y+3.5,avatar.position.z+Math.cos(walkHeading)*7);camera.lookAt(cameraTarget);}
+      if(avatarWalking){const delta=Math.min(.05,renderer.info.render.frame?1/60:1/60);moveAvatar(delta);cameraTarget.lerp(new THREE.Vector3(avatar.position.x,avatar.position.y+1.1,avatar.position.z),.16);camera.position.set(avatar.position.x-Math.sin(walkHeading)*7,avatar.position.y+3.5,avatar.position.z-Math.cos(walkHeading)*7);camera.lookAt(cameraTarget);}
       else{cameraTarget.lerp(cameraGoal,.085);orbit+=(orbitGoal-orbit)*.085;tilt+=(tiltGoal-tilt)*.085;distance+=(distanceGoal-distance)*.085;camera.position.set(cameraTarget.x+Math.sin(orbit)*Math.cos(tilt)*distance,cameraTarget.y+Math.sin(tilt)*distance,cameraTarget.z+Math.cos(orbit)*Math.cos(tilt)*distance);camera.lookAt(cameraTarget);}
     }
     renderer.render(scene,camera);
