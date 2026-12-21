@@ -51,6 +51,7 @@
 - `GET /api/staff/finance/summary` and `GET /api/staff/finance/fundings` — finance/admin-only incoming provider-funding dashboard, aggregate totals and paginated funding records.
 - `GET/POST /api/staff/finance/fundings/:fundingId/reviews` — append-only finance review history (`MATCHED`, `INVESTIGATING`, `ESCALATED`). Review notes never settle funding or change wallet balances.
 - Operating procedure: `docs/FINANCE_FUNDING_OPERATIONS.md` defines role permissions, review dispositions, customer transaction documents and exception handling.
+- Provider decision brief: `docs/PAYMENT_PROVIDER_SELECTION.md` compares Paystack, Flutterwave and Monnify's current Nigerian virtual-account requirements; no provider is selected yet.
 - `PATCH /api/staff/customers/:customerId/role` — audited CUSTOMER/SALES/FINANCE assignment; ADMIN role remains owner-controlled.
 - `GET /api/staff/customers`, `PATCH /api/staff/customers/:customerId/status`, `PATCH /api/staff/customers/:customerId/role` and `GET /api/staff/customers/:customerId/reviews` — administrator customer approval, role assignment, suspension and review history with mandatory reasons.
 
