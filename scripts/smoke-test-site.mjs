@@ -170,6 +170,7 @@ try {
   await dashboardPage.locator('#passwordResetRequestForm button[type="submit"]').click();
   await dashboardPage.waitForFunction(() => document.getElementById('authMessage')?.textContent.includes('If an account exists for that email'));
   await dashboardPage.goto(pathToFileURL(path.resolve('index.html')).href + '#access_token=' + 'a'.repeat(64) + '&type=recovery');
+  await dashboardPage.waitForFunction(() => document.getElementById('authMessage')?.textContent.includes('secure password reset session is ready'));
   if (!(await dashboardPage.locator('#passwordResetConfirmForm').isVisible())) throw new Error('Reset-link URL did not open the new-credential form');
   await dashboardPage.locator('#resetNewPassword').fill('sample-value-123456');
   await dashboardPage.locator('#resetConfirmPassword').fill('sample-value-123456');
