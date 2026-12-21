@@ -13,7 +13,9 @@
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down",
     "dev:stack": "node scripts/dev.mjs",
-    "verify:platform": "node scripts/verify-platform.mjs"
+    "verify:platform": "node scripts/verify-platform.mjs",
+    "build:cloud": "node scripts/build-cloud-site.mjs",
+    "test:cloud": "npm run build:cloud && node scripts/test-cloud-site.mjs"
   },
   "engines": {
     "node": ">=22"
