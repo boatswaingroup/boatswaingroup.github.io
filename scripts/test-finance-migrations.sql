@@ -5,14 +5,14 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN EXECUTE 'CREATE ROLE anon NOLOGIN'; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN EXECUTE 'CREATE ROLE authenticated NOLOGIN'; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN EXECUTE 'CREATE ROLE service_role NOLOGIN BYPASSRLS'; END IF;
-END $;
+END $$;
 
 CREATE SCHEMA private;
 CREATE FUNCTION private.current_boatswain_customer_id()
 RETURNS text
 LANGUAGE sql
 STABLE
-AS $ SELECT NULL::text $;
+AS $$ SELECT NULL::text $$;
 
 CREATE TABLE public."Customer" (
   "id" text PRIMARY KEY,
