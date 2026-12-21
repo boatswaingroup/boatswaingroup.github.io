@@ -36,7 +36,10 @@ for (const pageName of ['index.html', '404.html', 'farm-world.html', 'home-desig
     if (target) await access(path.join(output, target));
   }
 }
-for (const manifest of ['render.yaml', 'netlify.toml', 'vercel.json']) await access(path.join(root, manifest));
+for (const manifest of ['render.yaml', 'netlify.toml', 'vercel.json', '.github/workflows/pages.yml']) await access(path.join(root, manifest));
+const pagesWorkflow = await readFile(path.join(root, '.github/workflows/pages.yml'), 'utf8');
+assert.match(pagesWorkflow, /node scripts\/build-cloud-site\.mjs/);
+assert.match(pagesWorkflow, /path: deploy\/public/);
 const render = await readFile(path.join(root, 'render.yaml'), 'utf8');
 assert.match(render, /runtime: static/);
 assert.doesNotMatch(render, /databases:|boatswain-group-api/);
