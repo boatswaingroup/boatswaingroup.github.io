@@ -173,7 +173,7 @@ try:
         assert actual == value, f"{key}: expected {value!r}, received {actual!r}"
 
     assert driver.find_element(By.ID, "plan").is_displayed(), "2D canvas should render"
-    notice = driver.find_element(By.CSS_SELECTOR, ".measurement-notice")
+    notice = driver.find_element(By.CSS_SELECTOR, ".measurement-notice:not([hidden])")
     assert "not certified CAD/BIM" in notice.text, "Engineering limitation notice should be visible"
     driver.find_element(By.CSS_SELECTOR, '[data-tool="wall"]').click()
     canvas = driver.find_element(By.ID, "plan")
