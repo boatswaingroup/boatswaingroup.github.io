@@ -332,18 +332,18 @@ if (mount) {
   const estatePicker=document.querySelector('#estateModelEstate');
   const plotPicker=document.querySelector('#estateModelPlot');
   const refreshInventoryButton=document.querySelector('#estateRefreshInventory');
-  let liveEstate=null,livePlots=[];
+  let liveEstate=null,livePlots=[],selectedLivePlot=null;
   const formatNaira=kobo=>{const amount=Number(kobo);return Number.isFinite(amount)?new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:2}).format(amount/100):'Price on request';};
   function choose(mesh){
     if(selected)selected.material.color.set(selected.userData.source==='live'?colors.available:colors.concept);
     selected=mesh;selected.material.color.set(colors.selected);
-    if(mesh.userData.source==='live'){
+    if(mesh.userData.source==='live'){selectedLivePlot={id:mesh.userData.id,code:mesh.userData.code,sizeSqm:mesh.userData.sizeSqm,priceKobo:mesh.userData.priceKobo};
       const item=mesh.userData;
       if(plotPicker&&item.id)plotPicker.value=item.id;
       const size=item.sizeSqm?item.sizeSqm+' m²':'Size not published';
       const price=item.priceKobo!=null?formatNaira(item.priceKobo):'Price on request';
       if(detail)detail.textContent=(liveEstate?.name||'Published estate')+' · '+item.code+' · Available · '+size+' · '+price+' · Model placement is illustrative, not a surveyed boundary.';
-    }else if(detail){
+    }else if(detail){selectedLivePlot=null;
       detail.textContent=mesh.userData.code+' · Concept-only plot placement. No live plot record is connected to this position; choose a published plot from the inventory selectors.';
     }
   }
@@ -364,7 +364,7 @@ if (mount) {
         option.textContent=item.plotCode+size+price;plotPicker?.append(option);
       });
       if(plotPicker)plotPicker.disabled=livePlots.length===0;
-      selected=null;
+      selected=null;selectedLivePlot=null;
       plots.forEach((mesh,index)=>{
         const item=livePlots[index];
         if(item){mesh.userData={code:item.plotCode,id:item.id,status:item.status,source:'live',sizeSqm:item.sizeSqm,priceKobo:item.priceKobo};mesh.material.color.set(colors.available);}
@@ -415,7 +415,7 @@ if (mount) {
     const index=livePlots.findIndex(item=>item.id===plotPicker.value);
     if(index<0)return;
     if(index<plots.length)choose(plots[index]);
-    else if(detail)detail.textContent=(liveEstate?.name||'Estate')+' · '+livePlots[index].plotCode+' · Available in live inventory, but outside the current 3D concept viewport. Confirm its surveyed position with Boatswain.';
+    else{selected=null;selectedLivePlot={id:livePlots[index].id,code:livePlots[index].plotCode,sizeSqm:livePlots[index].sizeSqm,priceKobo:livePlots[index].priceKobo};if(detail)detail.textContent=(liveEstate?.name||'Estate')+' · '+livePlots[index].plotCode+' · Selected from live inventory. Its 3D location is not mapped yet; confirm its surveyed position and dimensions with Boatswain.';}
   });
   renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
   renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;dragMoved=false;dragButton=e.button;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture?.(e.pointerId);});
@@ -471,8 +471,9 @@ if (mount) {
   document.querySelector('#estateAvatarBuild')?.addEventListener('change',e=>setAvatarBuild(e.target.value));
   document.querySelector('#estateAvatarHair')?.addEventListener('change',e=>setAvatarHair(e.target.value));
   document.querySelector('#estateDesignHome')?.addEventListener('click',()=>{
-    if(!selected||selected.userData.source!=='live'||!liveEstate){if(detail)detail.textContent='Choose a published live plot first, then open Home Designer. Concept-only plot markers cannot be attached to a property design.';return;}
-    const params=new URLSearchParams({estateId:liveEstate.id||'',estateName:liveEstate.name||'',plotId:selected.userData.id||'',plotCode:selected.userData.code||'',plotSizeSqm:String(selected.userData.sizeSqm||'')});
+    const plot=selectedLivePlot||(selected?.userData.source==='live'?{id:selected.userData.id,code:selected.userData.code,sizeSqm:selected.userData.sizeSqm}:null);
+    if(!plot||!liveEstate){if(detail)detail.textContent='Choose a published live plot first, then open Home Designer. Concept-only plot markers cannot be attached to a property design.';return;}
+    const params=new URLSearchParams({estateId:liveEstate.id||'',estateName:liveEstate.name||'',plotId:plot.id||'',plotCode:plot.code||'',plotSizeSqm:String(plot.sizeSqm||'')});
     window.location.href='./home-designer.html?'+params.toString();
   });
   document.querySelector('#estateAnimalPicker')?.addEventListener('change',e=>{const target=animalTargets.find(mesh=>mesh.userData.animalId===e.target.value);if(target)selectAnimal(target);});
