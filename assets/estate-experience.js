@@ -3,6 +3,7 @@ import { VRButton } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 
 const mount = document.querySelector('#estate3dCanvas');
 if (mount) {
+  try {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#dce9df');
   scene.fog = new THREE.Fog('#dce9df', 34, 92);
@@ -208,4 +209,12 @@ if (mount) {
   setStage(2);
   setCameraPreset('estate');
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopTour();});
+  } catch (error) {
+    console.error('[Boatswain 3D] Unable to initialize the interactive scene:', error);
+    mount.replaceChildren();
+    const fallback = document.createElement('p');
+    fallback.style.cssText = 'padding:24px;color:#173c2d;background:#f5f7f2;border-radius:12px';
+    fallback.textContent = 'The 3D experience could not start on this device. Please enable WebGL, update your browser, or use a device with graphics acceleration. You can still browse the estate and farm pages below.';
+    mount.append(fallback);
+  }
 }
