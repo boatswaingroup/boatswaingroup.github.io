@@ -27,6 +27,8 @@ for(const path of ['/api/me','/api/me/reservations','/api/me/payment-plans','/ap
   const protectedResponse=await request(path);
   assert.equal(protectedResponse.status,401, path+' must reject unauthenticated access');
 }
+const financeReviewWrite=await request('/api/staff/finance/fundings/test-funding-id/reviews',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({disposition:'MATCHED',reason:'unauthenticated test'})});
+assert.equal(financeReviewWrite.status,401,'Finance review writes must reject unauthenticated access');
 const authSettingsResponse=await fetch(supabaseUrl+'/auth/v1/settings',{headers:{apikey:publishableKey}});
 assert.equal(authSettingsResponse.status,200,'Supabase Auth public settings must be reachable');
 const authSettings=await authSettingsResponse.json();
