@@ -5,6 +5,9 @@ import { runInNewContext } from 'node:vm';
 const html = await fs.readFile(new URL('../index.html', import.meta.url), 'utf8');
 const designer = await fs.readFile(new URL('../home-designer.html', import.meta.url), 'utf8');
 const farmWorld = await fs.readFile(new URL('../farm-world.html', import.meta.url), 'utf8');
+const walletMigration = await fs.readFile(new URL('../supabase/migrations/20261221120000_boatswain_full_ledger_wallet_balance.sql', import.meta.url), 'utf8');
+assert.ok(walletMigration.includes('get_customer_wallet_balance'), 'Wallet balance must be aggregated over the complete ledger');
+assert.ok(walletMigration.includes('TO service_role'), 'Only the trusted server role may execute the full-ledger wallet balance function');
 const required = [
   'Boatswain Properties',
   './home-designer.html',
@@ -39,6 +42,9 @@ const required = [
   '/api/staff/customers/',
   '/api/staff/customers/',
   'customerWalletBalance',
+  'Print transaction record',
+  'printWalletTransaction',
+  'escapeReceiptHtml',
   '/api/me/wallet',
   '/api/me/virtual-account',
   '/api/me/payment-plans',
