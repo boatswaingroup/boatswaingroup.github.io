@@ -64,6 +64,10 @@ options = Options()
 options.add_argument("--headless=new")
 options.add_argument("--no-sandbox")
 options.add_argument("--disable-dev-shm-usage")
+options.add_argument("--enable-webgl")
+options.add_argument("--use-gl=angle")
+options.add_argument("--use-angle=swiftshader")
+options.add_argument("--enable-unsafe-swiftshader")
 options.add_argument("--window-size=1440,1100")
 driver = None
 
