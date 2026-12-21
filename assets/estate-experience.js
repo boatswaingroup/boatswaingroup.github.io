@@ -19,6 +19,9 @@ if (mount) {
   renderer.xr.enabled = true;
   renderer.domElement.style.touchAction = 'none';
   renderer.domElement.style.userSelect = 'none';
+  renderer.domElement.tabIndex = 0;
+  renderer.domElement.setAttribute('role','img');
+  renderer.domElement.setAttribute('aria-label','Interactive 3D estate and farm model. Drag to orbit, pinch or scroll to zoom, right-drag to pan, and use arrow keys when the model is focused.');
   mount.append(renderer.domElement);
   scene.add(new THREE.HemisphereLight('#f5fff7', '#71836d', 2.1));
   const sun = new THREE.DirectionalLight('#fff2d3', 2.5);
@@ -125,7 +128,7 @@ if (mount) {
 
   const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
   let selected=null, stage=0, dragging=false, dragMoved=false, dragButton=0, lastX=0, lastY=0, orbit=0, tilt=.62, distance=34;
-  let cameraTarget=new THREE.Vector3(0,0,0), cameraGoal=new THREE.Vector3(0,0,0), orbitGoal=0, tiltGoal=.62, distanceGoal=34, tourTimer=null, tourIndex=0;
+  let cameraTarget=new THREE.Vector3(0,0,0), cameraGoal=new THREE.Vector3(0,0,0), orbitGoal=0, tiltGoal=.62, distanceGoal=34, tourTimer=null, tourIndex=0, pinching=false, pinchDistance=0;
   const detail=document.querySelector('#estatePlotSelection');
   function choose(mesh){
     if(selected)selected.material.color.set(selected.userData.status==='reserved'?colors.reserved:colors.available);
@@ -138,12 +141,15 @@ if (mount) {
   renderer.domElement.addEventListener('pointerup',endDrag);
   renderer.domElement.addEventListener('pointercancel',endDrag);
   window.addEventListener('pointerup',endDrag);
-  renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();distance=Math.max(18,Math.min(62,distance+e.deltaY*.025));},{passive:false});
+  renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();distanceGoal=Math.max(18,Math.min(62,distanceGoal+e.deltaY*.025));},{passive:false});
+  renderer.domElement.addEventListener('touchstart',e=>{if(e.touches.length===2){pinching=true;pinchDistance=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);}},{passive:false});
+  renderer.domElement.addEventListener('touchmove',e=>{if(e.touches.length===2){e.preventDefault();pinching=true;const next=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);distanceGoal=Math.max(18,Math.min(62,distanceGoal+(pinchDistance-next)*.035));pinchDistance=next;}},{passive:false});
+  renderer.domElement.addEventListener('touchend',e=>{if(e.touches.length<2){pinching=false;pinchDistance=0;}},{passive:true});
   window.addEventListener('pointermove',e=>{
-    if(!dragging||renderer.xr.isPresenting)return;
+    if(!dragging||renderer.xr.isPresenting||pinching)return;
     const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;
     if(Math.abs(dx)+Math.abs(dy)>5)dragMoved=true;
-    if(e.pointerType==='touch'||dragButton===0){orbit-=dx*.006;tilt=Math.max(.2,Math.min(1.2,tilt+dy*.004));}else if(dragButton===2){const pan=distance*.0018;cameraGoal.x-=dx*pan*Math.cos(orbit);cameraGoal.z+=dx*pan*Math.sin(orbit);cameraGoal.y+=dy*pan;}
+    if(e.pointerType==='touch'||dragButton===0){orbitGoal-=dx*.006;tiltGoal=Math.max(.2,Math.min(1.2,tiltGoal+dy*.004));}else if(dragButton===2){const pan=distance*.0018;cameraGoal.x-=dx*pan*Math.cos(orbit);cameraGoal.z+=dx*pan*Math.sin(orbit);cameraGoal.y+=dy*pan;}
   });
   renderer.domElement.addEventListener('click',e=>{
     if(dragMoved){dragMoved=false;return;}
