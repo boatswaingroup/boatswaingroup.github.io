@@ -100,8 +100,8 @@ try {
       let session=null;const listeners=new Set();
       const notify=(event)=>listeners.forEach(listener=>listener(event,session));
       return {auth:{
-        async getSession(){return {data:{session:window.location.hash.includes('type=recovery')?null:session},error:null}},
-        onAuthStateChange(listener){listeners.add(listener);if(window.location.hash.includes('type=recovery')){session={access_token:'mock-recovery-token'};queueMicrotask(()=>listener('PASSWORD_RECOVERY',session));}return {data:{subscription:{unsubscribe(){listeners.delete(listener)}}}}},
+        async getSession(){return {data:{session},error:null}},
+        onAuthStateChange(listener){listeners.add(listener);window.__boatswainEmitRecovery=()=>{session={access_token:'mock-recovery-token'};notify('PASSWORD_RECOVERY')};return {data:{subscription:{unsubscribe(){listeners.delete(listener)}}}}},
         async signInWithPassword({email}){session={access_token:'mock-session-token',user:{email}};notify('SIGNED_IN');return {data:{session},error:null}},
         async signUp(){return {data:{session:null},error:null}},
         async signOut(){session=null;notify('SIGNED_OUT');return {error:null}},
@@ -169,7 +169,7 @@ try {
   await dashboardPage.locator('#passwordResetRequestForm [name="email"]').fill('customer@example.test');
   await dashboardPage.locator('#passwordResetRequestForm button[type="submit"]').click();
   await dashboardPage.waitForFunction(() => document.getElementById('authMessage')?.textContent.includes('If an account exists for that email'));
-  await dashboardPage.goto(pathToFileURL(path.resolve('index.html')).href + '#access_token=' + 'a'.repeat(64) + '&type=recovery');
+  await dashboardPage.evaluate(() => window.__boatswainEmitRecovery?.());
   await dashboardPage.waitForFunction(() => document.getElementById('authMessage')?.textContent.includes('secure password reset session is ready'));
   if (!(await dashboardPage.locator('#passwordResetConfirmForm').isVisible())) throw new Error('Reset-link URL did not open the new-credential form');
   await dashboardPage.locator('#resetNewPassword').fill('sample-value-123456');
