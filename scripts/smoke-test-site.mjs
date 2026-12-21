@@ -168,13 +168,13 @@ try {
   if (!(await dashboardPage.locator('#passwordResetRequestForm').isVisible())) throw new Error('Forgot-password action did not open the reset request form');
   await dashboardPage.locator('#passwordResetRequestForm [name="email"]').fill('customer@example.test');
   await dashboardPage.locator('#passwordResetRequestForm button[type="submit"]').click();
-  await dashboardPage.waitForFunction(() => document.getElementById('authMessage')?.textContent.includes('If an account with that email exists'));
+  await dashboardPage.waitForFunction(() => document.getElementById('authMessage')?.textContent.includes('If an account exists for that email'));
   await dashboardPage.goto(pathToFileURL(path.resolve('index.html')).href + '#passwordResetToken=' + 'a'.repeat(64));
   if (!(await dashboardPage.locator('#passwordResetConfirmForm').isVisible())) throw new Error('Reset-link URL did not open the new-credential form');
   await dashboardPage.locator('#resetNewPassword').fill('sample-value-123456');
   await dashboardPage.locator('#resetConfirmPassword').fill('sample-value-123456');
   await dashboardPage.locator('#passwordResetConfirmForm button[type="submit"]').click();
-  await dashboardPage.waitForFunction(() => document.getElementById('authMessage')?.textContent.includes('restored'));
+  await dashboardPage.waitForFunction(() => document.getElementById('authMessage')?.textContent.includes('password has been reset'));
   if (!(await dashboardPage.locator('#loginForm').isVisible())) throw new Error('Successful reset did not return the customer to sign-in');
   await dashboardPage.close();
   const designerPage = await browser.newPage();
