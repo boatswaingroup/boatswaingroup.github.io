@@ -263,11 +263,11 @@ if (mount) {
     if(!activeAnimal){if(animalStatus)animalStatus.textContent='Select an animal in the 3D farm first.';return;}
     const animal=activeAnimal,info=animal.userData;
     info[action+'Count']=(info[action+'Count']||0)+1;
-    animal.material.emissive=new THREE.Color(action==='feed'?'#567b36':'#397d99');
+    const actionLabels={feed:'Fed',water:'Water provided',inspect:'Inspected',pet:'Petted'};const actionColors={feed:'#567b36',water:'#397d99',inspect:'#b48b39',pet:'#9a6eaa'};animal.material.emissive=new THREE.Color(actionColors[action]||'#567b36');
     animal.material.emissiveIntensity=.28;
     const token=window.BoatswainGetAccessToken?.();
     if(!token){
-      if(animalStatus)animalStatus.textContent=info.animalName+' · '+(action==='feed'?'Fed':'Water provided')+' in this visit. Sign in to save this interaction to your account; this does not update operational farm records.';
+      if(animalStatus)animalStatus.textContent=info.animalName+' · '+(actionLabels[action]||'Interacted')+' in this visit. Sign in to save this interaction to your account; this does not update operational farm records.';
       return;
     }
     if(animalStatus)animalStatus.textContent='Saving '+action+' interaction for '+info.animalName+'…';
@@ -456,6 +456,8 @@ if (mount) {
   document.querySelector('#estateAnimalPicker')?.addEventListener('change',e=>{const target=animalTargets.find(mesh=>mesh.userData.animalId===e.target.value);if(target)selectAnimal(target);});
   document.querySelector('#estateFeedAnimal')?.addEventListener('click',()=>{void careForAnimal('feed')});
   document.querySelector('#estateWaterAnimal')?.addEventListener('click',()=>{void careForAnimal('water')});
+  document.querySelector('#estateInspectAnimal')?.addEventListener('click',()=>{void careForAnimal('inspect')});
+  document.querySelector('#estatePetAnimal')?.addEventListener('click',()=>{void careForAnimal('pet')});
   document.querySelectorAll('[data-avatar-move]').forEach(button=>{const key=button.dataset.avatarMove;button.addEventListener('pointerdown',e=>{e.preventDefault();movementKeys.add(key);button.setPointerCapture?.(e.pointerId)});['pointerup','pointercancel','lostpointercapture','pointerleave'].forEach(type=>button.addEventListener(type,()=>movementKeys.delete(key)));});
   window.addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key)&&avatarWalking){movementKeys.add(key);e.preventDefault();}});
   window.addEventListener('keyup',e=>movementKeys.delete(e.key.toLowerCase()));
