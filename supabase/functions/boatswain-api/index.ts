@@ -412,8 +412,12 @@ Deno.serve(async (req: Request) => {
       const status=url.searchParams.get("status");
       const allowedStatuses=["RECEIVED","SETTLED","REJECTED","REVERSED"];
       if(status&&!allowedStatuses.includes(status))return fail("Invalid funding status filter",400,origin);
-      const limit=Math.min(100,Math.max(1,Number(url.searchParams.get("limit")??25)||25));
-      const offset=Math.max(0,Number(url.searchParams.get("offset")??0)||0);
+      const requestedLimit=Number(url.searchParams.get("limit")??25);
+      const requestedOffset=Number(url.searchParams.get("offset")??0);
+      if(!Number.isSafeInteger(requestedLimit)||requestedLimit<1||!Number.isSafeInteger(requestedOffset)||requestedOffset<0||requestedOffset>10000000)
+        return fail("Funding pagination must use a positive integer limit and a valid offset",400,origin);
+      const limit=Math.min(100,requestedLimit);
+      const offset=requestedOffset;
       const query=db.from("WalletFunding")
         .select('id,provider,providerTransactionId,amountKobo,currency,status,settledAt,createdAt,customer:Customer(id,fullName,email,phone),virtualAccount:VirtualAccount(id,accountName,bankName,accountNumber,status)',{count:"exact"})
         .order("createdAt",{ascending:false}).range(offset,offset+limit-1);
