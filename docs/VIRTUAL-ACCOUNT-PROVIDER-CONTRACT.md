@@ -6,7 +6,8 @@ This is the provider-neutral contract for customer-specific NGN bank-transfer fu
 
 - The Supabase schema contains `VirtualAccount`, `WalletFunding` and ledger linkage.
 - `GET /api/me/virtual-account` returns only the signed-in customer's account. An account number is exposed only when a provider-issued account has status `ACTIVE`. Pending/unavailable states explicitly tell the customer not to transfer funds.
-- `GET /api/me/wallet` calculates the NGN balance from immutable ledger entries and returns recent entries in integer kobo.
+- `GET /api/me/wallet` calculates the NGN balance across the complete immutable ledger using the restricted `get_customer_wallet_balance` database function, then returns the 100 most recent entries in integer kobo. The response flags when older entries remain outside the recent-entry window.
+- The customer dashboard can print a transaction record for an individual ledger entry. The record clearly identifies itself as a wallet-ledger record, not a bank receipt, tax invoice or proof of a separate contract.
 - `public.settle_verified_wallet_funding(p_funding_id)` is an atomic, idempotent database settlement function. It locks the funding row, checks customer/account ownership, active NGN account status and positive amount, changes `RECEIVED` to `SETTLED`, and inserts one immutable `WALLET_FUNDING` credit. Repeated calls return the existing ledger entry.
 - The customer dashboard displays the ledger-derived balance and an unavailable-account message when no active provider account exists.
 - No account issuance endpoint, provider webhook, withdrawal, or spend capability is deployed. No provider account number is fabricated or displayed.
