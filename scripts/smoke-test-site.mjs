@@ -39,7 +39,8 @@ try {
           estate: { id: 'estate-demo', name: 'Boatswain Demo Estate', slug: 'boatswain-demo' },
           plots: [
             { id: 'plot-demo-001', plotCode: 'A-001', sizeSqm: 300, priceKobo: '350000000', status: 'AVAILABLE' },
-            { id: 'plot-demo-002', plotCode: 'A-002', sizeSqm: 450, priceKobo: '500000000', status: 'AVAILABLE' }
+            { id: 'plot-demo-002', plotCode: 'A-002', sizeSqm: 450, priceKobo: '500000000', status: 'AVAILABLE' },
+            ...Array.from({ length: 28 }, (_, index) => ({ id: 'plot-demo-'+String(index+3).padStart(3,'0'), plotCode: 'A-'+String(index+3).padStart(3,'0'), sizeSqm: 300, priceKobo: '350000000', status: 'AVAILABLE' }))
           ]
         }
       });
@@ -162,6 +163,11 @@ try {
   await page.locator('#maxPrice').fill('');
   await page.locator('#sort').selectOption('high');
   if (!(await page.locator('.property:visible h3').first().innerText()).includes('GreenFarm')) throw new Error('Price sorting did not reorder the cards');
+  await page.locator('#estateModelPlot').selectOption('plot-demo-030');
+  if (!(await page.locator('#estatePlotSelection').innerText()).includes('Selected from live inventory')) throw new Error('Live plot outside the first 25 3D markers could not be selected');
+  await page.locator('#estateDesignHome').click();
+  await page.waitForURL(/home-designer\\.html/);
+  if (!(await page.locator('#selectedPlotTitle').innerText()).includes('A-030')) throw new Error('Home Designer did not open with the selected off-screen live plot');
   await page.locator('#resetFilters').click();
   if (await page.locator('.property:visible').count() !== 6) throw new Error('Clear filters did not restore all six listings');
   await page.locator('#search').fill('no matching estate');
