@@ -151,4 +151,4 @@ Useful candidate patterns include React/TypeScript, Express, PostgreSQL/Prisma, 
 
 ## One-click cloud deployment
 
-A Render Blueprint is provided in [`render.yaml`](./render.yaml). It provisions the website, Node API and private PostgreSQL database together. Review the resource plans and charges before applying. See the [cloud deployment guide](./docs/ONE_CLICK_CLOUD_DEPLOY.md) for setup, secrets, health checks and the current Supabase integration boundary.
+Shared static-site deployment manifests are provided for Render (`render.yaml`), Netlify (`netlify.toml`) and Vercel (`vercel.json`). Each provider builds the same allow-listed artifact into `deploy/public`. The live customer API/authentication remains on the configured Supabase project; the local Node/Prisma API and PostgreSQL stack are not provisioned as a disconnected duplicate production backend. See the [cloud deployment guide](./docs/ONE_CLICK_CLOUD_DEPLOY.md) for one-click setup and release checks.
