@@ -118,8 +118,10 @@ try {
     };
   });
   await dashboardPage.route('https://boatswain-api.test/**', async route => {
+    const corsHeaders = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
     const url = new URL(route.request().url());
     const method = route.request().method();
+    if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: corsHeaders });
     let payload = {};
     if (url.pathname === '/api/auth/login' && method === 'POST') {
       payload = { accessToken: 'mock-session-token', customer: { id: 'customer-1', fullName: 'Browser Test Customer', email: 'customer@example.test', role: 'CUSTOMER' } };
@@ -138,15 +140,15 @@ try {
       }] };
     } else if (url.pathname === '/api/auth/password-reset/request' && method === 'POST') {
       payload = { message: 'If an account with that email exists, a reset link will be sent.' };
-      return route.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify(payload) });
+      return route.fulfill({ status: 202, contentType: 'application/json', headers: corsHeaders, body: JSON.stringify(payload) });
     } else if (url.pathname === '/api/auth/password-reset/confirm' && method === 'POST') {
       payload = { message: 'Your account access has been restored.' };
     } else if (url.pathname === '/api/auth/logout' && method === 'POST') {
       payload = { ok: true, message: 'This session has been revoked' };
     } else {
-      return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'Unexpected mocked API request: ' + method + ' ' + url.pathname }) });
+      return route.fulfill({ status: 404, contentType: 'application/json', headers: corsHeaders, body: JSON.stringify({ error: 'Unexpected mocked API request: ' + method + ' ' + url.pathname }) });
     }
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payload) });
+    return route.fulfill({ status: 200, contentType: 'application/json', headers: corsHeaders, body: JSON.stringify(payload) });
   });
   await dashboardPage.goto(pathToFileURL(path.resolve('index.html')).href);
   await dashboardPage.locator('[data-modal="account"]').first().click();
