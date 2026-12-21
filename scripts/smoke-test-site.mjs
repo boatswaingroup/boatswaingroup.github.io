@@ -44,6 +44,8 @@ try {
   if (!(await page.locator('#estateViewFarm').count())) throw new Error('Farm camera preset is missing');
   if (!(await page.locator('#estateTour').count())) throw new Error('Guided 3D tour control is missing');
   if (!(await page.locator('#estateFullscreen').count())) throw new Error('3D full-screen control is missing');
+  if (!(await page.locator('#estateLandscapeMode').count())) throw new Error('Landscape workspace control is missing');
+  if (!(await page.locator('#estateLandscapeHint').count())) throw new Error('Landscape workspace guidance is missing');
   await page.locator('#estate3dCanvas canvas').waitFor({ state: 'visible', timeout: 20000 });
   await page.waitForFunction(() => document.getElementById('estateModelEstate')?.value === 'boatswain-demo');
   if (await page.locator('#estateModelEstate').isDisabled()) throw new Error('Published estate selector did not load live estate records');
@@ -51,6 +53,11 @@ try {
   await page.waitForFunction(() => document.getElementById('estatePlotSelection')?.textContent.includes('A-001'));
   if (!(await page.locator('#estatePlotSelection').innerText()).includes('₦3,500,000.00')) throw new Error('3D plot inspector did not display the published Naira price');
   if (!(await page.locator('#estateInventoryNote').innerText()).includes('illustrative')) throw new Error('3D inventory must disclose that plot positions are illustrative');
+  await page.locator('#estateLandscapeMode').click();
+  if (!(await page.locator('.experience-shell').evaluate(element => element.classList.contains('landscape-mode')))) throw new Error('Landscape workspace did not expand the 3D block');
+  if (await page.locator('#estateLandscapeMode').getAttribute('aria-pressed') !== 'true') throw new Error('Landscape workspace state was not announced accessibly');
+  await page.locator('#estateLandscapeMode').click();
+  if (await page.locator('.experience-shell').evaluate(element => element.classList.contains('landscape-mode'))) throw new Error('Landscape workspace did not exit cleanly');
   await page.locator('#estateRefreshInventory').click();
   await page.waitForFunction(() => document.getElementById('estateInventoryNote')?.textContent.includes('Refreshed'));
   const sceneCanvas = page.locator('#estate3dCanvas canvas');
@@ -164,6 +171,10 @@ try {
   if (!mobileCanvasBox || mobileCanvasBox.width < 300 || mobileCanvasBox.height < 250) throw new Error('3D scene did not size correctly on a mobile viewport');
   if (!(await mobilePage.locator('#estateModelEstate').isVisible())) throw new Error('Live estate selector is not visible on mobile');
   if (!(await mobilePage.locator('#estateModelPlot').isVisible())) throw new Error('Available plot selector is not visible on mobile');
+  await mobilePage.locator('#estateLandscapeMode').click();
+  if (!(await mobilePage.locator('.experience-shell').evaluate(element => element.classList.contains('landscape-mode')))) throw new Error('Mobile landscape workspace did not expand');
+  await mobilePage.locator('#estateLandscapeMode').click();
+  if (await mobilePage.locator('.experience-shell').evaluate(element => element.classList.contains('landscape-mode'))) throw new Error('Mobile landscape workspace did not exit');
   await mobilePage.locator('#estateModelPlot').selectOption('plot-demo-001');
   if (!(await mobilePage.locator('#estatePlotSelection').innerText()).includes('A-001')) throw new Error('Mobile plot selection did not update the 3D inspector');
   await mobilePage.locator('#estateTour').click();
