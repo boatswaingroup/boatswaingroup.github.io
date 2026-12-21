@@ -15,6 +15,9 @@ if (mount) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, compactDevice ? 1.25 : 2));
   renderer.shadowMap.enabled = !compactDevice;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  if (!compactDevice) {
+    renderer.shadowMap.autoUpdate = true;
+  }
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
@@ -27,15 +30,47 @@ if (mount) {
   mount.append(renderer.domElement);
   scene.add(new THREE.HemisphereLight('#f5fff7', '#71836d', 2.1));
   const sun = new THREE.DirectionalLight('#fff2d3', 2.5);
-  sun.position.set(-12, 24, 15); sun.castShadow = true; scene.add(sun);
+  sun.position.set(-12, 24, 15); sun.castShadow = !compactDevice;
+  sun.shadow.mapSize.set(compactDevice ? 512 : 2048, compactDevice ? 512 : 2048);
+  sun.shadow.camera.left = -42; sun.shadow.camera.right = 42;
+  sun.shadow.camera.top = 38; sun.shadow.camera.bottom = -38;
+  sun.shadow.normalBias = 0.035; sun.shadow.bias = -0.00012;
+  scene.add(sun);
 
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(64, 54), new THREE.MeshStandardMaterial({color:'#a9c69b', roughness:1}));
+  // Procedural PBR surface maps add natural variation without downloading large textures.
+  function makeSurfaceTexture(base, spread, repeatX, repeatY) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    const image = ctx.createImageData(256, 256);
+    let seed = 713;
+    for (let i = 0; i < image.data.length; i += 4) {
+      seed = (seed * 16807) % 2147483647;
+      const noise = ((seed / 2147483647) - .5) * spread;
+      image.data[i] = Math.max(0, Math.min(255, base[0] + noise));
+      image.data[i + 1] = Math.max(0, Math.min(255, base[1] + noise));
+      image.data[i + 2] = Math.max(0, Math.min(255, base[2] + noise));
+      image.data[i + 3] = 255;
+    }
+    ctx.putImageData(image, 0, 0);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(repeatX, repeatY);
+    texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    return texture;
+  }
+  const grassTexture = makeSurfaceTexture([133, 164, 112], 46, 8, 7);
+  const roadTexture = makeSurfaceTexture([151, 126, 91], 36, 1, 8);
+  const pathTexture = makeSurfaceTexture([198, 190, 166], 22, 1, 9);
+
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(64, 54), new THREE.MeshStandardMaterial({map:grassTexture, bumpMap:grassTexture, bumpScale:.055, color:'#ffffff', roughness:1}));
   ground.rotation.x = -Math.PI/2; ground.position.y = -0.08; ground.receiveShadow = true; scene.add(ground);
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 48), new THREE.MeshStandardMaterial({color:'#c5b99c'}));
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 48), new THREE.MeshStandardMaterial({map:roadTexture, bumpMap:roadTexture, bumpScale:.035, roughness:.96}));
   road.rotation.x=-Math.PI/2; road.position.set(0,0.01,0); scene.add(road);
   const farmAccessRoad=new THREE.Mesh(new THREE.PlaneGeometry(29,3.2),new THREE.MeshStandardMaterial({color:'#b8ad91',roughness:1}));
   farmAccessRoad.rotation.x=-Math.PI/2;farmAccessRoad.position.set(-14.2,.012,0);scene.add(farmAccessRoad);
-  const footpath=new THREE.Mesh(new THREE.PlaneGeometry(2.1,45),new THREE.MeshStandardMaterial({color:'#d8cfb8',roughness:1}));
+  const footpath=new THREE.Mesh(new THREE.PlaneGeometry(2.1,45),new THREE.MeshStandardMaterial({map:pathTexture,bumpMap:pathTexture,bumpScale:.018,roughness:1}));
   footpath.rotation.x=-Math.PI/2;footpath.position.set(4.1,.014,0);scene.add(footpath);
   const streetLights=new THREE.Group();scene.add(streetLights);
   for(let i=0;i<6;i++){const z=-20+i*8;const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,3.2,7),new THREE.MeshStandardMaterial({color:'#344c42',metalness:.35,roughness:.6}));pole.position.set(3.05,1.6,z);streetLights.add(pole);const lamp=new THREE.Mesh(new THREE.SphereGeometry(.22,8,6),new THREE.MeshStandardMaterial({color:'#ffe5a1',emissive:'#d8a94d',emissiveIntensity:.45}));lamp.position.set(3.05,3.2,z);streetLights.add(lamp);}
@@ -260,6 +295,47 @@ if (mount) {
   document.querySelector('#estateViewFarm')?.addEventListener('click',()=>{stopTour();setCameraPreset('farm');setStage(3)});
   document.querySelector('#estateTour')?.addEventListener('click',startTour);
   document.querySelector('#estateFullscreen')?.addEventListener('click',async()=>{try{if(!document.fullscreenElement)await mount.requestFullscreen?.();else await document.exitFullscreen?.();}catch{if(detail)detail.textContent='Full-screen mode is not available in this browser.';}});
+  const landscapeButton=document.querySelector('#estateLandscapeMode');
+  const landscapeHint=document.querySelector('#estateLandscapeHint');
+  const experienceShell=document.querySelector('.estate-experience .experience-shell');
+  async function setLandscapeMode(enabled){
+    if(!experienceShell||!landscapeButton)return;
+    if(enabled){
+      experienceShell.classList.add('landscape-mode');
+      document.body.style.overflow='hidden';
+      landscapeButton.textContent='Exit landscape mode';
+      landscapeButton.setAttribute('aria-pressed','true');
+      if(landscapeHint)landscapeHint.textContent='Landscape workspace is active. Rotate your phone sideways for the widest view; all controls remain available.';
+      try{
+        if(!document.fullscreenElement&&experienceShell.requestFullscreen)await experienceShell.requestFullscreen();
+      }catch{}
+      try{
+        if(screen.orientation?.lock)await screen.orientation.lock('landscape');
+      }catch{
+        if(landscapeHint)landscapeHint.textContent='Landscape workspace is active. If your screen has not rotated, turn your device sideways manually. Your browser may not permit automatic orientation locking.';
+      }
+      resize();
+    }else{
+      experienceShell.classList.remove('landscape-mode');
+      document.body.style.overflow='';
+      landscapeButton.textContent='Enter landscape mode';
+      landscapeButton.setAttribute('aria-pressed','false');
+      try{screen.orientation?.unlock?.();}catch{}
+      try{if(document.fullscreenElement)await document.exitFullscreen();}catch{}
+      resize();
+    }
+  }
+  landscapeButton?.addEventListener('click',()=>setLandscapeMode(!experienceShell?.classList.contains('landscape-mode')));
+  document.addEventListener('fullscreenchange',()=>{
+    if(!document.fullscreenElement&&experienceShell?.classList.contains('landscape-mode')){
+      experienceShell.classList.remove('landscape-mode');
+      document.body.style.overflow='';
+      if(landscapeButton){landscapeButton.textContent='Enter landscape mode';landscapeButton.setAttribute('aria-pressed','false');}
+      try{screen.orientation?.unlock?.();}catch{}
+      resize();
+    }
+  });
+  window.addEventListener('orientationchange',resize);
   window.addEventListener('keydown',e=>{if(!mount.contains(document.activeElement))return;const step=distance*.06;if(e.key==='ArrowLeft')cameraGoal.x-=step;if(e.key==='ArrowRight')cameraGoal.x+=step;if(e.key==='ArrowUp')cameraGoal.z-=step;if(e.key==='ArrowDown')cameraGoal.z+=step;if(e.key==='+'||e.key==='=')distanceGoal=Math.max(18,distanceGoal-2);if(e.key==='-')distanceGoal=Math.min(62,distanceGoal+2);});
   const vrHost=document.querySelector('#estateVrButton');
   if(navigator.xr&&vrHost){
