@@ -46,7 +46,7 @@ try {
   if (!(await page.locator('#estateFullscreen').count())) throw new Error('3D full-screen control is missing');
   if (!(await page.locator('#estateLandscapeMode').count())) throw new Error('Landscape workspace control is missing');
   if (!(await page.locator('#estateLandscapeHint').count())) throw new Error('Landscape workspace guidance is missing');
-  for (const id of ['estateStartPoint','estateAvatarRole','estateWalkToggle','estateDesignHome','estateFeedAnimal','estateWaterAnimal','estateAnimalStatus']) if (!(await page.locator('#'+id).count())) throw new Error('Estate visitor/home/farm interaction control is missing: '+id);
+  for (const id of ['estateStartPoint','estateAvatarRole','estateAvatarSkin','estateWalkToggle','estateDesignHome','estateFeedAnimal','estateWaterAnimal','estateAnimalStatus']) if (!(await page.locator('#'+id).count())) throw new Error('Estate visitor/home/farm interaction control is missing: '+id);
   await page.locator('#estate3dCanvas canvas').waitFor({ state: 'visible', timeout: 20000 });
   await page.waitForFunction(() => document.getElementById('estateModelEstate')?.value === 'boatswain-demo');
   if (await page.locator('#estateModelEstate').isDisabled()) throw new Error('Published estate selector did not load live estate records');
@@ -58,7 +58,7 @@ try {
   if (await page.locator('#estateWalkToggle').getAttribute('aria-pressed') !== 'true') throw new Error('Visitor avatar walking mode did not activate');
   await page.keyboard.down('w'); await page.waitForTimeout(150); await page.keyboard.up('w');
   await page.locator('#estateWalkToggle').click();
-  const designerHref = await page.locator('#estateDesignHome').getAttribute('data-href');
+
   await page.waitForFunction(() => document.getElementById('estatePlotSelection')?.textContent.includes('A-001'));
   if (!(await page.locator('#estatePlotSelection').innerText()).includes('₦3,500,000.00')) throw new Error('3D plot inspector did not display the published Naira price');
   if (!(await page.locator('#estateInventoryNote').innerText()).includes('illustrative')) throw new Error('3D inventory must disclose that plot positions are illustrative');
