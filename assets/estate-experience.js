@@ -383,6 +383,7 @@ if (mount) {
   const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
   let selected=null, stage=0, dragging=false, dragMoved=false, dragButton=0, lastX=0, lastY=0, orbit=0, tilt=.62, distance=34;
   let cameraTarget=new THREE.Vector3(0,0,0), cameraGoal=new THREE.Vector3(0,0,0), orbitGoal=0, tiltGoal=.62, distanceGoal=34, tourTimer=null, tourIndex=0, pinching=false, pinchDistance=0;
+  let panoramicLook=false, panoramaYaw=0, panoramaPitch=0;
   const detail=document.querySelector('#estatePlotSelection');
   const inventoryNote=document.querySelector('#estateInventoryNote');
   const estatePicker=document.querySelector('#estateModelEstate');
@@ -479,7 +480,7 @@ if (mount) {
   renderer.domElement.addEventListener('pointerup',endDrag);
   renderer.domElement.addEventListener('pointercancel',endDrag);
   window.addEventListener('pointerup',endDrag);
-  renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();distanceGoal=Math.max(18,Math.min(62,distanceGoal+e.deltaY*.025));},{passive:false});
+  renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();if(panoramicLook){camera.fov=Math.max(45,Math.min(90,camera.fov+e.deltaY*.035));camera.updateProjectionMatrix();}else distanceGoal=Math.max(18,Math.min(62,distanceGoal+e.deltaY*.025));},{passive:false});
   renderer.domElement.addEventListener('touchstart',e=>{if(e.touches.length===2){pinching=true;pinchDistance=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);}},{passive:false});
   renderer.domElement.addEventListener('touchmove',e=>{if(e.touches.length===2){e.preventDefault();pinching=true;const next=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);distanceGoal=Math.max(18,Math.min(62,distanceGoal+(pinchDistance-next)*.035));pinchDistance=next;}},{passive:false});
   renderer.domElement.addEventListener('touchend',e=>{if(e.touches.length<2){pinching=false;pinchDistance=0;}},{passive:true});
@@ -487,7 +488,8 @@ if (mount) {
     if(!dragging||renderer.xr.isPresenting||pinching)return;
     const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;
     if(Math.abs(dx)+Math.abs(dy)>5)dragMoved=true;
-    if(e.pointerType==='touch'||dragButton===0){orbitGoal-=dx*.006;tiltGoal=Math.max(.2,Math.min(1.2,tiltGoal+dy*.004));}else if(dragButton===2){const pan=distance*.0018;cameraGoal.x-=dx*pan*Math.cos(orbit);cameraGoal.z+=dx*pan*Math.sin(orbit);cameraGoal.y+=dy*pan;}
+    if(panoramicLook){panoramaYaw-=dx*.0045;panoramaPitch=Math.max(-Math.PI/2+.08,Math.min(Math.PI/2-.08,panoramaPitch+dy*.0045));camera.rotation.order='YXZ';camera.rotation.set(panoramaPitch,panoramaYaw,0);}
+    else if(e.pointerType==='touch'||dragButton===0){orbitGoal-=dx*.006;tiltGoal=Math.max(.2,Math.min(1.2,tiltGoal+dy*.004));}else if(dragButton===2){const pan=distance*.0018;cameraGoal.x-=dx*pan*Math.cos(orbit);cameraGoal.z+=dx*pan*Math.sin(orbit);cameraGoal.y+=dy*pan;}
   });
   renderer.domElement.addEventListener('click',e=>{
     if(dragMoved){dragMoved=false;return;}
@@ -516,7 +518,22 @@ if (mount) {
   function stopTour(){if(tourTimer){clearInterval(tourTimer);tourTimer=null;}const button=document.querySelector('#estateTour');if(button){button.textContent='Start guided tour';button.setAttribute('aria-pressed','false');}}
   function startTour(){if(tourTimer){stopTour();return;}tourIndex=0;const button=document.querySelector('#estateTour');if(button){button.textContent='Stop guided tour';button.setAttribute('aria-pressed','true');}const visit=()=>{const stop=tourStops[tourIndex%tourStops.length];setStage(stop==='farm'||stop==='community'?3:2);setCameraPreset(stop);tourIndex++;};visit();tourTimer=setInterval(visit,6500);}
   document.querySelector('#estateStage')?.addEventListener('input',e=>setStage(e.target.value));
-  document.querySelector('#estateViewReset')?.addEventListener('click',()=>{stopTour();setCameraPreset('estate');setStage(2)});
+  document.querySelector('#estateViewReset')?.addEventListener('click',()=>{stopTour();panoramicLook=false;const panoramaButton=document.querySelector('#estate360Toggle');if(panoramaButton){panoramaButton.textContent='Enter 360° view';panoramaButton.setAttribute('aria-pressed','false');}camera.fov=48;camera.updateProjectionMatrix();setCameraPreset('estate');setStage(2)});
+  document.querySelector('#estate360Toggle')?.addEventListener('click',()=>{
+    const button=document.querySelector('#estate360Toggle');panoramicLook=!panoramicLook;
+    if(panoramicLook){
+      stopTour();avatarWalking=false;movementKeys.clear();
+      const direction=new THREE.Vector3();camera.getWorldDirection(direction);
+      panoramaYaw=Math.atan2(-direction.x,-direction.z);panoramaPitch=Math.asin(Math.max(-1,Math.min(1,direction.y)));
+      camera.fov=75;camera.updateProjectionMatrix();camera.rotation.order='YXZ';camera.rotation.set(panoramaPitch,panoramaYaw,0);
+      if(button){button.textContent='Exit 360° view';button.setAttribute('aria-pressed','true');}
+      if(detail)detail.textContent='360° look-around active from this viewpoint. Drag or swipe to look in every direction; use the wheel to adjust field of view.';
+    }else{
+      camera.fov=48;camera.updateProjectionMatrix();
+      if(button){button.textContent='Enter 360° view';button.setAttribute('aria-pressed','false');}
+      if(detail)detail.textContent='Interactive estate and farm view restored.';
+    }
+  });
   document.querySelector('#estateViewPlots')?.addEventListener('click',()=>{stopTour();setCameraPreset('plots');setStage(2)});
   document.querySelector('#estateViewFarm')?.addEventListener('click',()=>{stopTour();setCameraPreset('farm');setStage(3)});
   document.querySelector('#estateTour')?.addEventListener('click',startTour);
@@ -604,17 +621,23 @@ if (mount) {
   window.addEventListener('orientationchange',resize);
   window.addEventListener('keydown',e=>{if(!mount.contains(document.activeElement))return;const step=distance*.06;if(e.key==='ArrowLeft')cameraGoal.x-=step;if(e.key==='ArrowRight')cameraGoal.x+=step;if(e.key==='ArrowUp')cameraGoal.z-=step;if(e.key==='ArrowDown')cameraGoal.z+=step;if(e.key==='+'||e.key==='=')distanceGoal=Math.max(18,distanceGoal-2);if(e.key==='-')distanceGoal=Math.min(62,distanceGoal+2);});
   const vrHost=document.querySelector('#estateVrButton');
-  if(navigator.xr&&vrHost){
-    try{vrHost.append(VRButton.createButton(renderer));}
-    catch{vrHost.textContent='VR unavailable in this browser';}
-  }else if(vrHost){vrHost.textContent='VR requires a compatible headset and WebXR browser';vrHost.setAttribute('aria-disabled','true');}
+  if(vrHost){
+    vrHost.textContent='Checking VR support…';
+    if(!window.isSecureContext||!navigator.xr){vrHost.textContent='VR requires HTTPS and a WebXR-compatible browser/headset';vrHost.setAttribute('aria-disabled','true');}
+    else if(typeof navigator.xr.isSessionSupported==='function'){
+      navigator.xr.isSessionSupported('immersive-vr').then(supported=>{
+        if(!supported){vrHost.textContent='No compatible VR headset detected';vrHost.setAttribute('aria-disabled','true');return;}
+        vrHost.replaceChildren(VRButton.createButton(renderer));
+      }).catch(()=>{vrHost.textContent='VR capability check failed; use 360° view instead';vrHost.setAttribute('aria-disabled','true');});
+    }else{try{vrHost.append(VRButton.createButton(renderer));}catch{vrHost.textContent='VR unavailable in this browser';vrHost.setAttribute('aria-disabled','true');}}
+  }
   function resize(){const w=mount.clientWidth||800,h=mount.clientHeight||470;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
   new ResizeObserver(resize).observe(mount);resize();
   renderer.setAnimationLoop(()=>{
     windmill.rotation.z-=.012;
     fishSchool.rotation.y+=.0018;
     const target=new THREE.Vector3(0,0,0);
-    if(!renderer.xr.isPresenting){
+    if(!renderer.xr.isPresenting&&!panoramicLook){
       if(avatarWalking){const delta=Math.min(.05,renderer.info.render.frame?1/60:1/60);moveAvatar(delta);cameraTarget.lerp(new THREE.Vector3(avatar.position.x,avatar.position.y+1.1,avatar.position.z),.16);camera.position.set(avatar.position.x-Math.sin(walkHeading)*7,avatar.position.y+3.5,avatar.position.z-Math.cos(walkHeading)*7);camera.lookAt(cameraTarget);}
       else{cameraTarget.lerp(cameraGoal,.085);orbit+=(orbitGoal-orbit)*.085;tilt+=(tiltGoal-tilt)*.085;distance+=(distanceGoal-distance)*.085;camera.position.set(cameraTarget.x+Math.sin(orbit)*Math.cos(tilt)*distance,cameraTarget.y+Math.sin(tilt)*distance,cameraTarget.z+Math.cos(orbit)*Math.cos(tilt)*distance);camera.lookAt(cameraTarget);}
     }
