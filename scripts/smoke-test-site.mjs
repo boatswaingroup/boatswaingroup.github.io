@@ -93,8 +93,7 @@ try {
   await page.locator('#estateAvatarBuild').selectOption('athletic');
   await page.locator('#estateAvatarHair').selectOption('long');
   await page.locator('#estateAvatarSkin').selectOption('golden');
-  await page.locator('#estateWalkToggle').click();
-  if (await page.locator('#estateWalkToggle').getAttribute('aria-pressed') !== 'true') throw new Error('Visitor avatar walking mode did not activate');
+  if (await page.locator('#estateWalkToggle').getAttribute('aria-pressed') !== 'true') throw new Error('Choosing the selected plot did not start the visitor avatar');
   await page.keyboard.down('w'); await page.waitForTimeout(150); await page.keyboard.up('w');
   await page.locator('#estateWalkToggle').click();
 
