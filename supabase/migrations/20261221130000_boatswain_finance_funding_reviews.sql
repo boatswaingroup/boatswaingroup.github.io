@@ -55,3 +55,6 @@ $$;
 CREATE TRIGGER "FinanceFundingReview_immutable"
 BEFORE UPDATE OR DELETE ON public."FinanceFundingReview"
 FOR EACH ROW EXECUTE FUNCTION public.prevent_finance_funding_review_mutation();
+
+REVOKE ALL ON FUNCTION public.prevent_finance_funding_review_mutation() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.prevent_finance_funding_review_mutation() TO service_role;
