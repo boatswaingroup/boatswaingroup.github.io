@@ -303,7 +303,7 @@ if (mount) {
   function setStartPoint(value){
     if(value==='farm'){avatar.position.set(-22,0,0);setStage(3);setCameraPreset('farm');}
     else if(value==='community'){avatar.position.set(0,0,-12);setStage(3);setCameraPreset('community');}
-    else if(value==='plot'&&selected){avatar.position.set(selected.position.x,0,selected.position.z+2);setStage(2);cameraGoal.copy(selected.position);cameraGoal.z+=2;}
+    else if(value==='plot'&&selectedLivePlot){const point=selected?.userData.source==='live'?selected.position:new THREE.Vector3(14,0,-12);avatar.position.set(point.x,0,point.z+2);setStage(3);cameraGoal.copy(point);cameraGoal.z+=2;}
     else{avatar.position.set(2,0,18);setStage(2);setCameraPreset('estate');}
     avatarWalking=true;
     const toggle=document.querySelector('#estateWalkToggle');if(toggle){toggle.textContent='Stop walking';toggle.setAttribute('aria-pressed','true');}
