@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 
 DO $$
 BEGIN
@@ -32,10 +32,10 @@ CREATE TABLE public."LedgerEntry" (
   "createdAt" timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-\\i supabase/migrations/20261206121110_boatswain_virtual_accounts_wallet_funding.sql
-\\i supabase/migrations/20261206121116_boatswain_verified_wallet_settlement.sql
-\\i supabase/migrations/20261221120000_boatswain_full_ledger_wallet_balance.sql
-\\i supabase/migrations/20261221130000_boatswain_finance_funding_reviews.sql
+\i supabase/migrations/20261206121110_boatswain_virtual_accounts_wallet_funding.sql
+\i supabase/migrations/20261206121116_boatswain_verified_wallet_settlement.sql
+\i supabase/migrations/20261221120000_boatswain_full_ledger_wallet_balance.sql
+\i supabase/migrations/20261221130000_boatswain_finance_funding_reviews.sql
 
 INSERT INTO public."Customer" ("id","fullName","email","phone","role","accountStatus")
 VALUES ('customer-finance-test','Test Customer','finance-test@example.invalid','0000000000','CUSTOMER','ACTIVE');
