@@ -6,6 +6,16 @@ const html = await fs.readFile(new URL('../index.html', import.meta.url), 'utf8'
 const designer = await fs.readFile(new URL('../home-designer.html', import.meta.url), 'utf8');
 const farmWorld = await fs.readFile(new URL('../farm-world.html', import.meta.url), 'utf8');
 const walletMigration = await fs.readFile(new URL('../supabase/migrations/20261221120000_boatswain_full_ledger_wallet_balance.sql', import.meta.url), 'utf8');
+const financeMigration = await fs.readFile(new URL('../supabase/migrations/20261221130000_boatswain_finance_funding_reviews.sql', import.meta.url), 'utf8');
+const financeApi = await fs.readFile(new URL('../supabase/functions/boatswain-api/index.ts', import.meta.url), 'utf8');
+assert.ok(financeMigration.includes('CREATE TABLE public."FinanceFundingReview"'), 'Finance funding reviews must be stored in an audit table');
+assert.ok(financeMigration.includes('ENABLE ROW LEVEL SECURITY'), 'Finance review records must have RLS enabled');
+assert.ok(financeMigration.includes('REVOKE ALL ON public."FinanceFundingReview" FROM PUBLIC, anon, authenticated'), 'Finance review records must not be directly writable by browser clients');
+assert.ok(financeMigration.includes('get_finance_funding_summary'), 'Finance summary must be calculated server-side');
+assert.ok(!financeMigration.includes('INSERT INTO public."LedgerEntry"'), 'Finance review migration must never create wallet ledger credits');
+assert.ok(financeApi.includes('customer?.role==="FINANCE"&&financeStaffRoute'), 'Finance role must be explicitly scoped to finance routes');
+assert.ok(financeApi.includes('ledgerChanged:false'), 'Finance review endpoint must explicitly avoid changing wallet balances');
+assert.ok(financeApi.includes('settlement only after trusted provider verification'), 'Finance review responses must explain the provider verification boundary');
 assert.ok(walletMigration.includes('get_customer_wallet_balance'), 'Wallet balance must be aggregated over the complete ledger');
 assert.ok(walletMigration.includes('TO service_role'), 'Only the trusted server role may execute the full-ledger wallet balance function');
 const required = [
@@ -34,6 +44,15 @@ const required = [
   'customerAccountStatusNotice',
   'staffCustomerList',
   'staffEnquiryPanel',
+  'staffFinancePanel',
+  'financeFundingList',
+  'financeReceivedAmount',
+  'loadStaffFinanceWorkspace',
+  'recordFinanceFundingReview',
+  '/api/staff/finance/summary',
+  '/api/staff/finance/fundings',
+  'Incoming transfer reconciliation',
+  'Record statement match',
   'loadStaffEnquiries',
   'loadStaffCustomers',
   'Review history',
