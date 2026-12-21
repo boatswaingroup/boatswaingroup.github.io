@@ -72,6 +72,8 @@
 | Payment provider merchant account and webhook secret | Not selected/configured |
 | Virtual-account issuance and provider webhook | Not implemented; no real account number is shown |
 | Wallet funding settlement | Database idempotent settlement function is ready; provider verification adapter is not |
+| Full-ledger wallet balance | Migration `20261221120000_boatswain_full_ledger_wallet_balance.sql` is committed on the upgrade branch; it must be applied and verified in Supabase before deploying the matching Edge Function |
+| Printable wallet transaction records | Customer dashboard generates a clearly labelled printable ledger record; this is not a bank receipt or tax invoice |
 | Production monitoring, backup and restore drill | Outstanding |
 | Official support, privacy and customer contracts | Require business approval |
 
