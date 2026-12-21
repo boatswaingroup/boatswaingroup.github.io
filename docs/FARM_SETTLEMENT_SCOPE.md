@@ -88,7 +88,7 @@ The database foundation now includes a controlled asset register for cattle, chi
 Operational rules:
 
 - The stock balance is derived from signed movement entries. A new order line is additive; it does not overwrite an earlier purchase or its original unit cost.
-- Acquisition cost and market quote are different fields and must never be substituted for one another. Quotes are labelled with their source and observation time and are indicative unless independently verified.
+- Acquisition cost and market quote are different fields and must never be substituted for one another. Quotes are labelled with their source and observation time and are indicative unless independently verified. A negative sale/loss movement carries the inventory cost basis removed from stock, not the sale price; actual sale proceeds belong in a separate trade/settlement record.
 - Corrections are new movements. Existing stock movements and market observations cannot be edited or deleted.
 - Opening stock must be entered only after a physical count is approved. The project-brief examples (4 cattle, 20 chickens, 3 horses and 100 fish) are not automatically posted as real stock.
 - Care plans are budgets, not proof of feeding, veterinary treatment or maintenance. Actual service costs need dated evidence and a service reference.
