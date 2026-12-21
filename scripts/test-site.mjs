@@ -15,7 +15,7 @@ assert.ok(financeMigration.includes('prevent_finance_funding_review_mutation'), 
 assert.ok(financeMigration.includes('REVOKE ALL ON public."FinanceFundingReview" FROM PUBLIC, anon, authenticated'), 'Finance review records must not be directly writable by browser clients');
 assert.ok(financeMigration.includes('get_finance_funding_summary'), 'Finance summary must be calculated server-side');
 assert.ok(!financeMigration.includes('INSERT INTO public."LedgerEntry"'), 'Finance review migration must never create wallet ledger credits');
-assert.ok(financeApi.includes('customer?.role==="FINANCE"&&financeStaffRoute'), 'Finance role must be explicitly scoped to finance routes');
+assert.ok(financeApi.includes('customer?.role==="FINANCE"&&(financeStaffRoute||staffEnquiryRoute)'), 'Finance role must be explicitly scoped to finance routes and the shared enquiry inbox');
 assert.ok(financeApi.includes('ledgerChanged:false'), 'Finance review endpoint must explicitly avoid changing wallet balances');
 assert.ok(financeApi.includes('Number.isSafeInteger(requestedOffset)'), 'Finance funding pagination must reject invalid offsets');
 assert.ok(financeApi.includes('Wallet balances change only after trusted provider verification'), 'Finance review responses must explain the provider verification boundary');
