@@ -77,11 +77,11 @@ if (mount) {
   const fenceMat=new THREE.MeshStandardMaterial({color:'#76583d',roughness:1});
   for(let side=0;side<4;side++)for(let i=0;i<=10;i++){
     const t=-1+i*.2;let x,z;
-    if(side===0){x=t*8;z=-8;}else if(side===1){x=t*8;z=9;}else if(side===2){x=-8;z=t*8.5+.5;}else{x=8;z=t*8.5+.5;}
+    if(side===0){x=t*12;z=-8;}else if(side===1){x=t*12;z=9;}else if(side===2){x=-12;z=t*8.5+.5;}else{x=12;z=t*8.5+.5;}
     const post=new THREE.Mesh(new THREE.BoxGeometry(.16,1.05,.16),fenceMat);post.position.set(x,.52,z);farm.add(post);
   }
-  for(const z of [-8,9]){const rail=new THREE.Mesh(new THREE.BoxGeometry(16,.12,.12),fenceMat);rail.position.set(0,.72,z);farm.add(rail);}
-  for(const x of [-8,8]){const rail=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,17),fenceMat);rail.position.set(x,.72,.5);farm.add(rail);}
+  for(const z of [-8,9]){const rail=new THREE.Mesh(new THREE.BoxGeometry(24,.12,.12),fenceMat);rail.position.set(0,.72,z);farm.add(rail);}
+  for(const x of [-12,12]){const rail=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,17),fenceMat);rail.position.set(x,.72,.5);farm.add(rail);}
   const barn=new THREE.Group();barn.position.set(-5.4,0,-5.5);farm.add(barn);
   const barnBody=new THREE.Mesh(new THREE.BoxGeometry(4.4,2.5,3.4),new THREE.MeshStandardMaterial({color:'#a65f3f',roughness:.95}));barnBody.position.y=1.25;barnBody.castShadow=true;barn.add(barnBody);
   const barnRoof=new THREE.Mesh(new THREE.ConeGeometry(3.1,1.25,4),new THREE.MeshStandardMaterial({color:'#5c4438',roughness:.9}));barnRoof.position.y=3.05;barnRoof.rotation.y=Math.PI/4;barn.add(barnRoof);
