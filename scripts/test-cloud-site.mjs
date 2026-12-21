@@ -23,7 +23,6 @@ const designer = await readFile(path.join(output, 'home-designer.html'), 'utf8')
 assert.match(designer, /architectural-model\.js/);
 await assert.rejects(access(path.join(output, 'backend')));
 await assert.rejects(access(path.join(output, 'supabase')));
-await assert.rejects(access(path.join(output, 'backend')));
 const financeGuide = await readFile(path.join(output, 'docs/FINANCE_PROVIDER_CREDENTIALS_SETUP.md'), 'utf8');
 assert.match(financeGuide, /Never paste secret values/);
 for (const pageName of ['index.html', 'farm-world.html', 'home-designer.html']) {
@@ -37,9 +36,12 @@ for (const pageName of ['index.html', 'farm-world.html', 'home-designer.html']) 
   }
 }
 for (const manifest of ['render.yaml', 'netlify.toml', 'vercel.json']) await access(path.join(root, manifest));
+const render = await readFile(path.join(root, 'render.yaml'), 'utf8');
+assert.match(render, /runtime: static/);
+assert.doesNotMatch(render, /databases:|boatswain-group-api/);
 const netlify = await readFile(path.join(root, 'netlify.toml'), 'utf8');
 const vercel = JSON.parse(await readFile(path.join(root, 'vercel.json'), 'utf8'));
 assert.match(netlify, /publish = "deploy\/public"/);
 assert.equal(vercel.outputDirectory, 'deploy/public');
 assert.equal(vercel.buildCommand, 'node scripts/build-cloud-site.mjs');
-console.log('[cloud-site] PASS: required pages/assets packaged; backend and source configuration excluded.');
+console.log('[cloud-site] PASS: required pages/assets packaged; private backend and source configuration excluded; provider manifests agree on the build output.');
