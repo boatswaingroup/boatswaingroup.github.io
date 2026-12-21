@@ -163,11 +163,6 @@ try {
   await page.locator('#maxPrice').fill('');
   await page.locator('#sort').selectOption('high');
   if (!(await page.locator('.property:visible h3').first().innerText()).includes('GreenFarm')) throw new Error('Price sorting did not reorder the cards');
-  await page.locator('#estateModelPlot').selectOption('plot-demo-030');
-  if (!(await page.locator('#estatePlotSelection').innerText()).includes('Selected from live inventory')) throw new Error('Live plot outside the first 25 3D markers could not be selected');
-  await page.locator('#estateDesignHome').click();
-  await page.waitForURL(/home-designer\\.html/);
-  if (!(await page.locator('#selectedPlotTitle').innerText()).includes('A-030')) throw new Error('Home Designer did not open with the selected off-screen live plot');
   await page.locator('#resetFilters').click();
   if (await page.locator('.property:visible').count() !== 6) throw new Error('Clear filters did not restore all six listings');
   await page.locator('#search').fill('no matching estate');
@@ -379,6 +374,11 @@ try {
   await designerPage.keyboard.press('w');
   await designerPage.locator('#walkModeBtn').click();
   await designerPage.close();
+  await page.locator('#estateModelPlot').selectOption('plot-demo-030');
+  if (!(await page.locator('#estatePlotSelection').innerText()).includes('Selected from live inventory')) throw new Error('Live plot outside the first 25 3D markers could not be selected');
+  await page.locator('#estateDesignHome').click();
+  await page.waitForURL(/home-designer\\.html/);
+  if (!(await page.locator('#selectedPlotTitle').innerText()).includes('A-030')) throw new Error('Home Designer did not open with the selected off-screen live plot');
   console.log('Browser smoke test passed: catalogue, property detail, payment planner, customer statement, account recovery, measured room areas, stair placement and Home Designer walkthrough.');
 } finally {
   await browser.close();
