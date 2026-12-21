@@ -8,3 +8,6 @@ backend/dist/
 coverage/
 *.log
 .DS_Store
+
+# Generated static-site artifact for cloud deployment
+deploy/public/
