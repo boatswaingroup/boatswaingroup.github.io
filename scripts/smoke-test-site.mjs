@@ -157,6 +157,7 @@ try {
   await dashboardPage.locator('#loginForm [name="password"]').fill('Correct-Horse-Battery-42!');
   await dashboardPage.locator('#loginForm button[type="submit"]').click();
   await dashboardPage.locator('#customerPaymentPlans .financial-plan').waitFor({ state: 'visible' });
+  if (await dashboardPage.locator('#customerPaymentPlans .financial-plan').count() !== 1) throw new Error('Customer sign-in rendered duplicate payment plans');
   if (!(await dashboardPage.locator('#customerPaymentPlans').innerText()).includes('₦5,000,000.00')) throw new Error('Customer dashboard did not display the agreed payment-plan total');
   if (!(await dashboardPage.locator('#customerPaymentPlans').innerText()).includes('Instalment 1')) throw new Error('Customer dashboard did not display the instalment schedule');
   if (!(await dashboardPage.locator('#customerLedger').innerText()).includes('+₦500,000.00')) throw new Error('Customer dashboard did not display the verified ledger credit');
