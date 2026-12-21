@@ -482,7 +482,7 @@ if (mount) {
   window.addEventListener('pointerup',endDrag);
   renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();if(panoramicLook){camera.fov=Math.max(45,Math.min(90,camera.fov+e.deltaY*.035));camera.updateProjectionMatrix();}else distanceGoal=Math.max(18,Math.min(62,distanceGoal+e.deltaY*.025));},{passive:false});
   renderer.domElement.addEventListener('touchstart',e=>{if(e.touches.length===2){pinching=true;pinchDistance=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);}},{passive:false});
-  renderer.domElement.addEventListener('touchmove',e=>{if(e.touches.length===2){e.preventDefault();pinching=true;const next=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);distanceGoal=Math.max(18,Math.min(62,distanceGoal+(pinchDistance-next)*.035));pinchDistance=next;}},{passive:false});
+  renderer.domElement.addEventListener('touchmove',e=>{if(e.touches.length===2){e.preventDefault();pinching=true;const next=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(panoramicLook){camera.fov=Math.max(45,Math.min(90,camera.fov+(pinchDistance-next)*.045));camera.updateProjectionMatrix();}else distanceGoal=Math.max(18,Math.min(62,distanceGoal+(pinchDistance-next)*.035));pinchDistance=next;}},{passive:false});
   renderer.domElement.addEventListener('touchend',e=>{if(e.touches.length<2){pinching=false;pinchDistance=0;}},{passive:true});
   window.addEventListener('pointermove',e=>{
     if(!dragging||renderer.xr.isPresenting||pinching)return;
