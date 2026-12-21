@@ -1,6 +1,23 @@
 import { chromium } from 'playwright';
-import { pathToFileURL } from 'node:url';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+
+const siteRoot=path.resolve('.');
+const mimeTypes={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.glb':'model/gltf-binary'};
+const staticServer=createServer(async(req,res)=>{
+  try{
+    const url=new URL(req.url||'/', 'http://127.0.0.1');
+    const pathname=decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname);
+    const filename=path.resolve(siteRoot,'.'+pathname);
+    if(!filename.startsWith(siteRoot+path.sep)){res.writeHead(403);res.end('Forbidden');return;}
+    const data=await readFile(filename);
+    res.writeHead(200,{'content-type':mimeTypes[path.extname(filename)]||'application/octet-stream','cache-control':'no-store'});
+    res.end(data);
+  }catch{res.writeHead(404);res.end('Not found');}
+});
+await new Promise((resolve,reject)=>{staticServer.once('error',reject);staticServer.listen(0,'127.0.0.1',resolve);});
+const siteUrl='http://127.0.0.1:'+staticServer.address().port;
 
 const browser = await chromium.launch({ headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--disable-dev-shm-usage'] });
 try {
@@ -48,7 +65,7 @@ try {
     }
     return route.fulfill({ status: 404, contentType: 'application/json', headers, json: { error: 'Unexpected mock estate API path: ' + pathname } });
   });
-  await page.goto(pathToFileURL(path.resolve('index.html')).href);
+  await page.goto(siteUrl+'/index.html');
   await page.waitForLoadState('domcontentloaded');
   if (!(await page.locator('#estate-experience').count())) throw new Error('Interactive estate experience landing section is missing');
   if (!(await page.locator('#estate3dCanvas').count())) throw new Error('3D estate scene mount is missing');
@@ -211,7 +228,7 @@ try {
     }
     return route.fulfill({ status: 404, contentType: 'application/json', headers, json: { error: 'Unexpected mobile mock API path: ' + pathname } });
   });
-  await mobilePage.goto(pathToFileURL(path.resolve('index.html')).href);
+  await mobilePage.goto(siteUrl+'/index.html');
   await mobilePage.locator('#estate3dCanvas canvas').waitFor({ state: 'visible', timeout: 20000 });
   const mobileCanvasBox = await mobilePage.locator('#estate3dCanvas canvas').boundingBox();
   if (!mobileCanvasBox || mobileCanvasBox.width < 300 || mobileCanvasBox.height < 250) throw new Error('3D scene did not size correctly on a mobile viewport');
@@ -285,7 +302,7 @@ try {
     }
     return route.fulfill({ status: 200, contentType: 'application/json', headers: corsHeaders, body: JSON.stringify(payload) });
   });
-  await dashboardPage.goto(pathToFileURL(path.resolve('index.html')).href);
+  await dashboardPage.goto(siteUrl+'/index.html');
   await dashboardPage.locator('[data-modal="account"]').first().click();
   if (!(await dashboardPage.locator('#accountAuth').isVisible())) throw new Error('Configured API should expose secure customer login');
   await dashboardPage.locator('#loginForm [name="email"]').fill('customer@example.test');
@@ -314,7 +331,7 @@ try {
   if (!(await dashboardPage.locator('#loginForm').isVisible())) throw new Error('Successful reset did not return the customer to sign-in');
   await dashboardPage.close();
   const designerPage = await browser.newPage();
-  await designerPage.goto(pathToFileURL(path.resolve('home-designer.html')).href+'?estateId=estate-demo&estateName=Boatswain%20Demo%20Estate&plotId=plot-demo-001&plotCode=A-001&plotSizeSqm=300');
+  await designerPage.goto(siteUrl+'/home-designer.html'+'?estateId=estate-demo&estateName=Boatswain%20Demo%20Estate&plotId=plot-demo-001&plotCode=A-001&plotSizeSqm=300');
   if (!(await designerPage.locator('#selectedPlotBanner').isVisible())) throw new Error('Selected estate plot context did not reach the home designer');
   if (!(await designerPage.locator('#selectedPlotTitle').innerText()).includes('A-001')) throw new Error('Home designer did not identify the selected plot');
   const linkedDesignPayload = await designerPage.evaluate(() => window.BoatswainDesignProjectPayload?.());
@@ -386,4 +403,5 @@ try {
   console.log('Browser smoke test passed: catalogue, property detail, payment planner, customer statement, account recovery, measured room areas, stair placement and Home Designer walkthrough.');
 } finally {
   await browser.close();
+  await new Promise(resolve=>staticServer.close(resolve));
 }
