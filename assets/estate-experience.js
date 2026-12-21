@@ -458,6 +458,26 @@ if (mount) {
   document.querySelector('#estateWaterAnimal')?.addEventListener('click',()=>{void careForAnimal('water')});
   document.querySelector('#estateInspectAnimal')?.addEventListener('click',()=>{void careForAnimal('inspect')});
   document.querySelector('#estatePetAnimal')?.addEventListener('click',()=>{void careForAnimal('pet')});
+  document.querySelector('#estateLoadCareHistory')?.addEventListener('click',async()=>{
+    const list=document.querySelector('#estateCareHistory'),token=window.BoatswainGetAccessToken?.();
+    if(!list)return;
+    if(!token){list.replaceChildren(Object.assign(document.createElement('li'),{textContent:'Sign in to view your saved virtual farm interactions.'}));return;}
+    list.replaceChildren(Object.assign(document.createElement('li'),{textContent:'Loading your saved activity…'}));
+    try{
+      const response=await fetch(apiBase+'/api/me/farm-world/interactions?limit=20',{headers:{Authorization:'Bearer '+token,Accept:'application/json'}});
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(result.error||'Activity history could not be loaded.');
+      const entries=Array.isArray(result.interactions)?result.interactions:[];
+      list.replaceChildren();
+      if(!entries.length){list.append(Object.assign(document.createElement('li'),{textContent:'No saved virtual farm interactions yet.'}));return;}
+      entries.forEach(entry=>{
+        const item=document.createElement('li');
+        const when=entry.createdAt?new Date(entry.createdAt).toLocaleString():'Date unavailable';
+        item.textContent=entry.animalType+' · '+entry.animalReference+' · '+entry.actionType+' · '+when;
+        list.append(item);
+      });
+    }catch(error){list.replaceChildren(Object.assign(document.createElement('li'),{textContent:error.message}));}
+  });
   document.querySelectorAll('[data-avatar-move]').forEach(button=>{const key=button.dataset.avatarMove;button.addEventListener('pointerdown',e=>{e.preventDefault();movementKeys.add(key);button.setPointerCapture?.(e.pointerId)});['pointerup','pointercancel','lostpointercapture','pointerleave'].forEach(type=>button.addEventListener(type,()=>movementKeys.delete(key)));});
   window.addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key)&&avatarWalking){movementKeys.add(key);e.preventDefault();}});
   window.addEventListener('keyup',e=>movementKeys.delete(e.key.toLowerCase()));
