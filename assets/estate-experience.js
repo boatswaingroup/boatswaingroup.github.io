@@ -621,6 +621,13 @@ if (mount) {
   window.addEventListener('orientationchange',resize);
   window.addEventListener('keydown',e=>{if(!mount.contains(document.activeElement))return;const step=distance*.06;if(e.key==='ArrowLeft')cameraGoal.x-=step;if(e.key==='ArrowRight')cameraGoal.x+=step;if(e.key==='ArrowUp')cameraGoal.z-=step;if(e.key==='ArrowDown')cameraGoal.z+=step;if(e.key==='+'||e.key==='=')distanceGoal=Math.max(18,distanceGoal-2);if(e.key==='-')distanceGoal=Math.min(62,distanceGoal+2);});
   const vrHost=document.querySelector('#estateVrButton');
+  renderer.xr.addEventListener('sessionstart',()=>{
+    panoramicLook=false;camera.fov=48;camera.updateProjectionMatrix();
+    const panoramaButton=document.querySelector('#estate360Toggle');
+    if(panoramaButton){panoramaButton.textContent='Enter 360° view';panoramaButton.setAttribute('aria-pressed','false');}
+    if(detail)detail.textContent='VR session active. Look around by moving your headset; use the headset controls supported by your device to move through the scene.';
+  });
+  renderer.xr.addEventListener('sessionend',()=>{if(detail)detail.textContent='VR session ended. Standard estate controls are available again.';});
   if(vrHost){
     vrHost.textContent='Checking VR support…';
     if(!window.isSecureContext||!navigator.xr){vrHost.textContent='VR requires HTTPS and a WebXR-compatible browser/headset';vrHost.setAttribute('aria-disabled','true');}
