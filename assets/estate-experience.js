@@ -101,15 +101,16 @@ if (mount) {
   }
 
   const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
-  let selected=null, stage=0, dragging=false, dragMoved=false, lastX=0, lastY=0, orbit=0, tilt=.62, distance=34;
-  let cameraTarget=new THREE.Vector3(0,0,0), tourTimer=null, tourIndex=0;
+  let selected=null, stage=0, dragging=false, dragMoved=false, dragButton=0, lastX=0, lastY=0, orbit=0, tilt=.62, distance=34;
+  let cameraTarget=new THREE.Vector3(0,0,0), cameraGoal=new THREE.Vector3(0,0,0), orbitGoal=0, tiltGoal=.62, distanceGoal=34, tourTimer=null, tourIndex=0;
   const detail=document.querySelector('#estatePlotSelection');
   function choose(mesh){
     if(selected)selected.material.color.set(selected.userData.status==='reserved'?colors.reserved:colors.available);
     selected=mesh;selected.material.color.set(colors.selected);
     if(detail)detail.textContent=`${mesh.userData.code} · ${mesh.userData.status==='reserved'?'Reserved in this demonstration':'Available in this demonstration'} · Select a verified plot in the inventory below to make a real reservation.`;
   }
-  renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;dragMoved=false;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture?.(e.pointerId);});
+  renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
+  renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;dragMoved=false;dragButton=e.button;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture?.(e.pointerId);});
   const endDrag=()=>{dragging=false;};
   renderer.domElement.addEventListener('pointerup',endDrag);
   renderer.domElement.addEventListener('pointercancel',endDrag);
@@ -119,7 +120,7 @@ if (mount) {
     if(!dragging||renderer.xr.isPresenting)return;
     const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;
     if(Math.abs(dx)+Math.abs(dy)>5)dragMoved=true;
-    if(e.buttons===1||e.pointerType==='touch'){orbit-=dx*.006;tilt=Math.max(.2,Math.min(1.2,tilt+dy*.004));}
+    if(e.pointerType==='touch'||dragButton===0){orbit-=dx*.006;tilt=Math.max(.2,Math.min(1.2,tilt+dy*.004));}else if(dragButton===2){const pan=distance*.0018;cameraGoal.x-=dx*pan*Math.cos(orbit);cameraGoal.z+=dx*pan*Math.sin(orbit);cameraGoal.y+=dy*pan;}
   });
   renderer.domElement.addEventListener('click',e=>{
     if(dragMoved){dragMoved=false;return;}
@@ -139,7 +140,7 @@ if (mount) {
   }
   function setCameraPreset(preset){
     const presets={estate:{target:new THREE.Vector3(0,0,0),orbit:0,tilt:.62,distance:34},farm:{target:new THREE.Vector3(-16,0,0),orbit:-.25,tilt:.72,distance:29},community:{target:new THREE.Vector3(0,0,-10),orbit:.25,tilt:.58,distance:25},plots:{target:new THREE.Vector3(0,0,0),orbit:0,tilt:.78,distance:25}};
-    const view=presets[preset]||presets.estate;cameraTarget.copy(view.target);orbit=view.orbit;tilt=view.tilt;distance=view.distance;
+    const view=presets[preset]||presets.estate;cameraGoal.copy(view.target);orbitGoal=view.orbit;tiltGoal=view.tilt;distanceGoal=view.distance;
   }
   const tourStops=['estate','farm','community','plots'];
   function stopTour(){if(tourTimer){clearInterval(tourTimer);tourTimer=null;}const button=document.querySelector('#estateTour');if(button){button.textContent='Start guided tour';button.setAttribute('aria-pressed','false');}}
@@ -150,6 +151,7 @@ if (mount) {
   document.querySelector('#estateViewFarm')?.addEventListener('click',()=>{stopTour();setCameraPreset('farm');setStage(3)});
   document.querySelector('#estateTour')?.addEventListener('click',startTour);
   document.querySelector('#estateFullscreen')?.addEventListener('click',async()=>{try{if(!document.fullscreenElement)await mount.requestFullscreen?.();else await document.exitFullscreen?.();}catch{if(detail)detail.textContent='Full-screen mode is not available in this browser.';}});
+  window.addEventListener('keydown',e=>{if(!mount.contains(document.activeElement))return;const step=distance*.06;if(e.key==='ArrowLeft')cameraGoal.x-=step;if(e.key==='ArrowRight')cameraGoal.x+=step;if(e.key==='ArrowUp')cameraGoal.z-=step;if(e.key==='ArrowDown')cameraGoal.z+=step;if(e.key==='+'||e.key==='=')distanceGoal=Math.max(18,distanceGoal-2);if(e.key==='-')distanceGoal=Math.min(62,distanceGoal+2);});
   const vrHost=document.querySelector('#estateVrButton');
   if(navigator.xr&&vrHost){
     try{vrHost.append(VRButton.createButton(renderer));}
@@ -160,6 +162,7 @@ if (mount) {
   renderer.setAnimationLoop(()=>{
     const target=new THREE.Vector3(0,0,0);
     if(!renderer.xr.isPresenting){
+      cameraTarget.lerp(cameraGoal,.085);orbit+=(orbitGoal-orbit)*.085;tilt+=(tiltGoal-tilt)*.085;distance+=(distanceGoal-distance)*.085;
       camera.position.set(cameraTarget.x+Math.sin(orbit)*Math.cos(tilt)*distance,cameraTarget.y+Math.sin(tilt)*distance,cameraTarget.z+Math.cos(orbit)*Math.cos(tilt)*distance);
       camera.lookAt(cameraTarget);
     }
