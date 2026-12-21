@@ -40,6 +40,8 @@ try {
   await page.waitForFunction(() => document.getElementById('estatePlotSelection')?.textContent.includes('A-001'));
   if (!(await page.locator('#estatePlotSelection').innerText()).includes('₦3,500,000.00')) throw new Error('3D plot inspector did not display the published Naira price');
   if (!(await page.locator('#estateInventoryNote').innerText()).includes('illustrative')) throw new Error('3D inventory must disclose that plot positions are illustrative');
+  await page.locator('#estateRefreshInventory').click();
+  await page.waitForFunction(() => document.getElementById('estateInventoryNote')?.textContent.includes('Refreshed'));
   const sceneCanvas = page.locator('#estate3dCanvas canvas');
   if (await sceneCanvas.getAttribute('tabindex') !== '0') throw new Error('3D canvas must be keyboard focusable');
   if (!(await sceneCanvas.getAttribute('aria-label'))?.includes('pinch or scroll to zoom')) throw new Error('3D canvas interaction instructions are missing');
