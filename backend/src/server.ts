@@ -583,6 +583,7 @@ app.post('/api/me/design-projects/:projectId/assets', authenticate, designAssetU
 app.get('/api/me/design-projects/:projectId/assets/:assetId/content', authenticate, asyncRoute(async (req, res) => {
   const asset = await prisma.designAsset.findFirst({ where: { id: req.params.assetId, projectId: req.params.projectId, project: { customerId: req.user!.id } }, select: { fileName: true, mimeType: true, data: true } });
   if (!asset) return res.status(404).json({ error: 'Design asset not found' });
+  if (!asset.data) return res.status(404).json({ error: 'Design asset content not found' });
   res.setHeader('Content-Type', asset.mimeType);
   res.setHeader('Content-Length', asset.data.length);
   res.setHeader('Content-Disposition', 'attachment; filename="' + safeAssetFileName(asset.fileName).replace(/"/g, '') + '"');
