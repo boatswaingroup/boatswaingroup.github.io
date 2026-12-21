@@ -18,7 +18,7 @@ BEGIN
  UPDATE public."WalletFunding" SET "status"='SETTLED',"settledAt"=now()::timestamp WHERE "id"=v_funding."id" AND "status"='RECEIVED';
  INSERT INTO public."LedgerEntry" ("id","customerId","reservationId","paymentPlanId","paymentId","walletFundingId","direction","entryType","amountKobo","currency","reference","description","createdAt")
  VALUES (gen_random_uuid()::text,v_funding."customerId",NULL,NULL,NULL,v_funding."id",'CREDIT','WALLET_FUNDING',v_funding."amountKobo",v_funding."currency",
- 'wallet-funding:'||v_funding."provider"||':'||v_funding."providerTransactionId"','Verified bank transfer wallet funding',now()::timestamp)
+ 'wallet-funding:'||v_funding."provider"||':'||v_funding."providerTransactionId",'Verified bank transfer wallet funding',now()::timestamp)
  RETURNING * INTO v_entry;
  RETURN jsonb_build_object('id',v_entry."id",'amountKobo',v_entry."amountKobo"::text,'reference',v_entry."reference",'createdAt',v_entry."createdAt",'alreadySettled',false);
 END;
