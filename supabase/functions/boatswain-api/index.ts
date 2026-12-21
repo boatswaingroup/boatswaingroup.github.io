@@ -278,6 +278,11 @@ Deno.serve(async (req: Request) => {
         return fail("Choose a valid demonstration animal and interaction.",400,origin);
       }
       const worldArea = animalType === "FISH" ? "AQUACULTURE" : animalType === "COW" || animalType === "HORSE" ? "LIVESTOCK" : "FARM";
+      const since = new Date(Date.now() - 60_000).toISOString();
+      const { count, error: rateError } = await db.from("FarmWorldInteraction")
+        .select("id", { count: "exact", head: true }).eq("customerId", customer.id).gte("createdAt", since);
+      if (rateError) throw rateError;
+      if ((count ?? 0) >= 30) return fail("You have reached the 3D interaction limit for this minute. Please pause and try again.",429,origin);
       const { data, error } = await db.from("FarmWorldInteraction").insert({
         id: crypto.randomUUID(), customerId: customer.id, animalReference, animalType,
         actionType, worldArea, details: { source: "estate-3d", mode: "interactive-demonstration" }
