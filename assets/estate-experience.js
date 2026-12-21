@@ -1,5 +1,6 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 import { VRButton } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/webxr/VRButton.js';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 
 const mount = document.querySelector('#estate3dCanvas');
 const apiBase = document.querySelector('meta[name="boatswain-api-url"]')?.content.trim().replace(/\/$/, '') || '';
@@ -28,6 +29,61 @@ if (mount) {
   renderer.domElement.setAttribute('role','img');
   renderer.domElement.setAttribute('aria-label','Interactive 3D estate and farm model. Drag to orbit, pinch or scroll to zoom, right-drag to pan, and use arrow keys when the model is focused.');
   mount.append(renderer.domElement);
+
+  // Optional authored Blender scene. The procedural world remains the
+  // interactive fallback until a reviewed GLB is generated and bundled.
+  const assetControl=document.createElement('div');
+  assetControl.style.cssText='position:absolute;z-index:5;top:12px;right:12px;display:flex;gap:8px;align-items:center;max-width:calc(100% - 24px);';
+  const assetStatus=document.createElement('span');
+  assetStatus.textContent='3D asset: checking…';
+  assetStatus.style.cssText='background:#102a24e8;color:#fff;padding:7px 10px;border-radius:8px;font:12px/1.3 system-ui;max-width:190px;';
+  const assetButton=document.createElement('button');
+  assetButton.type='button';
+  assetButton.textContent='Load detailed 3D model';
+  assetButton.disabled=true;
+  assetButton.style.cssText='border:1px solid #d5a84b;background:#174b3b;color:#fff;padding:8px 11px;border-radius:8px;font:600 12px system-ui;cursor:pointer;';
+  assetControl.append(assetStatus,assetButton);
+  mount.style.position='relative';
+  mount.append(assetControl);
+  let authoredEnvironment=null;
+  let authoredEnvironmentActive=false;
+  let previousLayerVisibility=null;
+  const authoredLoader=new GLTFLoader();
+  authoredLoader.load('./assets/3d/boatswain-estate.glb',gltf=>{
+    authoredEnvironment=gltf.scene;
+    authoredEnvironment.name='Boatswain authored Blender environment';
+    authoredEnvironment.traverse(object=>{
+      if(object.isMesh){object.castShadow=true;object.receiveShadow=true;}
+    });
+    authoredEnvironment.visible=false;
+    scene.add(authoredEnvironment);
+    assetStatus.textContent='Detailed Blender environment ready';
+    assetButton.disabled=false;
+    assetButton.textContent='Show detailed 3D model';
+    assetButton.addEventListener('click',()=>{
+      authoredEnvironmentActive=!authoredEnvironmentActive;
+      authoredEnvironment.visible=authoredEnvironmentActive;
+      if(authoredEnvironmentActive){
+        previousLayerVisibility=new Map(scene.children.filter(object=>object!==authoredEnvironment&&!(object.isLight||object.isCamera)).map(object=>[object,object.visible]));
+        previousLayerVisibility.forEach((visible,object)=>{object.visible=false;});
+        assetStatus.textContent='Viewing authored 3D environment';
+        assetButton.textContent='Return to interactive world';
+        if(detail)detail.textContent='Blender-authored GLB environment preview. Return to the interactive world to select plots, walk as a visitor and interact with farm animals.';
+      }else{
+        previousLayerVisibility?.forEach((visible,object)=>{object.visible=visible;});
+        previousLayerVisibility=null;
+        assetStatus.textContent='Interactive 3D world active';
+        assetButton.textContent='Show detailed 3D model';
+        if(detail)detail.textContent='Interactive estate and farm world restored.';
+      }
+    });
+  },event=>{
+    if(event.total>0)assetStatus.textContent='Loading detailed 3D model '+Math.round(event.loaded/event.total*100)+'%';
+  },error=>{
+    assetStatus.textContent='Procedural 3D world active · GLB not installed';
+    assetButton.hidden=true;
+    console.info('[Boatswain 3D] Optional Blender GLB not present; using interactive procedural scene.',error);
+  });
   scene.add(new THREE.HemisphereLight('#f5fff7', '#71836d', 2.1));
   const sun = new THREE.DirectionalLight('#fff2d3', 2.5);
   sun.position.set(-12, 24, 15); sun.castShadow = !compactDevice;
