@@ -37,7 +37,7 @@ Requirements: Node.js 22+ and Docker Desktop (or Docker Engine with Docker Compo
 From the repository root:
 
 ```bash
-npm install --prefix backend
+npm ci --prefix backend
 npm run dev
 ```
 
