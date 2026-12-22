@@ -173,6 +173,9 @@ BEGIN
 END;
 $$;
 
+ALTER TABLE public."FarmCustomerHoldingMovement" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public."FarmCustomerTrade" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public."FarmCustomerSaleRequest" ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public."FarmCustomerHoldingMovement",public."FarmCustomerTrade",
   public."FarmCustomerHoldingBalance" FROM PUBLIC,anon,authenticated;
 GRANT SELECT ON public."FarmCustomerHoldingBalance" TO service_role;
