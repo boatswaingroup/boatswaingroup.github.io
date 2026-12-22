@@ -203,6 +203,7 @@ if (mount) {
     selectedAnimal=null;
     const feed=document.querySelector('#estateFeedAnimal'),water=document.querySelector('#estateWaterAnimal'),start=document.querySelector('#estateStartAtPlot');
     if(feed)feed.disabled=true;if(water)water.disabled=true;if(start)start.disabled=false;
+    const designButton=document.querySelector('#estateDesignHome');if(designButton){designButton.disabled=false;designButton.dataset.plot=mesh.userData.code;designButton.dataset.x=String(mesh.position.x);designButton.dataset.z=String(mesh.position.z);}
     if(detail)detail.textContent=`${mesh.userData.code} · ${mesh.userData.status==='reserved'?'Reserved in this demonstration':'Available in this demonstration'} · Use “Start at selected plot” to move your avatar here. Confirm a real plot only through the verified inventory.`;
     const status=document.querySelector('#estateInteractionStatus');if(status)status.textContent='Plot '+mesh.userData.code+' selected. Start your avatar at this plot, then walk to the farm.';
   }
@@ -224,6 +225,11 @@ if (mount) {
   }
   document.querySelector('#estateFeedAnimal')?.addEventListener('click',()=>updateAnimalCare('feed'));
   document.querySelector('#estateWaterAnimal')?.addEventListener('click',()=>updateAnimalCare('water'));
+  document.querySelector('#estateDesignHome')?.addEventListener('click',()=>{
+    if(!selected)return;
+    const params=new URLSearchParams({plot:selected.userData.code,site:'Boatswain estate concept',startX:String(selected.position.x),startZ:String(selected.position.z),avatar:document.querySelector('#estateAvatarType')?.value||'visitor',outfit:document.querySelector('#estateAvatarColor')?.value||'green'});
+    window.location.href='./home-designer.html?'+params.toString();
+  });
   document.querySelector('#estateStartAtPlot')?.addEventListener('click',()=>{
     if(!selected)return;
     avatar.position.set(selected.position.x+1.25,0,selected.position.z+1.1);
