@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#173d2b"><title>Boatswain Construction & Cost Studio</title>
+<style>
+:root{--green:#173d2b;--deep:#102c20;--gold:#c9a35b;--paper:#f5f7f3;--ink:#1e2b23;--muted:#64736a;--line:#dce4dc;--white:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.55 Inter,system-ui,sans-serif}.wrap{width:min(1200px,calc(100% - 36px));margin:auto}
+header{background:var(--green);color:#fff;padding:17px 0}.nav{display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{font-weight:900;letter-spacing:.12em}.brand small{display:block;color:#cbd9ce;font-size:10px}.nav a{color:white;text-decoration:none;margin-left:14px;font-size:13px}
+.hero{background:linear-gradient(115deg,#173d2b,#285d40);color:white;padding:45px 0}.eyebrow{color:var(--gold);font-size:11px;font-weight:850;letter-spacing:.15em;text-transform:uppercase}h1{font-size:clamp(30px,5vw,48px);line-height:1.05;margin:12px 0}.hero p{max-width:780px;color:#d8e5dc}
+main{padding:28px 0 70px}.notice{background:#fff8e8;border:1px solid #ead8ad;border-radius:12px;padding:14px 16px;color:#594b2b;margin-bottom:18px;font-size:13px}
+.layout{display:grid;grid-template-columns:340px 1fr;gap:18px;align-items:start}.panel{background:#fff;border:1px solid var(--line);border-radius:15px;padding:18px;box-shadow:0 8px 28px #193b2510}.panel h2{font-size:18px;margin:0 0 12px}.muted{color:var(--muted)}label{display:grid;gap:5px;font-size:12px;font-weight:800}input,select,textarea{width:100%;border:1px solid #ccd8cd;border-radius:8px;padding:10px 11px;background:white;color:var(--ink);font:inherit}
+.form{display:grid;gap:11px}.form.two{grid-template-columns:1fr 1fr}.full{grid-column:1/-1}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}button{border:0;border-radius:8px;background:var(--green);color:white;padding:10px 14px;font:inherit;font-weight:750;cursor:pointer}button.secondary{background:#e9eee9;color:var(--green);border:1px solid var(--line)}button:disabled{opacity:.5}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}.metric{background:#f1f5f0;border-radius:10px;padding:13px}.metric small{display:block;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.08em}.metric strong{display:block;color:var(--green);font-size:20px;overflow-wrap:anywhere}
+.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:600px;font-size:12px}th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}th{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}td input{min-width:80px;padding:8px}.room-table{min-width:420px}
+.section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:22px 0 10px}.section-head h2{margin:0;font-size:17px}
+.status{margin-top:10px;color:var(--muted);font-size:12px}.hidden{display:none!important}.footer{background:var(--deep);color:#cbd9ce;padding:22px 0;font-size:12px}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.summary{grid-template-columns:1fr}.form.two{grid-template-columns:1fr}.nav a{margin-left:6px}}
+@media print{header,.hero,.left-panel,.actions,.footer,.no-print{display:none!important}body{background:#fff}.wrap{width:100%}.layout{display:block}.panel{box-shadow:none;border:0;padding:0}.notice{border:1px solid #aaa}}
+</style></head>
+<body>
+<header><div class="wrap nav"><div class="brand">BOATSWAIN<small>GROUP · CONSTRUCTION STUDIO</small></div><nav><a href="./index.html">Home</a><a href="./home-designer.html">3D Home Designer</a><a href="./farm-world.html">Farm World</a></nav></div></header>
+<section class="hero"><div class="wrap"><div class="eyebrow">Plan · Measure · Estimate</div><h1>Construction & Quantity Surveying Studio</h1><p>Start with a building-type template, define the spaces and floor area, then prepare an editable preliminary bill of quantities using your own measured quantities and verified supplier rates.</p></div></section>
+<main class="wrap">
+<div class="notice"><strong>Professional review required.</strong> This is a preliminary estimating worksheet, not a certified bill of quantities, tender, contract sum or construction drawing. All rates start at zero and must be supplied or verified by a qualified quantity surveyor. Structural, MEP, fire, planning and code requirements must be independently designed and checked.</div>
+<div class="layout">
+<aside class="panel left-panel">
+<div class="eyebrow">Project setup</div><h2>Building brief</h2>
+<form id="projectForm" class="form">
+<label>Project name<input id="projectName" required maxlength="120" value="New building estimate"></label>
+<label>Building template<select id="buildingType"><option value="bungalow">3-bedroom bungalow</option><option value="duplex">4-bedroom duplex</option><option value="hotel">Hotel / lodge</option><option value="retail">Retail stores / warehouse</option><option value="office">Office building</option><option value="mixed">Mixed-use building</option><option value="custom">Custom building</option></select></label>
+<label>Project location<input id="projectLocation" maxlength="160" placeholder="City, state"></label>
+<div class="form two"><label>Number of floors<input id="floorCount" type="number" min="1" max="80" value="1"></label><label>Gross floor area (m²)<input id="grossArea" type="number" min="0" step=".01" value="0"></label></div>
+<label>Estimate basis / notes<textarea id="assumptions" rows="3" placeholder="Survey date, specification assumptions, exclusions, source of rates…"></textarea></label>
+<div class="actions"><button type="button" id="loadTemplate">Load template schedule</button><button type="button" class="secondary" id="saveDraft">Save draft</button></div>
+</form>
+<div class="section-head"><h2>Room / space schedule</h2><button class="secondary" type="button" id="addRoom">Add space</button></div>
+<div class="table-wrap"><table class="room-table"><thead><tr><th>Space</th><th>Area m²</th><th></th></tr></thead><tbody id="roomRows"></tbody></table></div>
+<p class="status" id="roomAreaStatus">Room areas are user-entered and do not replace measured drawings.</p>
+</aside>
+<section class="panel">
+<div class="eyebrow">Preliminary bill of quantities</div><h2>Measured work items & rates</h2>
+<p class="muted">Edit every line. Enter quantity and unit rate in Nigerian naira. Blank or zero rates are intentionally not guessed.</p>
+<div class="section-head no-print"><h2>Estimate schedule</h2><button class="secondary" type="button" id="addItem">Add custom item</button></div>
+<div class="table-wrap"><table><thead><tr><th>Description</th><th>Unit</th><th>Quantity</th><th>Rate (₦)</th><th>Amount (₦)</th><th></th></tr></thead><tbody id="boqRows"></tbody></table></div>
+<div class="form two" style="margin-top:18px">
+<label>Contingency (%)<input id="contingency" type="number" min="0" max="100" step=".1" value="10"></label>
+<label>Professional fees (%)<input id="professionalFees" type="number" min="0" max="100" step=".1" value="0"></label>
+<label>VAT (%)<input id="vatRate" type="number" min="0" max="100" step=".1" value="0"></label>
+<label>Estimate currency<select disabled><option>NGN — Nigerian naira</option></select></label>
+</div>
+<div class="summary" aria-live="polite"><div class="metric"><small>Measured work subtotal</small><strong id="subtotal">₦0.00</strong></div><div class="metric"><small>Contingency + fees + VAT</small><strong id="additions">₦0.00</strong></div><div class="metric"><small>Preliminary estimate</small><strong id="grandTotal">₦0.00</strong></div></div>
+<p class="status" id="costPerArea">Enter measured rates and floor area to calculate cost per square metre.</p>
+<div class="actions no-print"><button type="button" id="exportCsv">Export BOQ CSV</button><button type="button" class="secondary" id="printEstimate">Print / save as PDF</button><button type="button" class="secondary" id="resetEstimate">Reset worksheet</button></div>
+<p id="saveStatus" class="status" role="status" aria-live="polite">Drafts are stored only in this browser on this device.</p>
+</section></div></main>
+<footer class="footer"><div class="wrap">Boatswain Group · Construction Studio. Estimates are preliminary planning aids and are not a substitute for a qualified quantity surveyor, architect or engineer.</div></footer>
+<script src="./assets/construction-studio.js" defer></script></body></html>
