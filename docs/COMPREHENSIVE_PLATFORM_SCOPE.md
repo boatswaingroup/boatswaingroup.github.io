@@ -78,3 +78,8 @@ Build the platform in deployable, tested increments. Keep demo/simulated data vi
 
 ## Definition of done
 A feature is done only when its UI, authenticated API, persistent data model/migration, authorization, audit trail, error states, automated tests, and operational configuration are present and verified. A mockup, local-only state, demo balance, or successful CI build alone does not satisfy this definition.
+
+
+## 3D avatar and farm interaction implementation
+
+The landing-page procedural 3D environment now includes a selectable low-poly visitor avatar, outfit colours, keyboard/on-screen movement, a selected-plot starting point, and selectable cattle, chicken, horse and fish markers. Feed and water controls increment local demonstration counters only; they do not change live inventory, animal health records, staff activity or wallet balances. The procedural avatar and animals are placeholders pending approved production GLB assets and field validation.
