@@ -68,6 +68,14 @@ function requireStaff(req: AuthedRequest, res: Response, next: NextFunction) {
   next();
 }
 
+function requirePeopleOps(req: AuthedRequest, res: Response, next: NextFunction) {
+  const allowed = req.user?.role === CustomerRole.ADMIN || req.user?.role === CustomerRole.FINANCE;
+  if (!req.user || req.user.accountStatus !== 'ACTIVE' || !allowed) {
+    return res.status(403).json({ error: 'Active administrator or finance access required' });
+  }
+  next();
+}
+
 async function releaseExpiredReservations(): Promise<void> {
   const now = new Date();
   await prisma.$transaction(async tx => {
@@ -710,7 +718,7 @@ const academyPublishSchema = z.object({ status: z.enum(['PUBLISHED', 'ARCHIVED',
 
 // Workforce directory: all reads are staff-only; worker creation, status changes,
 // assignment creation and timesheet approval are administrator-controlled.
-app.get('/api/staff/workers', authenticate, requireStaff, asyncRoute(async (req, res) => {
+app.get('/api/staff/workers', authenticate, requirePeopleOps, asyncRoute(async (req, res) => {
   const department = typeof req.query.department === 'string' ? req.query.department : undefined;
   const status = typeof req.query.status === 'string' ? req.query.status : undefined;
   const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 100) : '';
@@ -759,7 +767,7 @@ app.patch('/api/staff/workers/:workerId/status', authenticate, requireAdmin, asy
   return res.json({ worker });
 }));
 
-app.get('/api/staff/workers/:workerId/audit', authenticate, requireStaff, asyncRoute(async (req, res) => {
+app.get('/api/staff/workers/:workerId/audit', authenticate, requirePeopleOps, asyncRoute(async (req, res) => {
   const worker = await prisma.worker.findUnique({ where: { id: req.params.workerId }, select: { id: true } });
   if (!worker) return res.status(404).json({ error: 'Worker not found' });
   const events = await prisma.workerAuditEvent.findMany({ where: { workerId: worker.id }, orderBy: { createdAt: 'desc' }, take: 100, include: { actor: { select: { fullName: true, role: true } } } });
@@ -780,7 +788,7 @@ app.post('/api/staff/workers/:workerId/assignments', authenticate, requireAdmin,
   return res.status(201).json({ assignment });
 }));
 
-app.get('/api/staff/assignments', authenticate, requireStaff, asyncRoute(async (req, res) => {
+app.get('/api/staff/assignments', authenticate, requirePeopleOps, asyncRoute(async (req, res) => {
   const status = typeof req.query.status === 'string' && ['PLANNED','ACTIVE','COMPLETED','CANCELLED'].includes(req.query.status) ? req.query.status : undefined;
   const assignments = await prisma.workAssignment.findMany({
     where: status ? { status: status as 'PLANNED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED' } : {},
@@ -790,7 +798,7 @@ app.get('/api/staff/assignments', authenticate, requireStaff, asyncRoute(async (
   return res.json({ assignments });
 }));
 
-app.get('/api/staff/timesheets', authenticate, requireStaff, asyncRoute(async (req, res) => {
+app.get('/api/staff/timesheets', authenticate, requirePeopleOps, asyncRoute(async (req, res) => {
   const status = typeof req.query.status === 'string' && ['SUBMITTED','APPROVED','REJECTED'].includes(req.query.status) ? req.query.status : undefined;
   const timesheets = await prisma.timesheet.findMany({
     where: status ? { status: status as 'SUBMITTED' | 'APPROVED' | 'REJECTED' } : {},
@@ -805,7 +813,7 @@ app.get('/api/staff/timesheets', authenticate, requireStaff, asyncRoute(async (r
   return res.json({ timesheets });
 }));
 
-app.post('/api/staff/workers/:workerId/timesheets', authenticate, requireStaff, asyncRoute(async (req, res) => {
+app.post('/api/staff/workers/:workerId/timesheets', authenticate, requirePeopleOps, asyncRoute(async (req, res) => {
   const parsed = timesheetCreateSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Invalid timesheet details', details: parsed.error.flatten() });
   const worker = await prisma.worker.findUnique({ where: { id: req.params.workerId } });
@@ -856,7 +864,7 @@ app.get('/api/academy/courses/:slug', asyncRoute(async (req, res) => {
   return res.json({ course });
 }));
 
-app.get('/api/staff/academy/courses', authenticate, requireStaff, asyncRoute(async (_req, res) => {
+app.get('/api/staff/academy/courses', authenticate, requirePeopleOps, asyncRoute(async (_req, res) => {
   const courses = await prisma.academyCourse.findMany({ orderBy: { updatedAt: 'desc' }, include: { _count: { select: { lessons: true, enrollments: true } } } });
   return res.json({ courses });
 }));
