@@ -896,7 +896,7 @@ Deno.serve(async (req: Request) => {
       const status=url.searchParams.get("status")||"PENDING_INSPECTION";
       if(!["PENDING_INSPECTION","ACCEPTED","REJECTED","EXPIRED"].includes(status))return fail("Invalid sale request status",400,origin);
       const {data,error}=await db.from("FarmCustomerSaleRequest")
-        .select('id,customerId,assetId,quantity,status,quoteId,createdAt,reviewedAt,reviewReason,customer:Customer(fullName,email),asset:FarmAsset(displayName,unit)')
+        .select('id,customerId,assetId,quantity,status,quoteId,createdAt,reviewedAt,reviewReason,customer:Customer(fullName,email),asset:FarmAsset(displayName,unit),quote:FarmMarketQuote(unitPriceKobo,sourceName,sourceReference,observedAt,indicative)')
         .eq("status",status).order("createdAt",{ascending:true}).limit(200);
       if(error)throw error;
       return response({requests:data??[]},200,origin);
