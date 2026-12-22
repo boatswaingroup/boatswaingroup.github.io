@@ -3,7 +3,9 @@ import { VRButton } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/js
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 
 const mount = document.querySelector('#estate3dCanvas');
+const apiBase = document.querySelector('meta[name="boatswain-api-url"]')?.content.trim().replace(/\/$/, '') || '';
 if (mount) {
+  try {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#dce9df');
   scene.fog = new THREE.Fog('#dce9df', 34, 92);
@@ -14,14 +16,22 @@ if (mount) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, compactDevice ? 1.25 : 2));
   renderer.shadowMap.enabled = !compactDevice;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  if (!compactDevice) {
+    renderer.shadowMap.autoUpdate = true;
+  }
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
   renderer.xr.enabled = true;
   renderer.domElement.style.touchAction = 'none';
   renderer.domElement.style.userSelect = 'none';
+  renderer.domElement.tabIndex = 0;
+  renderer.domElement.setAttribute('role','img');
+  renderer.domElement.setAttribute('aria-label','Interactive 3D estate and farm model. Drag to orbit, pinch or scroll to zoom, right-drag to pan, and use arrow keys when the model is focused.');
   mount.append(renderer.domElement);
 
-  // A Blender-authored GLB can be loaded as a real scene asset at runtime.
-  // The procedural world remains the interactive fallback until an approved
-  // GLB is generated and shipped with the public site bundle.
+  // Optional authored Blender scene. The procedural world remains the
+  // interactive fallback until a reviewed GLB is generated and bundled.
   const assetControl=document.createElement('div');
   assetControl.style.cssText='position:absolute;z-index:5;top:12px;right:12px;display:flex;gap:8px;align-items:center;max-width:calc(100% - 24px);';
   const assetStatus=document.createElement('span');
@@ -76,210 +86,580 @@ if (mount) {
   });
   scene.add(new THREE.HemisphereLight('#f5fff7', '#71836d', 2.1));
   const sun = new THREE.DirectionalLight('#fff2d3', 2.5);
-  sun.position.set(-12, 24, 15); sun.castShadow = true; scene.add(sun);
+  sun.position.set(-12, 24, 15); sun.castShadow = !compactDevice;
+  sun.shadow.mapSize.set(compactDevice ? 512 : 2048, compactDevice ? 512 : 2048);
+  sun.shadow.camera.left = -42; sun.shadow.camera.right = 42;
+  sun.shadow.camera.top = 38; sun.shadow.camera.bottom = -38;
+  sun.shadow.normalBias = 0.035; sun.shadow.bias = -0.00012;
+  scene.add(sun);
 
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(64, 54), new THREE.MeshStandardMaterial({color:'#a9c69b', roughness:1}));
+  // Procedural PBR surface maps add natural variation without downloading large textures.
+  function makeSurfaceTexture(base, spread, repeatX, repeatY) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    const image = ctx.createImageData(256, 256);
+    let seed = 713;
+    for (let i = 0; i < image.data.length; i += 4) {
+      seed = (seed * 16807) % 2147483647;
+      const noise = ((seed / 2147483647) - .5) * spread;
+      image.data[i] = Math.max(0, Math.min(255, base[0] + noise));
+      image.data[i + 1] = Math.max(0, Math.min(255, base[1] + noise));
+      image.data[i + 2] = Math.max(0, Math.min(255, base[2] + noise));
+      image.data[i + 3] = 255;
+    }
+    ctx.putImageData(image, 0, 0);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(repeatX, repeatY);
+    texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    return texture;
+  }
+  const grassTexture = makeSurfaceTexture([133, 164, 112], 46, 8, 7);
+  const roadTexture = makeSurfaceTexture([151, 126, 91], 36, 1, 8);
+  const pathTexture = makeSurfaceTexture([198, 190, 166], 22, 1, 9);
+
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(64, 54), new THREE.MeshStandardMaterial({map:grassTexture, bumpMap:grassTexture, bumpScale:.055, color:'#ffffff', roughness:1}));
   ground.rotation.x = -Math.PI/2; ground.position.y = -0.08; ground.receiveShadow = true; scene.add(ground);
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 48), new THREE.MeshStandardMaterial({color:'#c5b99c'}));
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 48), new THREE.MeshStandardMaterial({map:roadTexture, bumpMap:roadTexture, bumpScale:.035, roughness:.96}));
   road.rotation.x=-Math.PI/2; road.position.set(0,0.01,0); scene.add(road);
+  const farmAccessRoad=new THREE.Mesh(new THREE.PlaneGeometry(29,3.2),new THREE.MeshStandardMaterial({color:'#b8ad91',roughness:1}));
+  farmAccessRoad.rotation.x=-Math.PI/2;farmAccessRoad.position.set(-14.2,.012,0);scene.add(farmAccessRoad);
+  const footpath=new THREE.Mesh(new THREE.PlaneGeometry(2.1,45),new THREE.MeshStandardMaterial({map:pathTexture,bumpMap:pathTexture,bumpScale:.018,roughness:1}));
+  footpath.rotation.x=-Math.PI/2;footpath.position.set(4.1,.014,0);scene.add(footpath);
+  const streetLights=new THREE.Group();scene.add(streetLights);
+  for(let i=0;i<6;i++){const z=-20+i*8;const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,3.2,7),new THREE.MeshStandardMaterial({color:'#344c42',metalness:.35,roughness:.6}));pole.position.set(3.05,1.6,z);streetLights.add(pole);const lamp=new THREE.Mesh(new THREE.SphereGeometry(.22,8,6),new THREE.MeshStandardMaterial({color:'#ffe5a1',emissive:'#d8a94d',emissiveIntensity:.45}));lamp.position.set(3.05,3.2,z);streetLights.add(lamp);}
   const plots = [];
   const plotGroup = new THREE.Group(); scene.add(plotGroup);
-  const colors = {available:'#e8d9a5', selected:'#e0a83f', reserved:'#d98e76', allocated:'#87a9a0'};
-  const plotMaterial = new THREE.MeshStandardMaterial({color:colors.available, roughness:.85});
+  const colors = {available:'#e8d9a5', selected:'#e0a83f', reserved:'#d98e76', allocated:'#87a9a0', concept:'#b8c4b4'};
+  const plotMaterial = new THREE.MeshStandardMaterial({color:colors.concept, roughness:.85});
   for(let row=0;row<5;row++) for(let col=0;col<6;col++) {
-    if(col===2 && row!==2) continue;
+    if(col===2) continue; // Keep the central service road clear in every row.
     const x=(col-2.5)*4.2, z=(row-2)*4.0;
     const mesh=new THREE.Mesh(new THREE.BoxGeometry(3.75,.22,3.55),plotMaterial.clone());
     mesh.position.set(x,.08,z); mesh.castShadow=true;mesh.receiveShadow=true;
-    mesh.userData={code:`P-${String(row+1).padStart(2,'0')}-${String(col+1).padStart(2,'0')}`, status:(row===0&&col===0)?'reserved':'available'};
-    if(mesh.userData.status==='reserved')mesh.material.color.set(colors.reserved);
+    mesh.userData={code:'MODEL-'+String(row+1).padStart(2,'0')+'-'+String(col+1).padStart(2,'0'), status:'concept', source:'concept'};
+    mesh.material.color.set(colors.concept);
     plotGroup.add(mesh);plots.push(mesh);
     const border=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry),new THREE.LineBasicMaterial({color:'#647d63'}));
     border.position.copy(mesh.position);plotGroup.add(border);
   }
-  const buildingMat=new THREE.MeshStandardMaterial({color:'#eee9d9'});
+  const landscapeGroup=new THREE.Group();scene.add(landscapeGroup);
+  const communityGroup=new THREE.Group();scene.add(communityGroup);
+  const buildingMat=new THREE.MeshStandardMaterial({color:'#eee9d9',roughness:.82});
+  const roofMat=new THREE.MeshStandardMaterial({color:'#805746',roughness:.9});
   function building(x,z,w=3.2,d=2.6,h=1.8){
-    const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),buildingMat);b.position.set(x,h/2,z);b.castShadow=true;scene.add(b);
-    const roof=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*.72,.9,4),new THREE.MeshStandardMaterial({color:'#805746'}));roof.position.set(x,h+.4,z);roof.rotation.y=Math.PI/4;scene.add(roof);
+    const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),buildingMat);b.position.set(x,h/2,z);b.castShadow=true;b.receiveShadow=true;communityGroup.add(b);
+    const roof=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*.72,.9,4),roofMat);roof.position.set(x,h+.4,z);roof.rotation.y=Math.PI/4;roof.castShadow=true;communityGroup.add(roof);
+    const porch=new THREE.Mesh(new THREE.BoxGeometry(w*.34,.12,.8),new THREE.MeshStandardMaterial({color:'#c6b99d'}));porch.position.set(x,h*.18,z+d*.52);communityGroup.add(porch);
+    const door=new THREE.Mesh(new THREE.BoxGeometry(.48,1.05,.08),new THREE.MeshStandardMaterial({color:'#76513c'}));door.position.set(x,h*.28,z+d/2+.045);communityGroup.add(door);
+    for(const side of [-1,1]){const windowMesh=new THREE.Mesh(new THREE.BoxGeometry(.62,.55,.08),new THREE.MeshStandardMaterial({color:'#78a6ad',metalness:.12,roughness:.2}));windowMesh.position.set(x+side*w*.27,h*.63,z+d/2+.05);communityGroup.add(windowMesh);}
   }
   building(-13,-12,5,4,2.4);building(13,-12,4,3.5,2);building(13,12,3.5,3,1.8);
+
+  // Conceptual 150-acre district layer. Locations and footprints are illustrative until a survey is supplied.
+  const districtGroup=new THREE.Group();scene.add(districtGroup);
+  function districtLabel(text){
+    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='rgba(18,48,36,.92)';ctx.roundRect(6,6,500,116,18);ctx.fill();
+    ctx.strokeStyle='#d9b85d';ctx.lineWidth=5;ctx.stroke();
+    ctx.fillStyle='#fff8e8';ctx.font='bold 34px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(text.slice(0,30),256,64);
+    const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+    const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));
+    sprite.scale.set(6.2,1.55,1);return sprite;
+  }
+  const districtDefinitions=[
+    {id:'crop-plantations',name:'Crop plantations',acres:62,x:-22,z:18,kind:'crop',description:'Proposed crop fields and orchard areas · 62 acres.'},
+    {id:'residential-estates',name:'Residential estates',acres:25,x:14,z:-12,kind:'residential',description:'Residential homes and estate plots · 25 acres.'},
+    {id:'roads-green-corridors',name:'Roads & green corridors',acres:18,x:0,z:0,kind:'roads',description:'Access roads, footpaths and green corridors · 18 acres.'},
+    {id:'livestock-aquaculture',name:'Livestock & aquaculture',acres:10,x:-22,z:0,kind:'livestock',description:'Livestock village, poultry and aquaculture · 10 acres.'},
+    {id:'feed-mill',name:'Feed mill',acres:4,x:-8,z:15,kind:'factory',description:'Proposed feed mill and service yard · 4 acres.'},
+    {id:'greenhouse-nursery',name:'Greenhouse & nursery',acres:5,x:-29,z:15,kind:'greenhouse',description:'Protected growing, propagation and nursery · 5 acres.'},
+    {id:'market-abattoir',name:'Market & abattoir',acres:6,x:20,z:17,kind:'market',description:'Produce market and proposed abattoir zone · 6 acres.'},
+    {id:'farm-input-market',name:'Farm input market',acres:2,x:28,z:8,kind:'shop',description:'Farm inputs and supplies market · 2 acres.'},
+    {id:'storage-cold-chain',name:'Storage & cold chain',acres:5,x:27,z:-2,kind:'storage',description:'Food storage, silos and cold-chain facilities · 5 acres.'},
+    {id:'energy-farm',name:'Energy farm',acres:3,x:0,z:22,kind:'solar',description:'Proposed solar and renewable energy area · 3 acres.'},
+    {id:'water-biogas',name:'Water & biogas',acres:3,x:-8,z:-18,kind:'water',description:'Water treatment, reservoir and biogas services · 3 acres.'},
+    {id:'waste-management',name:'Waste management',acres:2,x:6,z:-20,kind:'waste',description:'Composting and responsible waste management · 2 acres.'},
+    {id:'community-training',name:'Community & training',acres:5,x:20,z:-20,kind:'academy',description:'Farm academy, laboratory and community facilities · 5 acres.'}
+  ];
+  const districtTargets=new Map();
+  function addDistrict(def){
+    const group=new THREE.Group();group.position.set(def.x,0,def.z);districtGroup.add(group);
+    const pad=new THREE.Mesh(new THREE.BoxGeometry(def.kind==='crop'?10:6,.16,def.kind==='crop'?7:4.5),new THREE.MeshStandardMaterial({color:def.kind==='crop'?'#789653':'#b7ad91',roughness:.94,transparent:true,opacity:def.kind==='roads'?.12:.72}));
+    pad.position.y=.08;pad.receiveShadow=true;group.add(pad);
+    const wall=new THREE.MeshStandardMaterial({color:'#e6e1d2',roughness:.9});
+    const roof=new THREE.MeshStandardMaterial({color:'#805a43',roughness:.9});
+    if(def.kind==='crop'){
+      for(let row=0;row<5;row++)for(let col=0;col<8;col++){const plant=new THREE.Mesh(new THREE.ConeGeometry(.18,.68,5),new THREE.MeshStandardMaterial({color:row%2?'#5d8546':'#8da85a'}));plant.position.set(-4.1+col*1.15,.48,-2.5+row*.95);group.add(plant);}
+    }else if(def.kind==='solar'){
+      for(let row=0;row<2;row++)for(let col=0;col<4;col++){const panel=new THREE.Mesh(new THREE.BoxGeometry(1.05,.08,.72),new THREE.MeshStandardMaterial({color:'#315c70',metalness:.45,roughness:.35}));panel.position.set(-1.8+col*1.2,.55,-.7+row*1.3);panel.rotation.x=-.22;group.add(panel);}
+    }else if(def.kind==='water'){
+      const basin=new THREE.Mesh(new THREE.CircleGeometry(1.25,24),new THREE.MeshStandardMaterial({color:'#5d9da7',roughness:.3,metalness:.1}));basin.rotation.x=-Math.PI/2;basin.position.y=.19;group.add(basin);
+      const tank=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,1.7,12),wall);tank.position.set(1.8,1.05,0);group.add(tank);
+    }else if(def.kind==='waste'){
+      for(let i=0;i<3;i++){const mound=new THREE.Mesh(new THREE.SphereGeometry(.72,10,8),new THREE.MeshStandardMaterial({color:i===1?'#5f6b3b':'#8c744b',roughness:1}));mound.scale.y=.48;mound.position.set(-1.5+i*1.35,.38,0);group.add(mound);}
+    }else if(def.kind==='storage'){
+      for(let i=0;i<3;i++){const silo=new THREE.Mesh(new THREE.CylinderGeometry(.55,.62,2.2,12),new THREE.MeshStandardMaterial({color:'#c5c8b9',metalness:.18,roughness:.55}));silo.position.set(-1.4+i*1.4,1.2,-.4);group.add(silo);const cap=new THREE.Mesh(new THREE.ConeGeometry(.62,.55,12),roof);cap.position.set(-1.4+i*1.4,2.55,-.4);group.add(cap);}
+    }else if(def.kind==='greenhouse'){
+      const glass=new THREE.MeshStandardMaterial({color:'#9cc8bc',transparent:true,opacity:.35,roughness:.2});
+      const shell=new THREE.Mesh(new THREE.BoxGeometry(4.2,1.8,2.8),glass);shell.position.y=1;group.add(shell);
+      for(let i=0;i<4;i++){const bar=new THREE.Mesh(new THREE.BoxGeometry(.07,2.2,.07),wall);bar.position.set(-1.9+i*1.25,1.1,0);group.add(bar);}
+      for(let row=0;row<2;row++)for(let col=0;col<5;col++){const crop=new THREE.Mesh(new THREE.ConeGeometry(.12,.5,5),new THREE.MeshStandardMaterial({color:'#5b8d4b'}));crop.position.set(-1.7+col*.8,.4,-.6+row*1.1);group.add(crop);}
+    }else{
+      const size=def.kind==='market'?4.4:3.6;
+      const hall=new THREE.Mesh(new THREE.BoxGeometry(size,1.8,2.7),wall);hall.position.y=1;hall.castShadow=true;group.add(hall);
+      const cap=new THREE.Mesh(new THREE.BoxGeometry(size+.25,.18,2.95),roof);cap.position.y=1.98;group.add(cap);
+      if(def.kind==='factory'){const chimney=new THREE.Mesh(new THREE.CylinderGeometry(.22,.28,2.4,8),new THREE.MeshStandardMaterial({color:'#9b634d'}));chimney.position.set(1.45,3,0);group.add(chimney);}
+      if(def.kind==='academy'){for(let i=0;i<3;i++){const win=new THREE.Mesh(new THREE.BoxGeometry(.55,.5,.05),new THREE.MeshStandardMaterial({color:'#78a9b2',metalness:.12,roughness:.2}));win.position.set(-1.15+i*1.15,1.25,1.38);group.add(win);}}
+      if(def.kind==='livestock'){/* Existing barn, pens and animal models are the live demonstration area. */}
+    }
+    const label=districtLabel(def.name+' · '+def.acres+' ac');label.position.set(0,3.6,0);group.add(label);
+    districtTargets.set(def.id,new THREE.Vector3(def.x,0,def.z));
+  }
+  districtDefinitions.forEach(addDistrict);
+
   const treeMat=new THREE.MeshStandardMaterial({color:'#39734d'});
   for(let i=0;i<28;i++){
     const x=(i%7-3)*7.4-2,z=(Math.floor(i/7)-1.5)*13;
     if(Math.abs(x)<5)continue;
-    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.2,1.3,7),new THREE.MeshStandardMaterial({color:'#75553c'}));trunk.position.set(x,.65,z);scene.add(trunk);
-    const crown=new THREE.Mesh(new THREE.SphereGeometry(1.05,9,7),treeMat);crown.position.set(x,1.85,z);crown.scale.y=1.2;scene.add(crown);
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.2,1.3,7),new THREE.MeshStandardMaterial({color:'#75553c'}));trunk.position.set(x,.65,z);landscapeGroup.add(trunk);
+    const crown=new THREE.Mesh(new THREE.SphereGeometry(1.05,9,7),treeMat);crown.position.set(x,1.85,z);crown.scale.y=1.2;landscapeGroup.add(crown);
   }
   // Farm zone: crop rows, a pond, and simple low-poly livestock markers.
   const farm=new THREE.Group();farm.position.set(-22,0,0);scene.add(farm);
+  // A clearly defined farm compound, service barn and perimeter fencing.
+  const fenceMat=new THREE.MeshStandardMaterial({color:'#76583d',roughness:1});
+  for(let side=0;side<4;side++)for(let i=0;i<=10;i++){
+    const t=-1+i*.2;let x,z;
+    if(side===0){x=t*12;z=-8;}else if(side===1){x=t*12;z=9;}else if(side===2){x=-12;z=t*8.5+.5;}else{x=12;z=t*8.5+.5;}
+    const post=new THREE.Mesh(new THREE.BoxGeometry(.16,1.05,.16),fenceMat);post.position.set(x,.52,z);farm.add(post);
+  }
+  for(const z of [-8,9]){const rail=new THREE.Mesh(new THREE.BoxGeometry(24,.12,.12),fenceMat);rail.position.set(0,.72,z);farm.add(rail);}
+  for(const x of [-12,12]){const rail=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,17),fenceMat);rail.position.set(x,.72,.5);farm.add(rail);}
+  const barn=new THREE.Group();barn.position.set(-5.4,0,-5.5);farm.add(barn);
+  const barnBody=new THREE.Mesh(new THREE.BoxGeometry(4.4,2.5,3.4),new THREE.MeshStandardMaterial({color:'#a65f3f',roughness:.95}));barnBody.position.y=1.25;barnBody.castShadow=true;barn.add(barnBody);
+  const barnRoof=new THREE.Mesh(new THREE.ConeGeometry(3.1,1.25,4),new THREE.MeshStandardMaterial({color:'#5c4438',roughness:.9}));barnRoof.position.y=3.05;barnRoof.rotation.y=Math.PI/4;barn.add(barnRoof);
+  const barnDoor=new THREE.Mesh(new THREE.BoxGeometry(1.35,1.9,.09),new THREE.MeshStandardMaterial({color:'#513b2e'}));barnDoor.position.set(0,.95,1.75);barn.add(barnDoor);
+  const windmill=new THREE.Group();windmill.position.set(8.2,4.3,-7);farm.add(windmill);
+  const windHub=new THREE.Mesh(new THREE.SphereGeometry(.22,8,6),new THREE.MeshStandardMaterial({color:'#d7c49b'}));windmill.add(windHub);
+  for(let blade=0;blade<4;blade++){const angle=blade*Math.PI/2;const vane=new THREE.Mesh(new THREE.BoxGeometry(.16,2.1,.09),new THREE.MeshStandardMaterial({color:'#e8e1cc'}));vane.position.set(Math.sin(angle)*1.05,Math.cos(angle)*1.05,0);vane.rotation.z=-angle;windmill.add(vane);}
+
   for(let r=0;r<7;r++)for(let c=0;c<5;c++){
     const crop=new THREE.Mesh(new THREE.ConeGeometry(.22,.95,5),new THREE.MeshStandardMaterial({color:r%2?'#5d8b48':'#779c4f'}));
     crop.position.set(c*.85,.48,r*1.35-4);crop.rotation.z=(c%2)*.12;farm.add(crop);
   }
   const pond=new THREE.Mesh(new THREE.CircleGeometry(2.2,32),new THREE.MeshStandardMaterial({color:'#6daeb5',roughness:.25,metalness:.12}));
   pond.rotation.x=-Math.PI/2;pond.position.set(6,.02,6);farm.add(pond);
-  const animalMat=new THREE.MeshStandardMaterial({color:'#f0e8d8'});
   const animalTargets=[];
+  const animalMat=new THREE.MeshStandardMaterial({color:'#f0e8d8'});
   for(let i=0;i<4;i++){
-    const body=new THREE.Mesh(new THREE.BoxGeometry(.9,.55,.48),animalMat.clone());body.position.set(7+i*1.25,.5,-5);body.userData={kind:'animal',animalType:'cattle',label:'Cattle '+(i+1),feedings:0,watering:0,baseScaleY:1};farm.add(body);animalTargets.push(body);
-    const head=new THREE.Mesh(new THREE.SphereGeometry(.24,8,6),animalMat);head.position.set(7.48+i*1.25,.72,-5);farm.add(head);
+    const x=7+i*1.25,z=-5,bodyMat=animalMat.clone();
+    const body=new THREE.Mesh(new THREE.SphereGeometry(.48,12,10),bodyMat);body.scale.set(1.18,.72,.72);body.position.set(x,.58,z);body.userData={animalId:'cow-'+(i+1),animalType:'Cow',animalName:'Cow '+(i+1)};body.castShadow=true;farm.add(body);animalTargets.push(body);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.235,10,8),animalMat);head.position.set(x+.48,.82,z);farm.add(head);
+    const muzzle=new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),new THREE.MeshStandardMaterial({color:'#d7b9a5',roughness:.95}));muzzle.scale.set(1,.78,.85);muzzle.position.set(x+.62,.72,z);farm.add(muzzle);
+    for(const side of [-1,1]){const ear=new THREE.Mesh(new THREE.SphereGeometry(.105,7,5),animalMat);ear.scale.set(1,.55,1.35);ear.position.set(x+.38,.92,z+side*.22);farm.add(ear);}
+    for(const legX of [-.29,.29])for(const legZ of [-.2,.2]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.065,.085,.48,8),animalMat);leg.position.set(x+legX,.25,z+legZ);leg.castShadow=true;farm.add(leg);}
+    for(const hornSide of [-1,1]){const horn=new THREE.Mesh(new THREE.ConeGeometry(.055,.22,6),new THREE.MeshStandardMaterial({color:'#d7c8a8'}));horn.position.set(x+.42,1.05,z+hornSide*.14);horn.rotation.z=-.25;farm.add(horn);}
+    const tail=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,.58,6),animalMat);tail.position.set(x-.5,.64,z);tail.rotation.z=-.4;farm.add(tail);
   }
   // Proposed starting farm stock from the project brief: 20 chickens and 3 horses.
   const chickenMat=new THREE.MeshStandardMaterial({color:'#fff7df'});
   for(let i=0;i<20;i++){
-    const x=(i%5)*.58+0.2,z=Math.floor(i/5)*.62+1.0;
-    const body=new THREE.Mesh(new THREE.SphereGeometry(.19,7,6),chickenMat.clone());body.scale.set(1.15,.8,1);body.position.set(x,.24,z);body.userData={kind:'animal',animalType:'chicken',label:'Chicken '+(i+1),feedings:0,watering:0,baseScaleY:.8};farm.add(body);animalTargets.push(body);
-    const beak=new THREE.Mesh(new THREE.ConeGeometry(.055,.16,5),new THREE.MeshStandardMaterial({color:'#d88a37'}));beak.rotation.z=-Math.PI/2;beak.position.set(x+.19,.28,z);farm.add(beak);
+    const x=(i%5)*.58+0.2,z=Math.floor(i/5)*.62+1.0,plumage=chickenMat.clone();
+    const body=new THREE.Mesh(new THREE.SphereGeometry(.19,10,8),plumage);body.scale.set(1.18,.82,1);body.position.set(x,.25,z);body.userData={animalId:'chicken-'+(i+1),animalType:'Chicken',animalName:'Chicken '+(i+1)};farm.add(body);animalTargets.push(body);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.105,8,7),plumage);head.position.set(x+.13,.42,z);farm.add(head);
+    const wing=new THREE.Mesh(new THREE.SphereGeometry(.105,8,6),new THREE.MeshStandardMaterial({color:i%2?'#ead8b8':'#d7c5a3',roughness:1}));wing.scale.set(1,.7,.55);wing.position.set(x-.015,.29,z+.14);farm.add(wing);
+    const comb=new THREE.Mesh(new THREE.SphereGeometry(.055,6,5),new THREE.MeshStandardMaterial({color:'#bd5142'}));comb.scale.y=1.4;comb.position.set(x+.13,.53,z);farm.add(comb);
+    const beak=new THREE.Mesh(new THREE.ConeGeometry(.045,.13,5),new THREE.MeshStandardMaterial({color:'#d88a37'}));beak.rotation.z=-Math.PI/2;beak.position.set(x+.245,.42,z);farm.add(beak);
+    for(const side of [-1,1]){const foot=new THREE.Mesh(new THREE.CylinderGeometry(.018,.025,.16,5),new THREE.MeshStandardMaterial({color:'#c77d38'}));foot.position.set(x+.015,.08,z+side*.07);farm.add(foot);}
   }
   const horseMat=new THREE.MeshStandardMaterial({color:'#8b5b3c'});
   for(let i=0;i<3;i++){
-    const x=10.2+(i%2)*1.3,z=1.3+Math.floor(i/2)*1.25;
-    const body=new THREE.Mesh(new THREE.BoxGeometry(1.05,.78,.48),horseMat.clone());body.position.set(x,.65,z);body.userData={kind:'animal',animalType:'horse',label:'Horse '+(i+1),feedings:0,watering:0,baseScaleY:1};farm.add(body);animalTargets.push(body);
-    const head=new THREE.Mesh(new THREE.BoxGeometry(.3,.62,.32),horseMat);head.position.set(x+.48,.92,z-.04);farm.add(head);
-    for(const legX of [-.32,.32])for(const legZ of [-.14,.14]){
-      const leg=new THREE.Mesh(new THREE.CylinderGeometry(.055,.07,.62,6),horseMat);leg.position.set(x+legX,.31,z+legZ);farm.add(leg);
-    }
+    const x=10.2+(i%2)*1.3,z=1.3+Math.floor(i/2)*1.25,coat=horseMat.clone();
+    const body=new THREE.Mesh(new THREE.SphereGeometry(.52,12,9),coat);body.scale.set(1.18,.78,.68);body.position.set(x,.72,z);body.userData={animalId:'horse-'+(i+1),animalType:'Horse',animalName:'Horse '+(i+1)};body.castShadow=true;farm.add(body);animalTargets.push(body);
+    const neck=new THREE.Mesh(new THREE.CapsuleGeometry(.18,.58,4,8),coat);neck.position.set(x+.38,1.04,z);neck.rotation.z=-.38;farm.add(neck);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.19,10,8),coat);head.scale.set(.85,1.3,.85);head.position.set(x+.62,1.38,z);farm.add(head);
+    const muzzle=new THREE.Mesh(new THREE.SphereGeometry(.105,8,6),new THREE.MeshStandardMaterial({color:'#6e4938',roughness:1}));muzzle.position.set(x+.73,1.27,z);farm.add(muzzle);
+    const mane=new THREE.Mesh(new THREE.ConeGeometry(.14,.68,7),new THREE.MeshStandardMaterial({color:'#34251e',roughness:1}));mane.position.set(x+.34,1.38,z);mane.rotation.z=-.38;farm.add(mane);
+    for(const legX of [-.34,.34])for(const legZ of [-.17,.17]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.055,.07,.7,8),coat);leg.position.set(x+legX,.34,z+legZ);leg.castShadow=true;farm.add(leg);}
+    const tail=new THREE.Mesh(new THREE.ConeGeometry(.09,.65,6),new THREE.MeshStandardMaterial({color:'#34251e',roughness:1}));tail.position.set(x-.62,.72,z);tail.rotation.z=Math.PI/2;farm.add(tail);
   }
   // 100 fish markers in the pond are illustrative stock markers, not a live count.
   const fishMat=new THREE.MeshStandardMaterial({color:'#e7a45b',roughness:.45});
+  const fishSchool=new THREE.Group();fishSchool.position.set(6,0,6);farm.add(fishSchool);
   for(let i=0;i<100;i++){
     const angle=(i%10)/10*Math.PI*2 + Math.floor(i/10)*.11;
     const radius=.35+(Math.floor(i/10)%5)*.31;
-    const fish=new THREE.Mesh(new THREE.SphereGeometry(.12,6,5),fishMat.clone());
-    fish.scale.set(1.7,.55,.8);fish.position.set(6+Math.cos(angle)*radius,.12,6+Math.sin(angle)*radius);fish.userData={kind:'animal',animalType:'fish',label:'Fish '+(i+1),feedings:0,watering:0,baseScaleY:.55};farm.add(fish);animalTargets.push(fish);
+    const fish=new THREE.Mesh(new THREE.SphereGeometry(.12,10,7),fishMat.clone());
+    fish.scale.set(1.7,.55,.8);fish.position.set(Math.cos(angle)*radius,.12,Math.sin(angle)*radius);fish.rotation.y=-angle;fish.userData={animalId:'fish-'+(i+1),animalType:'Fish',animalName:'Pond fish '+(i+1)};fishSchool.add(fish);animalTargets.push(fish);
+    const tailFin=new THREE.Mesh(new THREE.ConeGeometry(.09,.24,5),new THREE.MeshStandardMaterial({color:'#d28d4d',roughness:.65}));tailFin.position.set(.2,0,0);tailFin.rotation.z=Math.PI/2;fish.add(tailFin);
+    const dorsalFin=new THREE.Mesh(new THREE.ConeGeometry(.055,.18,5),new THREE.MeshStandardMaterial({color:'#d28d4d',roughness:.65}));dorsalFin.position.set(-.02,.09,0);fish.add(dorsalFin);
   }
 
 
-  // A selectable low-poly visitor avatar provides a visible starting point and
-  // keyboard/touch navigation through the conceptual estate and farm.
-  const avatar=new THREE.Group();
-  const avatarSkin=new THREE.MeshStandardMaterial({color:'#bd8b68'});
-  const avatarBody=new THREE.Mesh(new THREE.BoxGeometry(.62,1.05,.38),new THREE.MeshStandardMaterial({color:'#39734d'}));
-  avatarBody.position.y=1.02;avatar.add(avatarBody);
-  const avatarHead=new THREE.Mesh(new THREE.SphereGeometry(.27,12,10),avatarSkin);avatarHead.position.y=1.72;avatar.add(avatarHead);
-  const avatarLegs=[];
+  // A navigable third-person guide avatar; appearance is selectable and movement works with keyboard or touch controls.
+  const avatar=new THREE.Group();avatar.name='Boatswain visitor avatar';
+  const skinMat=new THREE.MeshStandardMaterial({color:'#a96f4e',roughness:.86});
+  const shirtMat=new THREE.MeshStandardMaterial({color:'#315c48',roughness:.82});
+  const trouserMat=new THREE.MeshStandardMaterial({color:'#34424a',roughness:.9});
+  const hairMat=new THREE.MeshStandardMaterial({color:'#30251f',roughness:1});
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.28,.68,4,8),shirtMat);torso.position.y=1.22;torso.castShadow=true;avatar.add(torso);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),skinMat);head.position.y=1.92;head.castShadow=true;avatar.add(head);
+  const eyeWhite=new THREE.MeshStandardMaterial({color:'#fffaf0',roughness:.55}),eyeDark=new THREE.MeshStandardMaterial({color:'#28231f',roughness:.45});
+  for(const side of [-1,1]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.038,8,6),eyeWhite);eye.position.set(side*.075,.025,.19);head.add(eye);const pupil=new THREE.Mesh(new THREE.SphereGeometry(.018,7,5),eyeDark);pupil.position.set(side*.075,.025,.222);head.add(pupil);}
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(.035,7,5),skinMat);nose.scale.set(.8,1.25,.8);nose.position.set(0,-.045,.205);head.add(nose);
+  const builderHelmet=new THREE.Mesh(new THREE.SphereGeometry(.255,12,7,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:'#e6b63e',roughness:.65}));builderHelmet.position.y=2.08;builderHelmet.visible=false;avatar.add(builderHelmet);
+  const farmerHat=new THREE.Mesh(new THREE.CylinderGeometry(.31,.34,.07,12),new THREE.MeshStandardMaterial({color:'#8a6a42',roughness:1}));farmerHat.position.y=2.12;farmerHat.visible=false;avatar.add(farmerHat);
+  const hair=new THREE.Mesh(new THREE.SphereGeometry(.225,12,8,0,Math.PI*2,0,Math.PI*.55),hairMat);hair.position.y=2.02;avatar.add(hair);
+  const armPivots=[],legPivots=[];
   for(const side of [-1,1]){
-    const leg=new THREE.Mesh(new THREE.CylinderGeometry(.105,.12,.72,8),new THREE.MeshStandardMaterial({color:'#344b43'}));leg.position.set(side*.17,.38,0);avatar.add(leg);avatarLegs.push(leg);
-    const arm=new THREE.Mesh(new THREE.CylinderGeometry(.075,.09,.72,8),avatarSkin);arm.position.set(side*.39,1.05,0);arm.rotation.z=side*.16;avatar.add(arm);
+    const arm=new THREE.Group();arm.position.set(side*.34,1.48,0);const armMesh=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.48,3,7),shirtMat);armMesh.position.y=-.28;arm.add(armMesh);avatar.add(arm);armPivots.push(arm);
+    const leg=new THREE.Group();leg.position.set(side*.14,.78,0);const legMesh=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.52,3,7),trouserMat);legMesh.position.y=-.27;leg.add(legMesh);avatar.add(leg);legPivots.push(leg);
   }
-  const avatarHat=new THREE.Mesh(new THREE.CylinderGeometry(.32,.3,.12,12),new THREE.MeshStandardMaterial({color:'#c9a35b'}));avatarHat.position.y=2.0;avatar.add(avatarHat);
-  avatar.position.set(0,0,2);avatar.name='Boatswain visitor avatar';scene.add(avatar);
-  function applyAvatarStyle(){
-    const role=document.querySelector('#estateAvatarType')?.value||'visitor';
-    const colour=document.querySelector('#estateAvatarColor')?.value||'green';
-    const colours={green:'#39734d',blue:'#315b89',gold:'#b58a32',burgundy:'#7b3545'};
-    avatarBody.material.color.set(colours[colour]||colours.green);
-    avatarHat.visible=role==='farmer'||role==='builder';
-    avatarHat.material.color.set(role==='builder'?'#e3b53d':'#c9a35b');
-    avatar.name=role==='farmer'?'Boatswain farm operator':role==='builder'?'Boatswain construction worker':'Boatswain property visitor';
+  const shoes=new THREE.Mesh(new THREE.BoxGeometry(.48,.12,.34),new THREE.MeshStandardMaterial({color:'#302d29'}));shoes.position.set(0,.08,.04);avatar.add(shoes);
+  avatar.position.set(2,0,18);scene.add(avatar);
+  const avatarRoles={resident:{shirt:'#315c48',trousers:'#34424a'},builder:{shirt:'#d49a38',trousers:'#4c5154'},farmer:{shirt:'#567d3e',trousers:'#6a4933'}};
+  function setAvatarRole(role){const style=avatarRoles[role]||avatarRoles.resident;shirtMat.color.set(style.shirt);trouserMat.color.set(style.trousers);builderHelmet.visible=role==='builder';farmerHat.visible=role==='farmer';}
+  function setAvatarSkin(tone){const tones={warm:'#a96f4e',deep:'#70432f',light:'#d7a47d',golden:'#bd875e'};skinMat.color.set(tones[tone]||tones.warm);}
+  function setAvatarBuild(build){const options={slim:{torsoX:.84,torsoZ:.9,shoulder:.29,stance:.12},average:{torsoX:1,torsoZ:1,shoulder:.34,stance:.14},athletic:{torsoX:1.2,torsoZ:1.12,shoulder:.39,stance:.16}};const style=options[build]||options.average;torso.scale.set(style.torsoX,1,style.torsoZ);armPivots.forEach((arm,index)=>{arm.position.x=(index===0?-1:1)*style.shoulder});legPivots.forEach((leg,index)=>{leg.position.x=(index===0?-1:1)*style.stance});}
+  function setAvatarHair(style){hair.visible=style!=='bald';hair.scale.set(1,style==='long'?1.45:style==='short'?.82:1,1);}
+  let avatarWalking=false;const movementKeys=new Set();let walkHeading=0;
+  const animalStatus=document.querySelector('#estateAnimalStatus');
+  let activeAnimal=null;
+  function selectAnimal(mesh){
+    activeAnimal=mesh;
+    const info=mesh.userData;
+    if(animalStatus)animalStatus.textContent=info.animalName+' selected · '+info.animalType+' · Choose Feed or Water to perform a local care action.';
   }
-  function moveAvatar(dx,dz){
-    const length=Math.hypot(dx,dz)||1;
-    avatar.position.x=Math.max(-29,Math.min(29,avatar.position.x+dx/length*1.15));
-    avatar.position.z=Math.max(-23,Math.min(23,avatar.position.z+dz/length*1.15));
-    avatar.rotation.y=Math.atan2(dx,dz);
-    const status=document.querySelector('#estateInteractionStatus');
-    if(status)status.textContent='You moved through the concept site. Select a plot or an animal to interact. This is a local demonstration, not a recorded staff activity.';
+  async function careForAnimal(action){
+    if(!activeAnimal){if(animalStatus)animalStatus.textContent='Select an animal in the 3D farm first.';return;}
+    const animal=activeAnimal,info=animal.userData;
+    info[action+'Count']=(info[action+'Count']||0)+1;
+    info.careBaseScale=info.careBaseScale||animal.scale.clone();info.carePulseUntil=performance.now()+850;
+    const actionLabels={feed:'Fed',water:'Water provided',inspect:'Inspected',pet:'Petted'};const actionColors={feed:'#567b36',water:'#397d99',inspect:'#b48b39',pet:'#9a6eaa'};animal.material.emissive=new THREE.Color(actionColors[action]||'#567b36');
+    animal.material.emissiveIntensity=.28;
+    const token=window.BoatswainGetAccessToken?.();
+    if(!token){
+      if(animalStatus)animalStatus.textContent=info.animalName+' · '+(actionLabels[action]||'Interacted')+' in this visit. Sign in to save this interaction to your account; this does not update operational farm records.';
+      return;
+    }
+    if(animalStatus)animalStatus.textContent='Saving '+action+' interaction for '+info.animalName+'…';
+    try{
+      const response=await fetch(apiBase+'/api/me/farm-world/interactions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({animalReference:info.animalId,animalType:info.animalType.toUpperCase(),actionType:action.toUpperCase()})});
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(result.error||'Interaction could not be saved.');
+      if(animalStatus)animalStatus.textContent=info.animalName+' · '+(action==='feed'?'Fed':'Water provided')+' · saved to your 3D world history. This is a virtual interaction and does not change real livestock records.';
+    }catch(error){
+      if(animalStatus)animalStatus.textContent=info.animalName+' · interaction shown in this visit but not saved: '+error.message;
+    }
   }
-  const moveVectors={forward:[0,-1],back:[0,1],left:[-1,0],right:[1,0]};
-  document.querySelectorAll('[data-estate-move]').forEach(button=>button.addEventListener('click',()=>{
-    const vector=moveVectors[button.dataset.estateMove];if(vector)moveAvatar(vector[0],vector[1]);
-  }));
-  window.addEventListener('keydown',event=>{
-    if(event.target instanceof HTMLElement&&['INPUT','SELECT','TEXTAREA','BUTTON'].includes(event.target.tagName))return;
-    const key=event.key.toLowerCase(),vector=({w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0]})[key];
-    if(vector){event.preventDefault();moveAvatar(vector[0],vector[1]);}
-  });
-  document.querySelector('#estateAvatarType')?.addEventListener('change',applyAvatarStyle);
-  document.querySelector('#estateAvatarColor')?.addEventListener('change',applyAvatarStyle);
-  applyAvatarStyle();
+  function setStartPoint(value){
+    if(value==='farm'){avatar.position.set(-22,0,0);setStage(3);setCameraPreset('farm');}
+    else if(value==='community'){avatar.position.set(0,0,-12);setStage(3);setCameraPreset('community');}
+    else if(value==='plot'&&selectedLivePlot){const point=selected?.userData.source==='live'?selected.position:new THREE.Vector3(14,0,-12);avatar.position.set(point.x,0,point.z+2);setStage(3);cameraGoal.copy(point);cameraGoal.z+=2;}
+    else{avatar.position.set(2,0,18);setStage(2);setCameraPreset('estate');}
+    avatarWalking=true;
+    const toggle=document.querySelector('#estateWalkToggle');if(toggle){toggle.textContent='Stop walking';toggle.setAttribute('aria-pressed','true');}
+  }
+  function moveAvatar(delta){
+    let x=0,z=0;
+    if(movementKeys.has('w')||movementKeys.has('arrowup'))z-=1;
+    if(movementKeys.has('s')||movementKeys.has('arrowdown'))z+=1;
+    if(movementKeys.has('a')||movementKeys.has('arrowleft'))x-=1;
+    if(movementKeys.has('d')||movementKeys.has('arrowright'))x+=1;
+    if(!x&&!z)return false;
+    const length=Math.hypot(x,z);x/=length;z/=length;
+    const speed=4.2*delta;
+    avatar.position.x=THREE.MathUtils.clamp(avatar.position.x+x*speed,-29,29);
+    avatar.position.z=THREE.MathUtils.clamp(avatar.position.z+z*speed,-24,24);
+    walkHeading=Math.atan2(x,z);avatar.rotation.y=walkHeading;
+    const swing=Math.sin(performance.now()*.012)*.62;armPivots[0].rotation.x=swing;armPivots[1].rotation.x=-swing;legPivots[0].rotation.x=-swing;legPivots[1].rotation.x=swing;
+    return true;
+  }
 
   const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
-  let selected=null,selectedAnimal=null,stage=0,dragging=false,dragMoved=false,lastX=0,lastY=0,orbit=0,tilt=.62,distance=34;
+  let selected=null, stage=0, dragging=false, dragMoved=false, dragButton=0, lastX=0, lastY=0, orbit=0, tilt=.62, distance=34;
+  let cameraTarget=new THREE.Vector3(0,0,0), cameraGoal=new THREE.Vector3(0,0,0), orbitGoal=0, tiltGoal=.62, distanceGoal=34, tourTimer=null, tourIndex=0, pinching=false, pinchDistance=0;
+  let panoramicLook=false, panoramaYaw=0, panoramaPitch=0;
   const detail=document.querySelector('#estatePlotSelection');
+  const inventoryNote=document.querySelector('#estateInventoryNote');
+  const estatePicker=document.querySelector('#estateModelEstate');
+  const plotPicker=document.querySelector('#estateModelPlot');
+  const refreshInventoryButton=document.querySelector('#estateRefreshInventory');
+  let liveEstate=null,livePlots=[],selectedLivePlot=null;
+  const formatNaira=kobo=>{const amount=Number(kobo);return Number.isFinite(amount)?new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:2}).format(amount/100):'Price on request';};
   function choose(mesh){
-    if(selected)selected.material.color.set(selected.userData.status==='reserved'?colors.reserved:colors.available);
+    if(selected)selected.material.color.set(selected.userData.source==='live'?colors.available:colors.concept);
     selected=mesh;selected.material.color.set(colors.selected);
-    selectedAnimal=null;
-    const feed=document.querySelector('#estateFeedAnimal'),water=document.querySelector('#estateWaterAnimal'),start=document.querySelector('#estateStartAtPlot');
-    if(feed)feed.disabled=true;if(water)water.disabled=true;if(start)start.disabled=false;
-    const designButton=document.querySelector('#estateDesignHome');if(designButton){designButton.disabled=false;designButton.dataset.plot=mesh.userData.code;designButton.dataset.x=String(mesh.position.x);designButton.dataset.z=String(mesh.position.z);}
-    if(detail)detail.textContent=`${mesh.userData.code} · ${mesh.userData.status==='reserved'?'Reserved in this demonstration':'Available in this demonstration'} · Use “Start at selected plot” to move your avatar here. Confirm a real plot only through the verified inventory.`;
-    const status=document.querySelector('#estateInteractionStatus');if(status)status.textContent='Plot '+mesh.userData.code+' selected. Start your avatar at this plot, then walk to the farm.';
+    if(mesh.userData.source==='live'){selectedLivePlot={id:mesh.userData.id,code:mesh.userData.code,sizeSqm:mesh.userData.sizeSqm,priceKobo:mesh.userData.priceKobo};
+      const item=mesh.userData;
+      if(plotPicker&&item.id)plotPicker.value=item.id;
+      const size=item.sizeSqm?item.sizeSqm+' m²':'Size not published';
+      const price=item.priceKobo!=null?formatNaira(item.priceKobo):'Price on request';
+      if(detail)detail.textContent=(liveEstate?.name||'Published estate')+' · '+item.code+' · Available · '+size+' · '+price+' · Model placement is illustrative, not a surveyed boundary.';
+    }else if(detail){selectedLivePlot=null;
+      detail.textContent=mesh.userData.code+' · Concept-only plot placement. No live plot record is connected to this position; choose a published plot from the inventory selectors.';
+    }
   }
-  function chooseAnimal(animal){
-    selectedAnimal=animal;
-    const feed=document.querySelector('#estateFeedAnimal'),water=document.querySelector('#estateWaterAnimal');
-    if(feed)feed.disabled=false;if(water)water.disabled=false;
-    const status=document.querySelector('#estateInteractionStatus');
-    if(status)status.textContent=animal.userData.label+' selected · Demonstration feedings: '+animal.userData.feedings+' · Waterings: '+animal.userData.watering+'.';
-    if(detail)detail.textContent=animal.userData.label+' · '+animal.userData.animalType+' · A demonstration animal marker. Feeding and watering do not change live inventory or incur a charge.';
+  async function loadEstatePlots(slug){
+    if(!apiBase||!slug)return;
+    if(plotPicker){plotPicker.disabled=true;plotPicker.replaceChildren();}
+    if(detail)detail.textContent='Loading published available plots…';
+    try{
+      const response=await fetch(apiBase+'/api/estates/'+encodeURIComponent(slug)+'/plots',{cache:'no-store',headers:{Accept:'application/json'}});
+      if(!response.ok)throw new Error('Estate inventory request failed ('+response.status+')');
+      const payload=await response.json();
+      liveEstate=payload.estate||null;livePlots=Array.isArray(payload.plots)?payload.plots:[];
+      const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent=livePlots.length?'Choose an available plot…':'No available plots published';plotPicker?.append(placeholder);
+      livePlots.forEach(item=>{
+        const option=document.createElement('option');option.value=item.id;
+        const size=item.sizeSqm?' · '+item.sizeSqm+' m²':'';
+        const price=item.priceKobo!=null?' · '+formatNaira(item.priceKobo):'';
+        option.textContent=item.plotCode+size+price;plotPicker?.append(option);
+      });
+      if(plotPicker)plotPicker.disabled=livePlots.length===0;
+      selected=null;selectedLivePlot=null;
+      plots.forEach((mesh,index)=>{
+        const item=livePlots[index];
+        if(item){mesh.userData={code:item.plotCode,id:item.id,status:item.status,source:'live',sizeSqm:item.sizeSqm,priceKobo:item.priceKobo};mesh.material.color.set(colors.available);}
+        else{mesh.userData={code:'MODEL-'+String(index+1).padStart(2,'0'),status:'concept',source:'concept'};mesh.material.color.set(colors.concept);}
+      });
+      if(detail)detail.textContent=livePlots.length?Math.min(livePlots.length,plots.length)+' of '+livePlots.length+' available plot records are represented in the 3D concept layout. Choose a plot to inspect its published details.':(liveEstate?.name||'This estate')+' has no available plots published at the moment. The remaining 3D plots are concept placeholders.';
+      if(inventoryNote)inventoryNote.textContent=liveEstate?.name?liveEstate.name+': '+livePlots.length+' available plot record(s) loaded. Refreshed '+new Date().toLocaleTimeString()+'. Plot positions in this 3D concept are illustrative and are not surveyed boundaries.':'No published estate inventory is available. Showing concept placeholders only.';
+    }catch(error){
+      liveEstate=null;livePlots=[];if(plotPicker){plotPicker.disabled=true;const option=document.createElement('option');option.value='';option.textContent='Inventory unavailable';plotPicker.append(option);}
+      plots.forEach(mesh=>{mesh.userData={code:mesh.userData.code,status:'concept',source:'concept'};mesh.material.color.set(colors.concept);});
+      if(detail)detail.textContent='Live plot inventory could not be loaded. No plot availability is being represented as verified.';
+      if(inventoryNote)inventoryNote.textContent='Live inventory connection unavailable. Please refresh later or contact Boatswain. The 3D scene remains a concept model.';
+      console.warn('[Boatswain 3D] Estate inventory unavailable:',error);
+    }
   }
-  function updateAnimalCare(action){
-    if(!selectedAnimal)return;
-    if(action==='feed')selectedAnimal.userData.feedings+=1;
-    if(action==='water')selectedAnimal.userData.watering+=1;
-    selectedAnimal.scale.y=selectedAnimal.userData.baseScaleY*(1+Math.min(selectedAnimal.userData.feedings,3)*.025);
-    const status=document.querySelector('#estateInteractionStatus');
-    if(status)status.textContent=selectedAnimal.userData.label+' · Feedings: '+selectedAnimal.userData.feedings+' · Waterings: '+selectedAnimal.userData.watering+'. Demo interaction only; no real stock, health record or wallet was changed.';
+  async function loadEstateInventory(){
+    if(!apiBase){if(estatePicker){estatePicker.disabled=true;estatePicker.replaceChildren();const option=document.createElement('option');option.value='';option.textContent='Live inventory not configured';estatePicker.append(option);}if(inventoryNote)inventoryNote.textContent='Live estate inventory is not configured for this preview. Concept placeholders only; no live availability is shown.';return;}
+    try{
+      const response=await fetch(apiBase+'/api/estates',{cache:'no-store',headers:{Accept:'application/json'}});
+      if(!response.ok)throw new Error('Published estate request failed ('+response.status+')');
+      const payload=await response.json();const estates=Array.isArray(payload.estates)?payload.estates:[];
+      if(estatePicker)estatePicker.replaceChildren();
+      if(!estates.length){if(estatePicker){const option=document.createElement('option');option.value='';option.textContent='No published estates';estatePicker.append(option);estatePicker.disabled=true;}if(inventoryNote)inventoryNote.textContent='No published estates are available in the live inventory. Concept placeholders only.';return;}
+      estates.forEach(estate=>{const option=document.createElement('option');option.value=estate.slug;option.textContent=estate.name+(estate.location?' · '+estate.location:'');estatePicker?.append(option);});
+      if(estatePicker){estatePicker.disabled=false;estatePicker.value=estates[0].slug;}
+      await loadEstatePlots(estates[0].slug);
+    }catch(error){
+      if(estatePicker){estatePicker.disabled=true;estatePicker.replaceChildren();const option=document.createElement('option');option.value='';option.textContent='Inventory unavailable';estatePicker.append(option);}
+      if(inventoryNote)inventoryNote.textContent='Live estate inventory could not be reached. Concept placeholders only; no live availability is shown.';
+      console.warn('[Boatswain 3D] Published estates unavailable:',error);
+    }
   }
-  document.querySelector('#estateFeedAnimal')?.addEventListener('click',()=>updateAnimalCare('feed'));
-  document.querySelector('#estateWaterAnimal')?.addEventListener('click',()=>updateAnimalCare('water'));
-  document.querySelector('#estateDesignHome')?.addEventListener('click',()=>{
-    if(!selected)return;
-    const params=new URLSearchParams({plot:selected.userData.code,site:'Boatswain estate concept',startX:String(selected.position.x),startZ:String(selected.position.z),avatar:document.querySelector('#estateAvatarType')?.value||'visitor',outfit:document.querySelector('#estateAvatarColor')?.value||'green'});
-    window.location.href='./home-designer.html?'+params.toString();
+  document.querySelector('#estateExploreDistrict')?.addEventListener('click',()=>{
+    const id=document.querySelector('#estateDistrictSelect')?.value,definition=districtDefinitions.find(item=>item.id===id),target=districtTargets.get(id);
+    if(!definition||!target)return;
+    stopTour();avatarWalking=false;movementKeys.clear();setStage(3);cameraGoal.copy(target);cameraGoal.y=.7;orbitGoal=0;tiltGoal=.62;distanceGoal=10;
+    const walkButton=document.querySelector('#estateWalkToggle');if(walkButton){walkButton.textContent='Walk as visitor';walkButton.setAttribute('aria-pressed','false');}
+    const status=document.querySelector('#estateDistrictStatus');if(status)status.textContent=definition.description+' The 3D location is a conceptual marker, not a surveyed boundary.';
   });
-  document.querySelector('#estateStartAtPlot')?.addEventListener('click',()=>{
-    if(!selected)return;
-    avatar.position.set(selected.position.x+1.25,0,selected.position.z+1.1);
-    const status=document.querySelector('#estateInteractionStatus');if(status)status.textContent='Avatar started at '+selected.userData.code+'. Use the walk controls or W/A/S/D to explore the site and farm.';
+  document.querySelector('#estateMasterplanOverview')?.addEventListener('click',()=>{
+    stopTour();avatarWalking=false;movementKeys.clear();setStage(3);cameraGoal.set(0,0,0);orbitGoal=0;tiltGoal=.9;distanceGoal=48;
+    const walkButton=document.querySelector('#estateWalkToggle');if(walkButton){walkButton.textContent='Walk as visitor';walkButton.setAttribute('aria-pressed','false');}
+    const status=document.querySelector('#estateDistrictStatus');if(status)status.textContent='Whole estate overview · 150 proposed acres · 13 districts. Acreage follows the supplied concept schedule; site shape and exact positions await survey confirmation.';
   });
-  renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;dragMoved=false;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture?.(e.pointerId);});
+  estatePicker?.addEventListener('change',()=>loadEstatePlots(estatePicker.value));
+  refreshInventoryButton?.addEventListener('click',async()=>{refreshInventoryButton.disabled=true;refreshInventoryButton.textContent='Refreshing…';try{await loadEstateInventory();}finally{refreshInventoryButton.disabled=false;refreshInventoryButton.textContent='Refresh inventory';}});
+  plotPicker?.addEventListener('change',()=>{
+    const index=livePlots.findIndex(item=>item.id===plotPicker.value);
+    if(index<0)return;
+    if(index<plots.length)choose(plots[index]);
+    else{selected=null;selectedLivePlot={id:livePlots[index].id,code:livePlots[index].plotCode,sizeSqm:livePlots[index].sizeSqm,priceKobo:livePlots[index].priceKobo};if(detail)detail.textContent=(liveEstate?.name||'Estate')+' · '+livePlots[index].plotCode+' · Selected from live inventory. Its 3D location is not mapped yet; confirm its surveyed position and dimensions with Boatswain.';}
+  });
+  renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
+  renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;dragMoved=false;dragButton=e.button;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture?.(e.pointerId);});
   const endDrag=()=>{dragging=false;};
   renderer.domElement.addEventListener('pointerup',endDrag);
   renderer.domElement.addEventListener('pointercancel',endDrag);
   window.addEventListener('pointerup',endDrag);
-  renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();distance=Math.max(18,Math.min(62,distance+e.deltaY*.025));},{passive:false});
+  renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();if(panoramicLook){camera.fov=Math.max(45,Math.min(90,camera.fov+e.deltaY*.035));camera.updateProjectionMatrix();}else distanceGoal=Math.max(18,Math.min(62,distanceGoal+e.deltaY*.025));},{passive:false});
+  renderer.domElement.addEventListener('touchstart',e=>{if(e.touches.length===2){pinching=true;pinchDistance=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);}},{passive:false});
+  renderer.domElement.addEventListener('touchmove',e=>{if(e.touches.length===2){e.preventDefault();pinching=true;const next=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(panoramicLook){camera.fov=Math.max(45,Math.min(90,camera.fov+(pinchDistance-next)*.045));camera.updateProjectionMatrix();}else distanceGoal=Math.max(18,Math.min(62,distanceGoal+(pinchDistance-next)*.035));pinchDistance=next;}},{passive:false});
+  renderer.domElement.addEventListener('touchend',e=>{if(e.touches.length<2){pinching=false;pinchDistance=0;}},{passive:true});
   window.addEventListener('pointermove',e=>{
-    if(!dragging||renderer.xr.isPresenting)return;
+    if(!dragging||renderer.xr.isPresenting||pinching)return;
     const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;
     if(Math.abs(dx)+Math.abs(dy)>5)dragMoved=true;
-    if(e.buttons===1||e.pointerType==='touch'){orbit-=dx*.006;tilt=Math.max(.2,Math.min(1.2,tilt+dy*.004));}
+    if(panoramicLook){panoramaYaw-=dx*.0045;panoramaPitch=Math.max(-Math.PI/2+.08,Math.min(Math.PI/2-.08,panoramaPitch+dy*.0045));camera.rotation.order='YXZ';camera.rotation.set(panoramaPitch,panoramaYaw,0);}
+    else if(e.pointerType==='touch'||dragButton===0){orbitGoal-=dx*.006;tiltGoal=Math.max(.2,Math.min(1.2,tiltGoal+dy*.004));}else if(dragButton===2){const pan=distance*.0018;cameraGoal.x-=dx*pan*Math.cos(orbit);cameraGoal.z+=dx*pan*Math.sin(orbit);cameraGoal.y+=dy*pan;}
   });
   renderer.domElement.addEventListener('click',e=>{
     if(dragMoved){dragMoved=false;return;}
     const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
-    raycaster.setFromCamera(pointer,camera);
-    const hit=raycaster.intersectObjects([...plots,...animalTargets],false)[0];
-    if(hit?.object?.userData?.kind==='animal')chooseAnimal(hit.object);
-    else if(hit&&plots.includes(hit.object))choose(hit.object);
+    raycaster.setFromCamera(pointer,camera);const animalHit=raycaster.intersectObjects(animalTargets,false)[0];if(animalHit){selectAnimal(animalHit.object);return;}const hit=raycaster.intersectObjects(plots)[0];if(hit)choose(hit.object);
   });
-  const stageNames=['Natural site','Roads & infrastructure','Estate plots','Homes & community'];
+  const stageNames=['Natural site','Roads & infrastructure','Estate plots','Homes & farm community'];
   function setStage(value){
-    stage=Number(value);document.querySelector('#estateStageLabel').textContent=stageNames[stage];
+    stage=Math.max(0,Math.min(3,Number(value)||0));
+    const slider=document.querySelector('#estateStage');if(slider)slider.value=String(stage);
+    const label=document.querySelector('#estateStageLabel');if(label)label.textContent=stageNames[stage];
     plotGroup.visible=stage>=2;
     road.visible=stage>=1;
-    scene.children.forEach(obj=>{if(obj.geometry?.type==='BoxGeometry'&&obj!==road)obj.visible=stage>=3||!plots.includes(obj)});
+    farmAccessRoad.visible=stage>=1;
+    footpath.visible=stage>=1;
+    streetLights.visible=stage>=1;
+    communityGroup.visible=stage>=3;
+    farm.visible=stage>=3;
+    landscapeGroup.visible=true;
   }
+  function setCameraPreset(preset){
+    const presets={estate:{target:new THREE.Vector3(0,0,0),orbit:0,tilt:.62,distance:34},farm:{target:new THREE.Vector3(-22,0,0),orbit:-.25,tilt:.72,distance:29},community:{target:new THREE.Vector3(0,0,-10),orbit:.25,tilt:.58,distance:25},plots:{target:new THREE.Vector3(0,0,0),orbit:0,tilt:.78,distance:25}};
+    const view=presets[preset]||presets.estate;cameraGoal.copy(view.target);orbitGoal=view.orbit;tiltGoal=view.tilt;distanceGoal=view.distance;
+  }
+  const tourStops=['estate','farm','community','plots'];
+  function stopTour(){if(tourTimer){clearInterval(tourTimer);tourTimer=null;}const button=document.querySelector('#estateTour');if(button){button.textContent='Start guided tour';button.setAttribute('aria-pressed','false');}}
+  function startTour(){if(tourTimer){stopTour();return;}tourIndex=0;const button=document.querySelector('#estateTour');if(button){button.textContent='Stop guided tour';button.setAttribute('aria-pressed','true');}const visit=()=>{const stop=tourStops[tourIndex%tourStops.length];setStage(stop==='farm'||stop==='community'?3:2);setCameraPreset(stop);tourIndex++;};visit();tourTimer=setInterval(visit,6500);}
   document.querySelector('#estateStage')?.addEventListener('input',e=>setStage(e.target.value));
-  document.querySelector('#estateViewReset')?.addEventListener('click',()=>{orbit=0;tilt=.62;distance=34;setStage(2)});
-  document.querySelector('#estateViewPlots')?.addEventListener('click',()=>{setStage(2);document.querySelector('#estateStage').value='2'});
+  document.querySelector('#estateViewReset')?.addEventListener('click',()=>{stopTour();panoramicLook=false;const panoramaButton=document.querySelector('#estate360Toggle');if(panoramaButton){panoramaButton.textContent='Enter 360° view';panoramaButton.setAttribute('aria-pressed','false');}camera.fov=48;camera.updateProjectionMatrix();setCameraPreset('estate');setStage(2)});
+  document.querySelector('#estate360Toggle')?.addEventListener('click',()=>{
+    const button=document.querySelector('#estate360Toggle');panoramicLook=!panoramicLook;
+    if(panoramicLook){
+      stopTour();avatarWalking=false;movementKeys.clear();
+      const direction=new THREE.Vector3();camera.getWorldDirection(direction);
+      panoramaYaw=Math.atan2(-direction.x,-direction.z);panoramaPitch=Math.asin(Math.max(-1,Math.min(1,direction.y)));
+      camera.fov=75;camera.updateProjectionMatrix();camera.rotation.order='YXZ';camera.rotation.set(panoramaPitch,panoramaYaw,0);
+      if(button){button.textContent='Exit 360° view';button.setAttribute('aria-pressed','true');}
+      if(detail)detail.textContent='360° look-around active from this viewpoint. Drag or swipe to look in every direction; use the wheel to adjust field of view.';
+    }else{
+      camera.fov=48;camera.updateProjectionMatrix();
+      if(button){button.textContent='Enter 360° view';button.setAttribute('aria-pressed','false');}
+      if(detail)detail.textContent='Interactive estate and farm view restored.';
+    }
+  });
+  document.querySelector('#estateViewPlots')?.addEventListener('click',()=>{stopTour();setCameraPreset('plots');setStage(2)});
+  document.querySelector('#estateViewFarm')?.addEventListener('click',()=>{stopTour();setCameraPreset('farm');setStage(3)});
+  document.querySelector('#estateTour')?.addEventListener('click',startTour);
+  document.querySelector('#estateWalkToggle')?.addEventListener('click',()=>{avatarWalking=!avatarWalking;const button=document.querySelector('#estateWalkToggle');button.textContent=avatarWalking?'Stop walking':'Walk as visitor';button.setAttribute('aria-pressed',String(avatarWalking));});
+  document.querySelector('#estateStartPoint')?.addEventListener('change',e=>setStartPoint(e.target.value));
+  document.querySelector('#estateAvatarRole')?.addEventListener('change',e=>setAvatarRole(e.target.value));
+  document.querySelector('#estateAvatarSkin')?.addEventListener('change',e=>setAvatarSkin(e.target.value));
+  document.querySelector('#estateAvatarBuild')?.addEventListener('change',e=>setAvatarBuild(e.target.value));
+  document.querySelector('#estateAvatarHair')?.addEventListener('change',e=>setAvatarHair(e.target.value));
+  document.querySelector('#estateDesignHome')?.addEventListener('click',()=>{
+    const plot=selectedLivePlot||(selected?.userData.source==='live'?{id:selected.userData.id,code:selected.userData.code,sizeSqm:selected.userData.sizeSqm}:null);
+    if(!plot||!liveEstate){if(detail)detail.textContent='Choose a published live plot first, then open Home Designer. Concept-only plot markers cannot be attached to a property design.';return;}
+    const params=new URLSearchParams({estateId:liveEstate.id||'',estateName:liveEstate.name||'',plotId:plot.id||'',plotCode:plot.code||'',plotSizeSqm:String(plot.sizeSqm||'')});
+    window.location.href='./home-designer.html?'+params.toString();
+  });
+  document.querySelector('#estateAnimalPicker')?.addEventListener('change',e=>{const target=animalTargets.find(mesh=>mesh.userData.animalId===e.target.value);if(target)selectAnimal(target);});
+  document.querySelector('#estateFeedAnimal')?.addEventListener('click',()=>{void careForAnimal('feed')});
+  document.querySelector('#estateWaterAnimal')?.addEventListener('click',()=>{void careForAnimal('water')});
+  document.querySelector('#estateInspectAnimal')?.addEventListener('click',()=>{void careForAnimal('inspect')});
+  document.querySelector('#estatePetAnimal')?.addEventListener('click',()=>{void careForAnimal('pet')});
+  document.querySelector('#estateLoadCareHistory')?.addEventListener('click',async()=>{
+    const list=document.querySelector('#estateCareHistory'),token=window.BoatswainGetAccessToken?.();
+    if(!list)return;
+    if(!token){list.replaceChildren(Object.assign(document.createElement('li'),{textContent:'Sign in to view your saved virtual farm interactions.'}));return;}
+    list.replaceChildren(Object.assign(document.createElement('li'),{textContent:'Loading your saved activity…'}));
+    try{
+      const response=await fetch(apiBase+'/api/me/farm-world/interactions?limit=20',{headers:{Authorization:'Bearer '+token,Accept:'application/json'}});
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(result.error||'Activity history could not be loaded.');
+      const entries=Array.isArray(result.interactions)?result.interactions:[];
+      list.replaceChildren();
+      if(!entries.length){list.append(Object.assign(document.createElement('li'),{textContent:'No saved virtual farm interactions yet.'}));return;}
+      entries.forEach(entry=>{
+        const item=document.createElement('li');
+        const when=entry.createdAt?new Date(entry.createdAt).toLocaleString():'Date unavailable';
+        item.textContent=entry.animalType+' · '+entry.animalReference+' · '+entry.actionType+' · '+when;
+        list.append(item);
+      });
+    }catch(error){list.replaceChildren(Object.assign(document.createElement('li'),{textContent:error.message}));}
+  });
+  document.querySelectorAll('[data-avatar-move]').forEach(button=>{const key=button.dataset.avatarMove;button.addEventListener('pointerdown',e=>{e.preventDefault();movementKeys.add(key);button.setPointerCapture?.(e.pointerId)});['pointerup','pointercancel','lostpointercapture','pointerleave'].forEach(type=>button.addEventListener(type,()=>movementKeys.delete(key)));});
+  window.addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key)&&avatarWalking){movementKeys.add(key);e.preventDefault();}});
+  window.addEventListener('keyup',e=>movementKeys.delete(e.key.toLowerCase()));
+  document.querySelector('#estateFullscreen')?.addEventListener('click',async()=>{try{if(!document.fullscreenElement)await mount.requestFullscreen?.();else await document.exitFullscreen?.();}catch{if(detail)detail.textContent='Full-screen mode is not available in this browser.';}});
+  const landscapeButton=document.querySelector('#estateLandscapeMode');
+  const landscapeHint=document.querySelector('#estateLandscapeHint');
+  const experienceShell=document.querySelector('.estate-experience .experience-shell');
+  async function setLandscapeMode(enabled){
+    if(!experienceShell||!landscapeButton)return;
+    if(enabled){
+      experienceShell.classList.add('landscape-mode');
+      document.body.style.overflow='hidden';
+      landscapeButton.textContent='Exit landscape mode';
+      landscapeButton.setAttribute('aria-pressed','true');
+      if(landscapeHint)landscapeHint.textContent='Landscape workspace is active. Rotate your phone sideways for the widest view; all controls remain available.';
+      try{
+        if(!document.fullscreenElement&&experienceShell.requestFullscreen)await experienceShell.requestFullscreen();
+      }catch{}
+      try{
+        if(screen.orientation?.lock)await screen.orientation.lock('landscape');
+      }catch{
+        if(landscapeHint)landscapeHint.textContent='Landscape workspace is active. If your screen has not rotated, turn your device sideways manually. Your browser may not permit automatic orientation locking.';
+      }
+      resize();
+    }else{
+      experienceShell.classList.remove('landscape-mode');
+      document.body.style.overflow='';
+      landscapeButton.textContent='Enter landscape mode';
+      landscapeButton.setAttribute('aria-pressed','false');
+      try{screen.orientation?.unlock?.();}catch{}
+      try{if(document.fullscreenElement)await document.exitFullscreen();}catch{}
+      resize();
+    }
+  }
+  landscapeButton?.addEventListener('click',()=>setLandscapeMode(!experienceShell?.classList.contains('landscape-mode')));
+  document.addEventListener('fullscreenchange',()=>{
+    if(!document.fullscreenElement&&experienceShell?.classList.contains('landscape-mode')){
+      experienceShell.classList.remove('landscape-mode');
+      document.body.style.overflow='';
+      if(landscapeButton){landscapeButton.textContent='Enter landscape mode';landscapeButton.setAttribute('aria-pressed','false');}
+      try{screen.orientation?.unlock?.();}catch{}
+      resize();
+    }
+  });
+  window.addEventListener('orientationchange',resize);
+  window.addEventListener('keydown',e=>{if(!mount.contains(document.activeElement))return;const step=distance*.06;if(e.key==='ArrowLeft')cameraGoal.x-=step;if(e.key==='ArrowRight')cameraGoal.x+=step;if(e.key==='ArrowUp')cameraGoal.z-=step;if(e.key==='ArrowDown')cameraGoal.z+=step;if(e.key==='+'||e.key==='=')distanceGoal=Math.max(18,distanceGoal-2);if(e.key==='-')distanceGoal=Math.min(62,distanceGoal+2);});
   const vrHost=document.querySelector('#estateVrButton');
-  if(navigator.xr&&vrHost){
-    try{vrHost.append(VRButton.createButton(renderer));}
-    catch{vrHost.textContent='VR unavailable in this browser';}
-  }else if(vrHost){vrHost.textContent='VR requires a compatible headset and WebXR browser';vrHost.setAttribute('aria-disabled','true');}
+  renderer.xr.addEventListener('sessionstart',()=>{
+    panoramicLook=false;camera.fov=48;camera.updateProjectionMatrix();
+    const panoramaButton=document.querySelector('#estate360Toggle');
+    if(panoramaButton){panoramaButton.textContent='Enter 360° view';panoramaButton.setAttribute('aria-pressed','false');}
+    if(detail)detail.textContent='VR session active. Look around by moving your headset; use the headset controls supported by your device to move through the scene.';
+  });
+  renderer.xr.addEventListener('sessionend',()=>{if(detail)detail.textContent='VR session ended. Standard estate controls are available again.';});
+  if(vrHost){
+    vrHost.textContent='Checking VR support…';
+    if(!window.isSecureContext||!navigator.xr){vrHost.textContent='VR requires HTTPS and a WebXR-compatible browser/headset';vrHost.setAttribute('aria-disabled','true');}
+    else if(typeof navigator.xr.isSessionSupported==='function'){
+      navigator.xr.isSessionSupported('immersive-vr').then(supported=>{
+        if(!supported){vrHost.textContent='No compatible VR headset detected';vrHost.setAttribute('aria-disabled','true');return;}
+        vrHost.replaceChildren(VRButton.createButton(renderer));
+      }).catch(()=>{vrHost.textContent='VR capability check failed; use 360° view instead';vrHost.setAttribute('aria-disabled','true');});
+    }else{try{vrHost.append(VRButton.createButton(renderer));}catch{vrHost.textContent='VR unavailable in this browser';vrHost.setAttribute('aria-disabled','true');}}
+  }
   function resize(){const w=mount.clientWidth||800,h=mount.clientHeight||470;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
   new ResizeObserver(resize).observe(mount);resize();
   renderer.setAnimationLoop(()=>{
+    windmill.rotation.z-=.012;
+    fishSchool.rotation.y+=.0018;
     const target=new THREE.Vector3(0,0,0);
-    if(!renderer.xr.isPresenting){
-      const follow=new THREE.Vector3(avatar.position.x,0.7,avatar.position.z);
-      camera.position.set(follow.x+Math.sin(orbit)*Math.cos(tilt)*distance,follow.y+Math.sin(tilt)*distance,follow.z+Math.cos(orbit)*Math.cos(tilt)*distance);
-      camera.lookAt(follow);
+    if(!renderer.xr.isPresenting&&!panoramicLook){
+      if(avatarWalking){const delta=Math.min(.05,renderer.info.render.frame?1/60:1/60);moveAvatar(delta);cameraTarget.lerp(new THREE.Vector3(avatar.position.x,avatar.position.y+1.1,avatar.position.z),.16);camera.position.set(avatar.position.x-Math.sin(walkHeading)*7,avatar.position.y+3.5,avatar.position.z-Math.cos(walkHeading)*7);camera.lookAt(cameraTarget);}
+      else{cameraTarget.lerp(cameraGoal,.085);orbit+=(orbitGoal-orbit)*.085;tilt+=(tiltGoal-tilt)*.085;distance+=(distanceGoal-distance)*.085;camera.position.set(cameraTarget.x+Math.sin(orbit)*Math.cos(tilt)*distance,cameraTarget.y+Math.sin(tilt)*distance,cameraTarget.z+Math.cos(orbit)*Math.cos(tilt)*distance);camera.lookAt(cameraTarget);}
     }
     renderer.render(scene,camera);
   });
   setStage(2);
+  setCameraPreset('estate');
+  void loadEstateInventory();
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopTour();movementKeys.clear();}});
+  } catch (error) {
+    console.error('[Boatswain 3D] Unable to initialize the interactive scene:', error);
+    mount.replaceChildren();
+    const fallback = document.createElement('p');
+    fallback.style.cssText = 'padding:24px;color:#173c2d;background:#f5f7f2;border-radius:12px';
+    fallback.textContent = 'The 3D experience could not start on this device. Please enable WebGL, update your browser, or use a device with graphics acceleration. You can still browse the estate and farm pages below.';
+    mount.append(fallback);
+  }
 }
