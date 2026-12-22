@@ -28,7 +28,7 @@ app.use('/api/auth/password-reset/request', rateLimit({ windowMs: 60 * 60 * 1000
 app.use('/api/auth/password-reset/confirm', rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false }));
 app.use('/api/enquiries', rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false }));
 
-type AuthUser = { id: string; role: CustomerRole; sessionId: string };
+type AuthUser = { id: string; role: CustomerRole; accountStatus: string; sessionId: string };
 type AuthedRequest = Request & { user?: AuthUser };
 const asyncRoute = (fn: (req: AuthedRequest, res: Response) => Promise<unknown>) =>
   (req: Request, res: Response, next: NextFunction) => Promise.resolve(fn(req as AuthedRequest, res)).catch(next);
@@ -47,22 +47,22 @@ function authenticate(req: AuthedRequest, res: Response, next: NextFunction) {
   }
   void prisma.session.findUnique({
     where: { id: decoded.sid },
-    include: { customer: { select: { id: true, role: true } } }
+    include: { customer: { select: { id: true, role: true, accountStatus: true } } }
   }).then(session => {
     if (!session || session.customerId !== decoded.sub || session.revokedAt || session.expiresAt <= new Date()) {
       return res.status(401).json({ error: 'Session is no longer active' });
     }
-    req.user = { id: session.customer.id, role: session.customer.role, sessionId: session.id };
+    req.user = { id: session.customer.id, role: session.customer.role, accountStatus: session.customer.accountStatus, sessionId: session.id };
     next();
   }).catch(next);
 }
 function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
-  if (!req.user || req.user.role !== CustomerRole.ADMIN) return res.status(403).json({ error: 'Administrator access required' });
+  if (!req.user || req.user.role !== CustomerRole.ADMIN || req.user.accountStatus !== 'ACTIVE') return res.status(403).json({ error: 'An active administrator account is required' });
   next();
 }
 function requireStaff(req: AuthedRequest, res: Response, next: NextFunction) {
   const staffRoles = new Set<CustomerRole>([CustomerRole.ADMIN, CustomerRole.SALES, CustomerRole.FINANCE]);
-  if (!req.user || !staffRoles.has(req.user.role)) {
+  if (!req.user || req.user.accountStatus !== 'ACTIVE' || !staffRoles.has(req.user.role)) {
     return res.status(403).json({ error: 'Staff access required' });
   }
   next();
