@@ -57,12 +57,17 @@ SELECT (SELECT relrowsecurity FROM pg_class WHERE oid='"Worker"'::regclass) AS w
   \quit 1
 \endif
 
-\set ON_ERROR_STOP off
-UPDATE "WorkerAuditEvent" SET "action"='ALTERED' WHERE "id"='audit-1';
-\if :ERROR
-  \echo 'Append-only worker audit trigger rejected mutation as expected'
-\else
-  \echo 'Worker audit mutation unexpectedly succeeded'
-  \quit 1
-\endif
-\set ON_ERROR_STOP on
+DO $test$
+BEGIN
+  BEGIN
+    UPDATE "WorkerAuditEvent" SET "action"='ALTERED' WHERE "id"='audit-1';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM = 'Worker audit events are append-only' THEN
+      RAISE NOTICE 'Append-only worker audit trigger rejected mutation as expected';
+      RETURN;
+    END IF;
+    RAISE;
+  END;
+  RAISE EXCEPTION 'Worker audit mutation unexpectedly succeeded';
+END
+$test$;
