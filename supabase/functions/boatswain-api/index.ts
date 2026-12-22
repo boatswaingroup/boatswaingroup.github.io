@@ -405,7 +405,7 @@ Deno.serve(async (req: Request) => {
     const staffEnquiryRoute=path==="/api/staff/enquiries"&&req.method==="GET";
     const workforceRoute=path.startsWith("/api/staff/workers")||path.startsWith("/api/staff/assignments")||path.startsWith("/api/staff/timesheets");
     const academyStaffRoute=path.startsWith("/api/staff/academy/");
-    if (staffRoute && (!activeStaff || (customer?.role!=="ADMIN" && !(customer?.role==="FINANCE"&&(financeStaffRoute||staffEnquiryRoute||workforceRoute||academyStaffRoute)) && !(customer?.role==="SALES"&&(staffEnquiryRoute||workforceRoute||academyStaffRoute))))) {
+    if (staffRoute && (!activeStaff || (customer?.role!=="ADMIN" && !(customer?.role==="FINANCE"&&(financeStaffRoute||staffEnquiryRoute||workforceRoute||academyStaffRoute)) && !(customer?.role==="SALES"&&staffEnquiryRoute)))) {
       return fail("An active authorized staff account with the required department permission is required",403,origin);
     }
     // Workforce and Academy endpoints use the service-role client only after
@@ -539,7 +539,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const courseDetailMatch=path.match(/^\/api\/academy\/courses\/([^/]+)$/);
-    if(req.method==="GET"&&path==="/api/academy/courses"||req.method==="GET"&&courseDetailMatch){
+    if(req.method==="GET"&&(path==="/api/academy/courses"||!!courseDetailMatch)){
       let query=db.from("AcademyCourse").select("*").eq("status","PUBLISHED").order("durationMonths").order("title");
       if(courseDetailMatch)query=query.eq("slug",decodeURIComponent(courseDetailMatch[1]));
       const {data:courses,error}=await query;if(error)throw error;
