@@ -52,7 +52,8 @@ CREATE FUNCTION public.execute_customer_farm_trade(
   p_asset_id text,
   p_side text,
   p_quantity numeric,
-  p_idempotency_key text
+  p_idempotency_key text,
+  p_quote_id text DEFAULT NULL
 ) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
@@ -99,10 +100,17 @@ BEGIN
   END IF;
 
   -- Only an explicitly approved, non-indicative, recent quote can execute a trade.
-  SELECT * INTO v_quote FROM public."FarmMarketQuote"
-    WHERE "assetId"=p_asset_id AND "currency"='NGN' AND "indicative"=false
-      AND "observedAt" <= now() AND "observedAt" >= now()-interval '24 hours'
-    ORDER BY "observedAt" DESC,"recordedAt" DESC LIMIT 1;
+  IF p_quote_id IS NULL THEN
+    SELECT * INTO v_quote FROM public."FarmMarketQuote"
+      WHERE "assetId"=p_asset_id AND "currency"='NGN' AND "indicative"=false
+        AND "observedAt" <= now() AND "observedAt" >= now()-interval '24 hours'
+      ORDER BY "observedAt" DESC,"recordedAt" DESC LIMIT 1;
+  ELSE
+    SELECT * INTO v_quote FROM public."FarmMarketQuote"
+      WHERE "id"=p_quote_id AND "assetId"=p_asset_id AND "currency"='NGN'
+        AND "indicative"=false AND "observedAt"<=now()
+        AND "observedAt">=now()-interval '24 hours';
+  END IF;
   IF NOT FOUND OR v_quote."unitPriceKobo" <= 0 THEN
     RAISE EXCEPTION 'No approved executable NGN price is available for this livestock';
   END IF;
@@ -178,8 +186,8 @@ REVOKE ALL ON public."FarmCustomerHoldingMovement",public."FarmCustomerTrade",
   public."FarmCustomerHoldingBalance" FROM PUBLIC,anon,authenticated;
 GRANT SELECT ON public."FarmCustomerHoldingBalance" TO service_role;
 GRANT SELECT,INSERT ON public."FarmCustomerHoldingMovement",public."FarmCustomerTrade" TO service_role;
-REVOKE ALL ON FUNCTION public.execute_customer_farm_trade(text,text,text,numeric,text) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.execute_customer_farm_trade(text,text,text,numeric,text) TO service_role;
+REVOKE ALL ON FUNCTION public.execute_customer_farm_trade(text,text,text,numeric,text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.execute_customer_farm_trade(text,text,text,numeric,text,text) TO service_role;
 
 -- Attach customer care plans to actual customer-owned livestock quantities.
 ALTER TABLE public."FarmCarePlan"
@@ -345,7 +353,7 @@ BEGIN
   END IF;
   v_trade := public.execute_customer_farm_trade(
     v_request."customerId",v_request."assetId",'SELL',v_request."quantity",
-    'farm-sale-approval:'||v_request."id"
+    'farm-sale-approval:'||v_request."id",v_request."quoteId"
   );
   v_trade_id := v_trade->>'tradeId';
   UPDATE public."FarmCustomerSaleRequest" SET "status"='ACCEPTED',
