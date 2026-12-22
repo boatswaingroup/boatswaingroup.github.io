@@ -471,22 +471,25 @@ app.post('/api/plots/:plotId/reservations', authenticate, requireActiveCustomer,
   const plotId = req.params.plotId;
   const now = new Date();
   let result: { id: string; plotId: string; status: ReservationStatus; expiresAt: Date } | null;
-  try {
-    result = await prisma.$transaction(async tx => {
-    const expired = await tx.reservation.findMany({ where: { status: ReservationStatus.ACTIVE, expiresAt: { lte: now } }, select: { id: true, plotId: true } });
-    if (expired.length) {
-      await tx.reservation.updateMany({ where: { id: { in: expired.map(r => r.id) } }, data: { status: ReservationStatus.EXPIRED } });
-      await tx.plot.updateMany({ where: { id: { in: expired.map(r => r.plotId) }, status: PlotStatus.RESERVED }, data: { status: PlotStatus.AVAILABLE } });
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      result = await prisma.$transaction(async tx => {
+        const expired = await tx.reservation.findMany({ where: { status: ReservationStatus.ACTIVE, expiresAt: { lte: now } }, select: { id: true, plotId: true } });
+        if (expired.length) {
+          await tx.reservation.updateMany({ where: { id: { in: expired.map(r => r.id) } }, data: { status: ReservationStatus.EXPIRED } });
+          await tx.plot.updateMany({ where: { id: { in: expired.map(r => r.plotId) }, status: PlotStatus.RESERVED }, data: { status: PlotStatus.AVAILABLE } });
+        }
+        const changed = await tx.plot.updateMany({ where: { id: plotId, status: PlotStatus.AVAILABLE, estate: { published: true } }, data: { status: PlotStatus.RESERVED } });
+        if (changed.count !== 1) return null;
+        return tx.reservation.create({ data: { plotId, customerId: req.user!.id, expiresAt: new Date(now.getTime() + 20 * 60 * 1000) }, select: { id: true, plotId: true, status: true, expiresAt: true } });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      break;
+    } catch (error) {
+      const serializationConflict = error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034';
+      if (!serializationConflict) throw error;
+      if (attempt === 2) return res.status(409).json({ error: 'This plot was reserved by another customer. Refresh the plot list.' });
+      // Retry serialization aborts so the next attempt observes the winning hold.
     }
-    const changed = await tx.plot.updateMany({ where: { id: plotId, status: PlotStatus.AVAILABLE, estate: { published: true } }, data: { status: PlotStatus.RESERVED } });
-    if (changed.count !== 1) return null;
-    return tx.reservation.create({ data: { plotId, customerId: req.user!.id, expiresAt: new Date(now.getTime() + 20 * 60 * 1000) }, select: { id: true, plotId: true, status: true, expiresAt: true } });
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
-      return res.status(409).json({ error: 'This plot was reserved by another customer. Refresh the plot list.' });
-    }
-    throw error;
   }
   if (!result) return res.status(409).json({ error: 'This plot is not currently available. Refresh the plot list.' });
   return res.status(201).json({ reservation: result, message: 'Plot held for 20 minutes. No payment has been taken.' });
