@@ -15,7 +15,9 @@ A mobile-first Boatswain Group platform spanning Property World, Farm World, Hom
 - Initial payment-plan, instalment, provider-payment, provider-event idempotency and immutable-ledger database foundation.
 - Construction & Quantity Surveying Studio with bungalow, duplex, hotel, retail/warehouse, office and mixed-use BOQ templates; user-entered rates, contingency, fees, VAT, local drafts and CSV/PDF export.
 - Property Income & Retirement Planner for user-entered short-stay rental scenarios, operating cash flow, break-even occupancy, and illustrative long-term contributions; no guaranteed payouts or returns.
-- Workforce directory, assignments, timesheets and append-only worker audit events in the local Node/Prisma API; administrator-only worker changes and independent timesheet approval.\n- Academy course authoring/publishing, two- and six-month programmes, private enrolments and lesson progress in the local Node/Prisma API.\n- GitHub Actions for API/database tests, static-site regression, Chromium browser smoke test and reference-site audit.
+- Workforce directory, assignments, timesheets and append-only worker audit events in the local Node/Prisma API; administrator-only worker changes and independent timesheet approval.
+- Academy course authoring/publishing, two- and six-month programmes, private enrolments and lesson progress in the local Node/Prisma API.
+- GitHub Actions for API/database tests, static-site regression, Chromium browser smoke test and reference-site audit.
 
 ## Important status
 
