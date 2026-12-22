@@ -224,6 +224,14 @@ Deno.serve(async (req: Request) => {
       if (!customer) return fail("Customer profile is still being prepared. Please try again shortly.", 403, origin);
     }
 
+    // The Edge Function uses a privileged service-role database client, so
+    // every staff route must enforce its own server-side role boundary.
+    // The current staff console is administrator-only; never rely on hidden UI.
+    const staffRoute = path === "/api/staff" || path.startsWith("/api/staff/");
+    if (staffRoute && (customer?.role !== "ADMIN" || customer?.accountStatus !== "ACTIVE")) {
+      return fail("Active Boatswain administrator access is required for staff operations.", 403, origin);
+    }
+
     // Account approval is enforced server-side for all customer actions that
     // create or mutate reservations, cloud designs, stored assets or enrolments.
     const customerMutation =
