@@ -504,7 +504,7 @@ const constructionEstimateSchema = z.object({
   floorAreaSqm: z.number().positive().max(100000).refine(value => Math.abs(value * 100 - Math.round(value * 100)) < 0.000001, 'Floor area must be precise to two decimal places'),
   rateNairaPerSqm: z.number().int().min(0).max(1000000000),
   contingencyPercent: z.number().min(0).max(100).default(10),
-  assumptions: z.record(z.unknown()).default({})
+  assumptions: z.record(z.string(), z.unknown()).default({})
 });
 
 async function validateDesignLocation(estateId?: string | null, plotId?: string | null) {
