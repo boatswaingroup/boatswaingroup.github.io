@@ -3,6 +3,16 @@ import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
 
 const html = await fs.readFile(new URL('../index.html', import.meta.url), 'utf8');
+const pwaManifest = JSON.parse(await fs.readFile(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
+const serviceWorker = await fs.readFile(new URL('../sw.js', import.meta.url), 'utf8');
+assert.ok(html.includes('viewport-fit=cover'), 'iOS Safari must use the full safe-area viewport');
+assert.ok(html.includes('apple-mobile-web-app-capable') && html.includes('apple-mobile-web-app-title'), 'iOS Add to Home Screen metadata must be present');
+assert.ok(html.includes('rel="manifest"') && html.includes('navigator.serviceWorker.register'), 'The website must expose and register its installable PWA shell');
+assert.equal(pwaManifest.display, 'standalone', 'The installed app must launch in standalone mode');
+assert.equal(pwaManifest.start_url, './', 'The PWA must launch at the GitHub Pages project root');
+assert.ok(pwaManifest.icons.some(icon => icon.src === './assets/boatswain-app-icon.svg'), 'The PWA must provide its Boatswain app icon');
+assert.ok(serviceWorker.includes('request.headers.has("authorization")') && serviceWorker.includes('/functions/v1/'), 'Offline caching must exclude authenticated and Supabase API requests');
+assert.ok(serviceWorker.includes('request.mode === "navigate"'), 'The service worker must provide an offline navigation fallback');
 const estateExperience = await fs.readFile(new URL('../assets/estate-experience.js', import.meta.url), 'utf8');
 assert.ok(html.includes('estateAvatarType') && html.includes('estateStartAtPlot'), 'The 3D estate must allow avatar selection and a selected-plot starting point');
 assert.ok(html.includes('estateFeedAnimal') && html.includes('estateWaterAnimal'), 'The 3D farm must expose animal care controls');
