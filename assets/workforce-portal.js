@@ -1,6 +1,6 @@
 (() => {
   const localHost = ['localhost', '127.0.0.1'].includes(location.hostname);
-  const API = localHost ? 'http://localhost:5000' : (document.querySelector('meta[name="boatswain-api-url"]')?.content || '').trim();
+  const API = localHost ? 'http://localhost:5000' : (location.protocol === 'file:' ? '' : (document.querySelector('meta[name="boatswain-api-url"]')?.content || '').trim());
   const cloudEnabled = !localHost && !!API;
   const keys = { token:'boatswain-local-portal-token', role:'boatswain-local-portal-role', user:'boatswain-local-portal-user', name:'boatswain-local-portal-name' };
   let token=localHost?(sessionStorage.getItem(keys.token)||''):'', role=localHost?(sessionStorage.getItem(keys.role)||''):'', userId=localHost?(sessionStorage.getItem(keys.user)||''):'', userName=localHost?(sessionStorage.getItem(keys.name)||''):'';
