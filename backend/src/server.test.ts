@@ -118,6 +118,20 @@ describe('Boatswain Property API', () => {
     const customer = await prisma.customer.findUniqueOrThrow({
       where: { email: `${suffix}-one@example.test` }, select: { id: true }
     });
+    const pendingAccount = await prisma.virtualAccount.create({ data: {
+      customerId: customer.id, provider: 'test-provider', providerAccountRef: `pending-ref-${suffix}`,
+      accountName: 'Boatswain Test Customer', bankName: 'Test Bank', accountNumber: `8${Date.now().toString().slice(-9)}`,
+      currency: 'NGN', status: 'PENDING'
+    }});
+    const pendingFunding = await prisma.walletFunding.create({ data: {
+      customerId: customer.id, virtualAccountId: pendingAccount.id, provider: 'test-provider',
+      providerTransactionId: `pending-tx-${suffix}`, amountKobo: 100n, currency: 'NGN', status: 'RECEIVED'
+    }});
+    await expect(settleVerifiedWalletFunding(prisma, pendingFunding.id))
+      .rejects.toThrow('Receiving virtual account is not active');
+    await prisma.walletFunding.delete({ where: { id: pendingFunding.id } });
+    await prisma.virtualAccount.delete({ where: { id: pendingAccount.id } });
+
     const account = await prisma.virtualAccount.create({ data: {
       customerId: customer.id, provider: 'test-provider', providerAccountRef: `ref-${suffix}`,
       accountName: 'Boatswain Test Customer', bankName: 'Test Bank', accountNumber: `9${Date.now().toString().slice(-9)}`,
