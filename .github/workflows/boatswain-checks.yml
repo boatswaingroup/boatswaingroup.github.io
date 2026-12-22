@@ -40,6 +40,11 @@ jobs:
           bash -n scripts/import-winning-game-foundation.sh
           node --check scripts/audit-reference-site.mjs
           node --check scripts/dev.mjs
+          node --check scripts/build-android-web.mjs
+          node scripts/build-android-web.mjs
+          test -s android/www/index.html
+          test -s android/www/home-designer.html
+          test -s android/www/farm-world.html
           node --check assets/estate-experience.js
           node --check assets/farm-market.js
           node scripts/test-site.mjs
