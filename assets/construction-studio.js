@@ -69,6 +69,7 @@
     $('boqRows').replaceChildren();(Array.isArray(data.items)?data.items:[]).forEach(item=>addItem(item.description||'',item.unit||'item',item.quantity||0,item.rate||0));
     calculate();
   }
+  $('projectForm').addEventListener('submit',event=>event.preventDefault());
   $('addRoom').addEventListener('click',()=>addRoom());
   $('addItem').addEventListener('click',()=>addItem('New work item','item',0,0));
   $('loadTemplate').addEventListener('click',loadTemplate);
