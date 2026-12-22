@@ -29,6 +29,8 @@ jobs:
           # Landing page and all linked first-party module experiences.
           cp index.html public-site/index.html
           cp 404.html public-site/404.html
+          cp manifest.webmanifest public-site/manifest.webmanifest
+          cp sw.js public-site/sw.js
           for page in home-designer.html farm-world.html construction-studio.html academy.html workforce.html property-income.html; do
             test -s "$page"
             cp "$page" public-site/
@@ -46,6 +48,9 @@ jobs:
           test ! -e public-site/supabase
           test ! -e public-site/foundation
           test ! -e public-site/.env
+          test -s public-site/manifest.webmanifest
+          test -s public-site/sw.js
+          test -s public-site/assets/boatswain-app-icon.svg
           test -s public-site/assets/estate-experience.js
           test -s public-site/assets/farm-market.js
           test -s public-site/assets/construction-studio.js
