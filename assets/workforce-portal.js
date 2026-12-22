@@ -128,7 +128,7 @@
     const headers=['Worker','Department','Site','Work date','Hours','Assignment','Work summary','Status','Review reason','Submitted by','Reviewed by'];
     const safeCell=(value)=>{
       let text=String(value??'').replace(/[\r\n]+/g,' ').trim();
-      if(/^[=+@\\-]/.test(text))text="'"+text;
+      if(/^[-=+@]/.test(text))text="'"+text;
       return '"'+text.replace(/"/g,'""')+'"';
     };
     const rows=currentTimesheets.map(item=>[
