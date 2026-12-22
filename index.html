@@ -548,7 +548,7 @@ async function loadStaffFarmAssets(){
       const quantity=document.createElement('p');quantity.className='muted';quantity.textContent='On hand: '+(asset.balance?.onHandQuantity??'0')+' '+asset.unit;
       const cost=document.createElement('p');cost.className='muted';cost.textContent=asset.balance?.weightedAcquisitionCostKobo!==null&&asset.balance?.weightedAcquisitionCostKobo!==undefined?'Weighted acquisition cost: '+formatKobo(asset.balance.weightedAcquisitionCostKobo)+' per '+asset.unit:'Acquisition cost: not recorded';
       const quote=document.createElement('p');quote.className='muted';
-      quote.textContent=asset.latestQuote?'Latest indicative observation: '+formatKobo(asset.latestQuote.unitPriceKobo)+' per '+asset.unit+' · '+asset.latestQuote.sourceName+' · '+new Date(asset.latestQuote.observedAt).toLocaleString('en-NG'):'No market observation recorded';
+      quote.textContent=asset.latestQuote?((asset.latestQuote.indicative?'Latest indicative observation: ':'Approved executable price: ')+formatKobo(asset.latestQuote.unitPriceKobo)+' per '+asset.unit+' · '+asset.latestQuote.sourceName+' · '+new Date(asset.latestQuote.observedAt).toLocaleString('en-NG')):'No market observation recorded';
       item.append(title,quantity,cost,quote);box.append(item);
     }
     if(!(result.assets||[]).length)appendEmpty(box,'No farm assets have been configured.');
