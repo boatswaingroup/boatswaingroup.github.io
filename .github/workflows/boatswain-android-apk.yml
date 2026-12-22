@@ -8,6 +8,8 @@ on:
       - 'index.html'
       - 'home-designer.html'
       - 'farm-world.html'
+      - 'academy.html'
+      - 'workforce.html'
       - 'assets/**'
       - 'docs/**'
       - 'vendor/**'
@@ -96,6 +98,10 @@ jobs:
           test -s www/assets/estate-experience.js
           test -s www/home-designer.html
           test -s www/farm-world.html
+          test -s www/academy.html
+          test -s www/workforce.html
+          test -s www/assets/academy-portal.js
+          test -s www/assets/workforce-portal.js
           test -s www/docs/COMPREHENSIVE_PLATFORM_SCOPE.md
           npx cap add android
           npx cap sync android
