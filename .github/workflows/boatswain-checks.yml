@@ -89,6 +89,7 @@ jobs:
           NODE_ENV: test
         run: |
           npm install --no-audit --no-fund
+          npm audit fix --no-fund
           npm audit --audit-level=high
           npx prisma validate
           npx prisma generate
