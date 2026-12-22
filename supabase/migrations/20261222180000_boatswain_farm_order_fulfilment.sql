@@ -21,11 +21,12 @@ DECLARE
   v_unit_cost bigint;
   v_line_id text;
   v_result jsonb;
-  v_count integer := 0;
 BEGIN
   IF p_order_number IS NULL OR length(trim(p_order_number)) < 4 OR length(p_order_number) > 64
-     OR p_lines IS NULL OR jsonb_typeof(p_lines) <> 'array'
-     OR jsonb_array_length(p_lines) < 1 OR jsonb_array_length(p_lines) > 100 THEN
+     OR p_lines IS NULL OR jsonb_typeof(p_lines) <> 'array' THEN
+    RAISE EXCEPTION 'Provide an order number and between 1 and 100 order lines';
+  END IF;
+  IF jsonb_array_length(p_lines) < 1 OR jsonb_array_length(p_lines) > 100 THEN
     RAISE EXCEPTION 'Provide an order number and between 1 and 100 order lines';
   END IF;
   IF p_supplier_name IS NULL OR length(trim(p_supplier_name)) < 2 OR length(p_supplier_name) > 160 THEN
@@ -41,7 +42,7 @@ BEGIN
     "id","orderNumber","customerId","status","supplierName","supplierReference",
     "notes","createdBy","createdAt","updatedAt"
   ) VALUES (
-    v_order_id,trim(p_order_number),p_customer_id,'DRAFT',trim(p_supplier_name),
+    v_order_id,trim(p_order_number),p_customer_id,'PLACED',trim(p_supplier_name),
     NULLIF(trim(COALESCE(p_supplier_reference,'')),''),left(COALESCE(p_notes,''),2000),
     p_created_by,now(),now()
   );
@@ -66,7 +67,6 @@ BEGIN
       v_line_id,v_order_id,v_asset_id,left(COALESCE(v_line->>'description',''),500),
       v_quantity,0,v_unit_cost,'NGN',now()
     );
-    v_count := v_count + 1;
   END LOOP;
 
   SELECT to_jsonb(o) || jsonb_build_object(
