@@ -212,7 +212,7 @@ Deno.serve(async (req: Request) => {
     if (req.method === "GET" && path === "/api/me/virtual-account") {
       const {data,error}=await db.from("VirtualAccount")
         .select('id,accountName,bankName,accountNumber,currency,status,createdAt')
-        .eq("customerId",customer.id).in("status",["ACTIVE","PENDING"]).order("createdAt",{ascending:false}).limit(1);
+        .eq("customerId",customer!.id).in("status",["ACTIVE","PENDING"]).order("createdAt",{ascending:false}).limit(1);
       if(error)throw error;
       const account=data?.[0]??null;
       if(!account||account.status!=="ACTIVE"){
@@ -226,10 +226,10 @@ Deno.serve(async (req: Request) => {
     }
     if (req.method === "GET" && path === "/api/me/wallet") {
       const [{ data: balanceKobo, error: balanceError }, { data: entries, error: entriesError }] = await Promise.all([
-        db.rpc("get_customer_wallet_balance", { p_customer_id: customer.id }),
+        db.rpc("get_customer_wallet_balance", { p_customer_id: customer!.id }),
         db.from("LedgerEntry")
           .select('id,direction,entryType,amountKobo,currency,reference,description,createdAt')
-          .eq("customerId", customer.id).eq("currency", "NGN")
+          .eq("customerId", customer!.id).eq("currency", "NGN")
           .order("createdAt", { ascending: false }).order("id", { ascending: false }).limit(101)
       ]);
       if (balanceError) throw balanceError;
@@ -245,18 +245,18 @@ Deno.serve(async (req: Request) => {
     if (req.method === "GET" && path === "/api/me/reservations") {
       const { data, error } = await db.from("Reservation")
         .select('id,status,expiresAt,createdAt,plot:Plot(plotCode,sizeSqm,priceKobo,estate:Estate(name,location))')
-        .eq("customerId", customer.id).order("createdAt", { ascending: false }).limit(100);
+        .eq("customerId", customer!.id).order("createdAt", { ascending: false }).limit(100);
       if (error) throw error;
       return response({ reservations: data ?? [] }, 200, origin);
     }
     if (req.method === "GET" && path === "/api/me/payment-plans") {
       const { data: plans, error } = await db.from("PaymentPlan")
         .select('id,currency,totalPriceKobo,depositDueKobo,installmentCount,intervalDays,status,createdAt,reservation:Reservation(id,status,plot:Plot(plotCode,sizeSqm,estate:Estate(name,location))),installments:Installment(id,sequenceNumber,amountKobo,dueAt,status,paidAt)')
-        .eq("customerId", customer.id).order("createdAt", { ascending: false });
+        .eq("customerId", customer!.id).order("createdAt", { ascending: false });
       if (error) throw error;
       const { data: ledger, error: ledgerError } = await db.from("LedgerEntry")
         .select('id,paymentPlanId,direction,entryType,amountKobo,currency,reference,description,createdAt')
-        .eq("customerId", customer.id).order("createdAt", { ascending: false }).limit(200);
+        .eq("customerId", customer!.id).order("createdAt", { ascending: false }).limit(200);
       if (ledgerError) throw ledgerError;
       const plansWithLedger = (plans ?? []).map((plan: any) => ({
         ...plan, ledgerEntries: (ledger ?? []).filter((entry: any) => entry.paymentPlanId === plan.id)
@@ -266,7 +266,7 @@ Deno.serve(async (req: Request) => {
     if (req.method === "GET" && path === "/api/me/design-projects") {
       const { data, error } = await db.from("DesignProject")
         .select('id,title,description,status,createdAt,updatedAt,versions:DesignVersion(id,versionNumber,createdAt),assets:DesignAsset(id)')
-        .eq("customerId", customer.id).order("updatedAt", { ascending: false });
+        .eq("customerId", customer!.id).order("updatedAt", { ascending: false });
       if (error) throw error;
       const projects=(data??[]).map((project:any)=>({...project,_count:{versions:project.versions?.length??0,assets:project.assets?.length??0}}));
       return response({ projects }, 200, origin);
@@ -282,7 +282,7 @@ Deno.serve(async (req: Request) => {
       }
       const projectId=crypto.randomUUID();
       const { data, error } = await db.from("DesignProject").insert({
-        id: projectId, customerId: customer.id, title: body.title.trim(),
+        id: projectId, customerId: customer!.id, title: body.title.trim(),
         description: typeof body.description === "string" ? body.description.slice(0, 3000) : ""
       }).select("id,title,description,status,createdAt,updatedAt").single();
       if (error) throw error;
@@ -300,7 +300,7 @@ Deno.serve(async (req: Request) => {
     if (projectMatch && ["GET", "PUT"].includes(req.method)) {
       const projectId = decodeURIComponent(projectMatch[1]);
       if (!validId(projectId)) return fail("Invalid project reference", 400, origin);
-      const project = await ownedProject(projectId, customer.id);
+      const project = await ownedProject(projectId, customer!.id);
       if (!project) return fail("Design project not found", 404, origin);
       if (req.method === "GET") {
         const { data: versions, error } = await db.from("DesignVersion")
@@ -331,7 +331,7 @@ Deno.serve(async (req: Request) => {
       const updates: Record<string, unknown> = { updatedAt: new Date().toISOString() };
       if (typeof body.title === "string" && body.title.trim().length >= 2) updates.title = body.title.trim().slice(0,160);
       if (typeof body.description === "string") updates.description = body.description.slice(0,3000);
-      const { error: updateError } = await db.from("DesignProject").update(updates).eq("id", projectId).eq("customerId", customer.id);
+      const { error: updateError } = await db.from("DesignProject").update(updates).eq("id", projectId).eq("customerId", customer!.id);
       if (updateError) throw updateError;
       return response({ version, versionNumber:version.versionNumber, saved: true }, 200, origin);
     }
@@ -339,7 +339,7 @@ Deno.serve(async (req: Request) => {
     if (assetsMatch && ["GET","POST"].includes(req.method)) {
       const projectId = decodeURIComponent(assetsMatch[1]);
       if (!validId(projectId)) return fail("Invalid project reference",400,origin);
-      if (!await ownedProject(projectId,customer.id)) return fail("Design project not found",404,origin);
+      if (!await ownedProject(projectId,customer!.id)) return fail("Design project not found",404,origin);
       if (req.method === "GET") {
         const {data,error}=await db.from("DesignAsset").select('id,fileName,mimeType,byteSize,checksum,createdAt').eq("projectId",projectId).order("createdAt");
         if(error) throw error;
@@ -375,7 +375,7 @@ Deno.serve(async (req: Request) => {
     const contentMatch=path.match(/^\/api\/me\/design-projects\/([^/]+)\/assets\/([^/]+)\/content$/);
     if(contentMatch && req.method==="GET"){
       const [,projectId,assetId]=contentMatch;
-      const project=await ownedProject(projectId,customer.id);
+      const project=await ownedProject(projectId,customer!.id);
       if(!project) return fail("Design project not found",404,origin);
       const {data:asset,error}=await db.from("DesignAsset").select("storagePath,fileName,mimeType").eq("id",assetId).eq("projectId",projectId).maybeSingle();
       if(error) throw error;
@@ -390,7 +390,7 @@ Deno.serve(async (req: Request) => {
     const deleteMatch=path.match(/^\/api\/me\/design-projects\/([^/]+)\/assets\/([^/]+)$/);
     if(deleteMatch && req.method==="DELETE"){
       const [,projectId,assetId]=deleteMatch;
-      if(!await ownedProject(projectId,customer.id)) return fail("Design project not found",404,origin);
+      if(!await ownedProject(projectId,customer!.id)) return fail("Design project not found",404,origin);
       const {data:asset,error}=await db.from("DesignAsset").select("storagePath").eq("id",assetId).eq("projectId",projectId).maybeSingle();
       if(error) throw error;
       if(!asset) return fail("Asset not found",404,origin);
@@ -525,7 +525,7 @@ Deno.serve(async (req: Request) => {
       if(fundingError)throw fundingError;
       if(!funding)return fail("Funding record not found",404,origin);
       const {data,error}=await db.from("FinanceFundingReview").insert({
-        id:crypto.randomUUID(),walletFundingId:fundingId,reviewedByCustomerId:customer.id,
+        id:crypto.randomUUID(),walletFundingId:fundingId,reviewedByCustomerId:customer!.id,
         disposition:body.disposition,reason:body.reason.trim(),externalReference:externalReference||null
       }).select("id,disposition,reason,externalReference,createdAt").single();
       if(error)throw error;
@@ -556,7 +556,7 @@ Deno.serve(async (req: Request) => {
       const customerId=decodeURIComponent(roleMatch[1]),body=await readJson(req);
       if(!body||!["CUSTOMER","SALES","FINANCE"].includes(body.role)||typeof body.reason!=="string"||body.reason.trim().length<5||body.reason.length>1000)
         return fail("Choose CUSTOMER, SALES or FINANCE and enter a reason of at least five characters",400,origin);
-      const {data,error}=await db.rpc("update_customer_role",{p_customer_id:customerId,p_admin_id:customer.id,p_role:body.role,p_reason:body.reason.trim()});
+      const {data,error}=await db.rpc("update_customer_role",{p_customer_id:customerId,p_admin_id:customer!.id,p_role:body.role,p_reason:body.reason.trim()});
       if(error){const message=error.message??"";return fail(message.includes("not found")?"Customer account not found":message.includes("active administrator")?"Your administrator account is not active":"Unable to record this role change",403,origin);}
       return response({roleChange:data},200,origin);
     }
@@ -565,7 +565,7 @@ Deno.serve(async (req: Request) => {
       const customerId=decodeURIComponent(accountStatusMatch[1]),body=await readJson(req);
       if(!body||!["PENDING","ACTIVE","SUSPENDED","REJECTED"].includes(body.status)||typeof body.reason!=="string"||body.reason.trim().length<5||body.reason.length>1000)
         return fail("Choose a valid account status and enter a review reason of at least five characters",400,origin);
-      const {data,error}=await db.rpc("update_customer_account_status",{p_customer_id:customerId,p_admin_id:customer.id,p_status:body.status,p_reason:body.reason.trim()});
+      const {data,error}=await db.rpc("update_customer_account_status",{p_customer_id:customerId,p_admin_id:customer!.id,p_status:body.status,p_reason:body.reason.trim()});
       if(error){const message=error.message??"";return fail(message.includes("not found")?"Customer account not found":message.includes("active administrator")?"Your administrator account is not active":"Unable to record this account review",403,origin);}
       return response({review:data},200,origin);
     }
@@ -612,7 +612,7 @@ Deno.serve(async (req: Request) => {
     }
     if(req.method==="POST"&&path.startsWith("/api/plots/")&&path.endsWith("/reservations")){
       const plotId=decodeURIComponent(path.split("/")[3]);
-      const {data,error}=await db.rpc("create_plot_reservation",{p_customer_id:customer.id,p_plot_id:plotId});
+      const {data,error}=await db.rpc("create_plot_reservation",{p_customer_id:customer!.id,p_plot_id:plotId});
       if(error){const message=error.message??"";return fail(message.includes("not currently available")?"This plot is no longer available":"Unable to reserve this plot",409,origin);}
       return response({reservation:data},201,origin);
     }
@@ -623,7 +623,7 @@ Deno.serve(async (req: Request) => {
     const estimateMatch=path.match(/^\/api\/me\/design-projects\/([^/]+)\/estimates$/);
     if(req.method==="POST"&&estimateMatch){
       const projectId=decodeURIComponent(estimateMatch[1]);
-      if(!await ownedProject(projectId,customer.id))return fail("Design project not found",404,origin);
+      if(!await ownedProject(projectId,customer!.id))return fail("Design project not found",404,origin);
       const body=await readJson(req);
       const area=Number(body?.floorAreaSqm),rate=Number(body?.rateNairaPerSqm),contingency=Number(body?.contingencyPercent??10);
       if(!Number.isFinite(area)||area<=0||area>100000||!Number.isFinite(rate)||rate<0||rate>1000000000||!Number.isFinite(contingency)||contingency<0||contingency>100)
