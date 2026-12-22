@@ -7,6 +7,23 @@ BEGIN
 END $$;
 CREATE TABLE public."Customer" ("id" text PRIMARY KEY);
 INSERT INTO public."Customer" ("id") VALUES ('farm-test-customer');
+CREATE TYPE public."LedgerDirection" AS ENUM ('CREDIT','DEBIT');
+CREATE TYPE public."LedgerEntryType" AS ENUM ('DEPOSIT','INSTALLMENT','REFUND','ADJUSTMENT','WALLET_FUNDING');
+CREATE TABLE public."LedgerEntry" (
+  "id" text PRIMARY KEY,
+  "customerId" text NOT NULL REFERENCES public."Customer"("id"),
+  "reservationId" text,
+  "paymentPlanId" text,
+  "paymentId" text,
+  "walletFundingId" text,
+  "direction" public."LedgerDirection" NOT NULL,
+  "entryType" public."LedgerEntryType" NOT NULL,
+  "amountKobo" bigint NOT NULL CHECK ("amountKobo">0),
+  "currency" text NOT NULL DEFAULT 'NGN',
+  "reference" text NOT NULL UNIQUE,
+  "description" text NOT NULL,
+  "createdAt" timestamptz NOT NULL DEFAULT now()
+);
 \i supabase/migrations/20261221140000_boatswain_farm_inventory_ledger.sql
 \i supabase/migrations/20261222123000_boatswain_farm_world_interactions.sql
 
@@ -172,3 +189,129 @@ BEGIN
 END $farm_care$;
 
 SELECT 'Farm inventory and 3D world interaction integration checks passed' AS result;
+
+\i supabase/migrations/20261222225000_boatswain_farm_trade_entry_type.sql
+\i supabase/migrations/20261222230000_boatswain_customer_farm_trading.sql
+
+-- Customer buys debit the NGN wallet and reduce operational stock atomically.
+INSERT INTO public."LedgerEntry"
+ ("id","customerId","direction","entryType","amountKobo","currency","reference","description")
+VALUES ('farm-wallet-opening','farm-test-customer','CREDIT','WALLET_FUNDING',1000000,'NGN','farm-wallet-opening','Verified test opening wallet credit');
+INSERT INTO public."FarmMarketQuote"
+ ("id","assetId","unitPriceKobo","currency","sourceName","sourceReference","observedAt","indicative")
+VALUES ('farm-approved-chicken-quote','farm-chicken',10000,'NGN','Verified test source','TEST-SOURCE-001',now(),false);
+
+DO $farm_trade_buy$
+DECLARE result jsonb; qty numeric; wallet numeric; owned numeric;
+BEGIN
+  result := public.execute_customer_farm_trade(
+    'farm-test-customer','farm-chicken','BUY',3,'farm-customer-buy-key-001','farm-approved-chicken-quote'
+  );
+  IF result->>'alreadyProcessed' <> 'false' THEN RAISE EXCEPTION 'First customer buy was not newly processed'; END IF;
+  SELECT "onHandQuantity" INTO qty FROM public."FarmInventoryBalance" WHERE "code"='CHICKEN';
+  IF qty <> 20 THEN RAISE EXCEPTION 'Customer purchase did not reduce operational stock: %',qty; END IF;
+  SELECT "quantity" INTO owned FROM public."FarmCustomerHoldingBalance"
+    WHERE "customerId"='farm-test-customer' AND "assetId"='farm-chicken';
+  IF owned <> 3 THEN RAISE EXCEPTION 'Customer ownership was not recorded: %',owned; END IF;
+  SELECT sum(CASE WHEN "direction"='CREDIT' THEN "amountKobo" ELSE -"amountKobo" END)
+    INTO wallet FROM public."LedgerEntry" WHERE "customerId"='farm-test-customer';
+  IF wallet <> 970000 THEN RAISE EXCEPTION 'Customer purchase wallet debit is incorrect: %',wallet; END IF;
+  result := public.execute_customer_farm_trade(
+    'farm-test-customer','farm-chicken','BUY',3,'farm-customer-buy-key-001','farm-approved-chicken-quote'
+  );
+  IF result->>'alreadyProcessed' <> 'true' THEN RAISE EXCEPTION 'Duplicate customer trade was not idempotent'; END IF;
+  IF (SELECT count(*) FROM public."FarmCustomerTrade" WHERE "customerId"='farm-test-customer') <> 1 THEN
+    RAISE EXCEPTION 'Idempotent replay created a duplicate trade';
+  END IF;
+  BEGIN
+    PERFORM public.execute_customer_farm_trade(
+      'farm-test-customer','farm-chicken','BUY',999,'farm-customer-buy-key-002','farm-approved-chicken-quote'
+    );
+    RAISE EXCEPTION 'Customer purchase exceeded available operational inventory';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE 'Insufficient saleable operational stock%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    PERFORM public.execute_customer_farm_trade(
+      'farm-test-customer','farm-chicken','SELL',4,'farm-customer-sell-key-001','farm-approved-chicken-quote'
+    );
+    RAISE EXCEPTION 'Customer sold livestock not owned';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE 'You do not own enough available livestock%' THEN RAISE; END IF;
+  END;
+END $farm_trade_buy$;
+
+DO $farm_trade_sell$
+DECLARE result jsonb; qty numeric; wallet numeric; owned numeric; request_id text;
+BEGIN
+  result := public.request_customer_farm_sale(
+    'farm-test-customer','farm-chicken',2,'farm-customer-sell-key-002','farm-approved-chicken-quote'
+  );
+  request_id := result->>'requestId';
+  IF result->>'status'<>'PENDING_INSPECTION' THEN RAISE EXCEPTION 'Customer resale must start pending inspection'; END IF;
+  SELECT "onHandQuantity" INTO qty FROM public."FarmInventoryBalance" WHERE "code"='CHICKEN';
+  IF qty <> 20 THEN RAISE EXCEPTION 'Pending customer sale must not change operational stock: %',qty; END IF;
+  SELECT sum(CASE WHEN "direction"='CREDIT' THEN "amountKobo" ELSE -"amountKobo" END)
+    INTO wallet FROM public."LedgerEntry" WHERE "customerId"='farm-test-customer';
+  IF wallet <> 970000 THEN RAISE EXCEPTION 'Pending customer sale must not credit wallet: %',wallet; END IF;
+  BEGIN
+    PERFORM public.request_customer_farm_sale(
+      'farm-test-customer','farm-chicken',2,'farm-customer-sell-key-003','farm-approved-chicken-quote'
+    );
+    RAISE EXCEPTION 'Pending requests reserved more livestock than the customer owns';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE 'Sale request exceeds available customer-owned livestock%' THEN RAISE; END IF;
+  END;
+  INSERT INTO public."FarmMarketQuote"
+    ("id","assetId","unitPriceKobo","currency","sourceName","sourceReference","observedAt","indicative")
+  VALUES ('farm-newer-chicken-quote','farm-chicken',50000,'NGN','New verified test source','TEST-SOURCE-002',now(),false);
+  result := public.review_customer_farm_sale_request(
+    request_id,'farm-test-admin','ACCEPT','Physical inspection passed; animal identity and condition verified'
+  );
+  IF result->>'status'<>'ACCEPTED' OR result->>'walletCredited'<>'true' THEN
+    RAISE EXCEPTION 'Accepted sale request did not settle wallet proceeds';
+  END IF;
+  SELECT "onHandQuantity" INTO qty FROM public."FarmInventoryBalance" WHERE "code"='CHICKEN';
+  IF qty <> 22 THEN RAISE EXCEPTION 'Accepted customer resale did not return livestock to operational stock: %',qty; END IF;
+  SELECT "quantity" INTO owned FROM public."FarmCustomerHoldingBalance"
+    WHERE "customerId"='farm-test-customer' AND "assetId"='farm-chicken';
+  IF owned <> 1 THEN RAISE EXCEPTION 'Accepted customer sale did not reduce owned quantity: %',owned; END IF;
+  SELECT sum(CASE WHEN "direction"='CREDIT' THEN "amountKobo" ELSE -"amountKobo" END)
+    INTO wallet FROM public."LedgerEntry" WHERE "customerId"='farm-test-customer';
+  IF wallet <> 990000 THEN RAISE EXCEPTION 'Accepted sale proceeds were not credited: %',wallet; END IF;
+  IF (SELECT count(*) FROM public."LedgerEntry" WHERE "entryType"='FARM_TRADE') <> 2 THEN
+    RAISE EXCEPTION 'Buy and accepted sell must each create one financial ledger entry';
+  END IF;
+  IF has_function_privilege('anon','public.execute_customer_farm_trade(text,text,text,numeric,text,text)','EXECUTE')
+     OR has_function_privilege('authenticated','public.execute_customer_farm_trade(text,text,text,numeric,text,text)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.execute_customer_farm_trade(text,text,text,numeric,text,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'Customer trade RPC must only be callable by the trusted service role';
+  END IF;
+END $farm_trade_sell$;
+
+DO $farm_customer_care$
+DECLARE plan jsonb; plan_id text; costs integer;
+BEGIN
+  plan := public.create_customer_farm_care_plan(
+    'farm-test-customer','farm-chicken','Customer four-month care',current_date,1,
+    'Customer-owned chicken care budget',
+    '[{"description":"Feed","quantity":1,"unitCostKobo":1000},{"description":"Veterinary","quantity":1,"unitCostKobo":500}]'::jsonb
+  );
+  plan_id := plan->>'id';
+  IF plan->>'months' <> '4' THEN RAISE EXCEPTION 'Customer care plan must be four months'; END IF;
+  IF plan->>'customerId' <> 'farm-test-customer' THEN RAISE EXCEPTION 'Customer care plan ownership missing'; END IF;
+  SELECT count(*) INTO costs FROM public."FarmCareCost" WHERE "planId"=plan_id;
+  IF costs <> 8 THEN RAISE EXCEPTION 'Four-month customer plan should have 8 monthly cost lines, got %',costs; END IF;
+  BEGIN
+    PERFORM public.create_customer_farm_care_plan(
+      'farm-test-customer','farm-chicken','Excess care quantity',current_date,2,
+      'Must exceed owned balance',
+      '[{"description":"Feed","quantity":1,"unitCostKobo":1000}]'::jsonb
+    );
+    RAISE EXCEPTION 'Customer created a care plan for livestock they do not own';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE 'Care plan quantity exceeds the livestock currently owned%' THEN RAISE; END IF;
+  END;
+END $farm_customer_care$;
+
+SELECT 'Customer farm trades, wallet ledger, stock ownership and four-month care checks passed' AS result;
