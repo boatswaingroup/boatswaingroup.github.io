@@ -152,3 +152,5 @@ The account modal now includes forgot-password and reset-link journeys. The back
 A complete snapshot of `demtaiwo1-eng/Winning-game-` has been copied into `foundation/Winning-game/` on `main`. The snapshot includes the upstream repository files and assets (3,864 upstream tree entries), plus a Boatswain import note. The upstream repository itself has not been modified. The copy is retained as a reference foundation; its EPHINTA/event-commerce screens and workflows are not the Boatswain product.
 
 Useful candidate patterns include React/TypeScript, Express, PostgreSQL/Prisma, authentication, listings/enquiries, payment-ledger patterns, notifications and audit logs. Review the nested source workflows, dependency advisories, licences/notices, and remove generated or unnecessary dependencies from any production build. Never run imported payment, signing, mobile release or backup workflows against production without a separate review.
+
+The backend and Android projects use committed npm lockfiles; CI installs with `npm ci` and fails on high or critical dependency advisories. Dependabot checks npm and GitHub Actions updates weekly.
