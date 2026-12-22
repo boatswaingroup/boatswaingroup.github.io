@@ -69,6 +69,19 @@
 
 @supports(padding:env(safe-area-inset-top)){body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}.boatswain-guide{bottom:calc(14px + env(safe-area-inset-bottom))}.toast{bottom:calc(20px + env(safe-area-inset-bottom))}.nav{top:env(safe-area-inset-top)}}
 button,a,input,select,textarea{touch-action:manipulation}input,select,textarea{font-size:16px}
+
+/* Estate district and touch visitor controls */
+.estate-visitor-tools{display:grid;grid-template-columns:minmax(180px,.8fr) minmax(260px,1.2fr);gap:14px;margin-top:14px}
+.estate-visitor-tools>div{background:#183a30;border:1px solid #547264;border-radius:14px;padding:14px;min-width:0}
+.estate-visitor-tools strong{display:block;color:#f4d58e;margin-bottom:8px}
+.estate-visitor-tools label{display:block;color:#dce8df;font-size:12px;margin:8px 0 5px}
+.estate-visitor-tools select{width:100%;min-width:0;border:1px solid #82998b;border-radius:9px;padding:9px;background:#f6f4ed;color:#132a24}
+.estate-visitor-tools button{border:1px solid #82998b;border-radius:9px;padding:9px 11px;background:#d5a84b;color:#132a24;font-weight:700;margin:4px 4px 0 0}
+.estate-visitor-tools small{display:block;color:#c8d7ce;margin-top:8px}
+.estate-visitor-tools ul{max-height:120px;overflow:auto;padding-left:20px;color:#e5eee7;font-size:12px}
+.visitor-pad [data-avatar-move]{min-width:42px;min-height:38px}
+.landscape-hint{color:#f4d58e;font-size:12px;margin:8px 0 0}
+@media(max-width:680px){.estate-visitor-tools{grid-template-columns:1fr}.estate-visitor-tools>div{padding:12px}}
 </style>
 </head>
 <body>
@@ -86,19 +99,30 @@ button,a,input,select,textarea{touch-action:manipulation}input,select,textarea{f
    </div>
    <div class="experience-view"><div id="estate3dCanvas"><div style="padding:28px;color:#173c2d">Loading the interactive estate model… If the model does not appear, check your internet connection and WebGL support.</div></div><div class="experience-overlay">BOATSWAIN ESTATE · CONCEPT MODEL</div></div>
    <div class="experience-controls">
+    <label for="estateModelEstate">Live estate</label>
+    <select id="estateModelEstate" aria-label="Choose live estate inventory" disabled><option value="">Loading published estates…</option></select>
+    <label for="estateModelPlot">Available plot</label>
+    <select id="estateModelPlot" aria-label="Choose available plot" disabled><option value="">Choose an estate first</option></select>
+    <button class="btn outline" id="estateRefreshInventory" type="button">Refresh inventory</button>
+    <label for="estateDistrictSelect">Explore an estate district</label><select id="estateDistrictSelect" aria-label="Choose an estate district"><option value="crop-plantations">Crop plantations · 62 acres</option><option value="residential-estates">Residential estates · 25 acres</option><option value="roads-green-corridors">Roads and green corridors · 18 acres</option><option value="livestock-aquaculture">Livestock and aquaculture · 10 acres</option><option value="feed-mill">Feed mill · 4 acres</option><option value="greenhouse-nursery">Greenhouse and nursery · 5 acres</option><option value="market-abattoir">Market and abattoir · 6 acres</option><option value="farm-input-market">Farm input market · 2 acres</option><option value="storage-cold-chain">Storage and cold chain · 5 acres</option><option value="energy-farm">Energy farm · 3 acres</option><option value="water-biogas">Water and biogas · 3 acres</option><option value="waste-management">Waste management · 2 acres</option><option value="community-training">Community and training · 5 acres</option></select><button class="btn outline" id="estateExploreDistrict" type="button">Explore selected district</button><button class="btn outline" id="estateMasterplanOverview" type="button">View whole estate</button><p id="estateDistrictStatus" aria-live="polite">Concept masterplan: 150 acres across 13 proposed districts. Exact placement awaits survey validation.</p>
+    <label for="estateStartPoint">Start your visit</label><select id="estateStartPoint" aria-label="Choose visitor starting point"><option value="gate">Estate entrance</option><option value="plot">Selected plot</option><option value="farm">Farm compound</option><option value="community">Home community</option></select>
+    <label for="estateAvatarRole">Visitor character</label><select id="estateAvatarRole" aria-label="Choose visitor character"><option value="resident">Resident</option><option value="builder">Builder</option><option value="farmer">Farm worker</option></select><label for="estateAvatarSkin">Character appearance</label><select id="estateAvatarSkin" aria-label="Choose character skin tone"><option value="warm">Warm brown</option><option value="deep">Deep brown</option><option value="golden">Golden brown</option><option value="light">Light</option></select><label for="estateAvatarBuild">Character build</label><select id="estateAvatarBuild" aria-label="Choose character build"><option value="average">Average</option><option value="slim">Slim</option><option value="athletic">Athletic</option></select><label for="estateAvatarHair">Hair style</label><select id="estateAvatarHair" aria-label="Choose character hair style"><option value="short">Short</option><option value="long">Long</option><option value="bald">No hair</option></select>
+    <button class="btn outline" id="estateWalkToggle" type="button" aria-pressed="false">Walk as visitor</button>
+    <button class="btn outline" id="estateDesignHome" type="button">Design home on selected plot</button>
     <label for="estateStage">4D development timeline</label>
     <input id="estateStage" type="range" min="0" max="3" step="1" value="2" aria-label="Estate development stage">
     <strong id="estateStageLabel" style="color:#f4d58e;min-width:150px">Estate plots</strong>
-    <button class="btn" id="estateViewReset" type="button">Reset view</button>
+    <button class="btn" id="estateLandscapeMode" type="button" aria-pressed="false">Enter landscape mode</button><button class="btn" id="estate360Toggle" type="button" aria-pressed="false">Enter 360° view</button><button class="btn" id="estateViewReset" type="button">Reset view</button>
     <button class="btn outline" id="estateViewPlots" type="button">Show plots</button>
+    <button class="btn outline" id="estateViewFarm" type="button">Explore farm</button>
+    <button class="btn outline" id="estateTour" type="button" aria-pressed="false">Start guided tour</button>
+    <button class="btn outline" id="estateFullscreen" type="button">Full screen</button>
     <span class="estate-vr-slot" id="estateVrButton"></span>
    </div>
-   <p class="estate-selection" id="estatePlotSelection" aria-live="polite">Select a plot in the 3D model to inspect its demonstration status.</p>
-   <div class="estate-operator-panel" aria-label="3D avatar and farm interaction controls">
-    <div><div class="eyebrow">Your 3D visitor</div><label for="estateAvatarType">Avatar role<select id="estateAvatarType"><option value="visitor">Property visitor</option><option value="farmer">Farm operator</option><option value="builder">Construction worker</option></select></label><label for="estateAvatarColor" style="margin-top:8px">Outfit colour<select id="estateAvatarColor"><option value="green">Estate green</option><option value="blue">Work blue</option><option value="gold">Harvest gold</option><option value="burgundy">Burgundy</option></select></label><button id="estateStartAtPlot" type="button" style="margin-top:9px" disabled>Start at selected plot</button><button id="estateDesignHome" type="button" style="margin-top:8px" disabled>Design a home on this plot</button></div>
-    <div><div class="eyebrow">Walk the estate</div><p style="margin:5px 0 9px;color:#c8d7ce;font-size:12px">Use W/A/S/D or the controls. Drag the 3D view to look around.</p><div class="estate-move-grid"><button type="button" data-estate-move="forward" aria-label="Move forward">↑</button><button type="button" data-estate-move="left" aria-label="Move left">←</button><button type="button" data-estate-move="back" aria-label="Move back">↓</button><button type="button" data-estate-move="right" aria-label="Move right">→</button></div></div>
-    <div><div class="eyebrow">Farm animal interaction</div><p id="estateInteractionStatus" class="estate-operator-status" aria-live="polite">Select a demonstration animal in the 3D farm area to inspect, feed or water it.</p><div class="estate-interaction-actions"><button id="estateFeedAnimal" type="button" disabled>Feed selected animal</button><button id="estateWaterAnimal" type="button" disabled>Water selected animal</button></div></div>
-   </div>
+   <div class="estate-visitor-tools" aria-label="Visitor navigation and animal care"><div class="visitor-pad"><strong>Walk controls</strong><div><button type="button" data-avatar-move="w" aria-label="Walk forward">↑</button></div><div><button type="button" data-avatar-move="a" aria-label="Walk left">←</button><button type="button" data-avatar-move="s" aria-label="Walk backward">↓</button><button type="button" data-avatar-move="d" aria-label="Walk right">→</button></div><small>Keyboard: W A S D or arrow keys · Touch: hold a direction</small></div><div class="animal-care"><strong>Farm animal care</strong><label for="estateAnimalPicker">Choose an animal</label><select id="estateAnimalPicker" aria-label="Choose a farm animal"><option value="">Select an animal</option><option value="cow-1">Cow 1</option><option value="chicken-1">Chicken 1</option><option value="horse-1">Horse 1</option><option value="fish-1">Pond fish 1</option></select><p id="estateAnimalStatus" aria-live="polite">Tap an animal in the 3D farm or choose one here.</p><button class="btn outline" id="estateFeedAnimal" type="button">Feed selected animal</button><button class="btn outline" id="estateWaterAnimal" type="button">Give water</button><button class="btn outline" id="estateInspectAnimal" type="button">Inspect animal</button><button class="btn outline" id="estatePetAnimal" type="button">Pet animal</button><button class="btn outline" id="estateLoadCareHistory" type="button">View my saved farm activity</button><ul id="estateCareHistory" aria-live="polite"><li>Sign in to view saved virtual farm interactions.</li></ul></div></div>
+   <p class="estate-selection" id="estatePlotSelection" aria-live="polite">Select a plot in the 3D model to inspect its status.</p>
+   <p class="landscape-hint" id="estateLandscapeHint" aria-live="polite">Landscape workspace is active. Rotate your phone sideways for the widest view; all plot, farm, tour, inventory and VR controls remain available.</p>
+   <p class="experience-caption" id="estateInventoryNote" aria-live="polite">Loading published estate inventory. Model placement is illustrative and is not a surveyed plot boundary.</p>
    <p class="experience-caption">The 4D timeline represents development over time, not a fourth spatial dimension. This illustrative model is not a cadastral survey, legal boundary, live inventory or allocation promise. Confirm exact plot coordinates, dimensions, status and price with Boatswain before purchase.</p>
    <div class="experience-next"><a href="#properties">Browse property listings ↓</a><a href="./home-designer.html">Design your home ↓</a><a href="#accountModal" data-modal="account">Open customer account / dashboard ↓</a><a href="#agribusiness">Explore agribusiness ↓</a><a href="#farm-market">Open farm market ↓</a></div>
   </div>
