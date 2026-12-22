@@ -129,14 +129,15 @@
   $('courseForm').addEventListener('submit', async (event) => {
     event.preventDefault();
     if (lessonDrafts.length === 0) { status('Add at least one lesson before creating a course.', 'error'); return; }
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const title = String(form.get('title')).trim();
     const slug = title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36);
     const payload = { slug, title, description: form.get('description'), durationMonths: Number(form.get('durationMonths')), lessons: lessonDrafts };
     try {
       const created = await api('/api/staff/academy/courses', { method: 'POST', body: JSON.stringify(payload) });
       await api('/api/staff/academy/courses/' + encodeURIComponent(created.course.id) + '/status', { method: 'PATCH', body: JSON.stringify({ status: 'PUBLISHED' }) });
-      lessonDrafts = []; event.currentTarget.reset(); $('lessonCount').textContent = '0 lessons added'; $('lessonDrafts').replaceChildren();
+      lessonDrafts = []; formElement.reset(); $('lessonCount').textContent = '0 lessons added'; $('lessonDrafts').replaceChildren();
       await loadCatalog(); status('Course created and published to the catalogue.', 'success');
     } catch (error) { status(error.message, 'error'); }
   });
