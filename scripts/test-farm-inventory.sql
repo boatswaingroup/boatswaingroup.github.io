@@ -118,6 +118,8 @@ END $farm_order$;
 DO $farm_receive$
 DECLARE line_id text; qty numeric; order_status text;
 BEGIN
+  SELECT "status" INTO order_status FROM public."FarmOrder" WHERE "orderNumber"='PO-2026-TEST-RECEIVE';
+  IF order_status <> 'PLACED' THEN RAISE EXCEPTION 'New farm order must be placed before receiving: %',order_status; END IF;
   SELECT "id" INTO line_id FROM public."FarmOrderLine"
   WHERE "orderId"=(SELECT "id" FROM public."FarmOrder" WHERE "orderNumber"='PO-2026-TEST-RECEIVE');
   PERFORM public.receive_farm_order_line(line_id,2,'receive-ref-001','farm-test-admin');
