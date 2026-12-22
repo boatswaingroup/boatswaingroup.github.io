@@ -192,6 +192,7 @@ SELECT 'Farm inventory and 3D world interaction integration checks passed' AS re
 
 \i supabase/migrations/20261222225000_boatswain_farm_trade_entry_type.sql
 \i supabase/migrations/20261222230000_boatswain_customer_farm_trading.sql
+\i supabase/migrations/20261223001000_boatswain_customer_farm_trade_asset_guard.sql
 
 -- Customer buys debit the NGN wallet and reduce operational stock atomically.
 INSERT INTO public."LedgerEntry"
@@ -287,6 +288,37 @@ BEGIN
      OR NOT has_function_privilege('service_role','public.execute_customer_farm_trade(text,text,text,numeric,text,text)','EXECUTE') THEN
     RAISE EXCEPTION 'Customer trade RPC must only be callable by the trusted service role';
   END IF;
+
+  result := public.request_customer_farm_sale(
+    'farm-test-customer','farm-chicken',1,'farm-customer-sell-reject-key','farm-approved-chicken-quote'
+  );
+  request_id := result->>'requestId';
+  result := public.review_customer_farm_sale_request(
+    request_id,'farm-test-admin','REJECT','Inspection rejected: animal identity did not match the holding record'
+  );
+  IF result->>'status'<>'REJECTED' OR result->>'walletCredited'<>'false' THEN
+    RAISE EXCEPTION 'Rejected resale request must not credit the customer wallet';
+  END IF;
+  SELECT "onHandQuantity" INTO qty FROM public."FarmInventoryBalance" WHERE "code"='CHICKEN';
+  IF qty <> 22 THEN RAISE EXCEPTION 'Rejected resale must not add operational stock: %',qty; END IF;
+  SELECT "quantity" INTO owned FROM public."FarmCustomerHoldingBalance"
+    WHERE "customerId"='farm-test-customer' AND "assetId"='farm-chicken';
+  IF owned <> 1 THEN RAISE EXCEPTION 'Rejected resale must preserve customer ownership: %',owned; END IF;
+  SELECT sum(CASE WHEN "direction"='CREDIT' THEN "amountKobo" ELSE -"amountKobo" END)
+    INTO wallet FROM public."LedgerEntry" WHERE "customerId"='farm-test-customer';
+  IF wallet <> 990000 THEN RAISE EXCEPTION 'Rejected resale must not change wallet balance: %',wallet; END IF;
+
+  INSERT INTO public."FarmMarketQuote"
+    ("id","assetId","unitPriceKobo","currency","sourceName","sourceReference","observedAt","indicative")
+  VALUES ('farm-expired-chicken-quote','farm-chicken',10000,'NGN','Expired test source','TEST-EXPIRED-001',now()-interval '25 hours',false);
+  BEGIN
+    PERFORM public.request_customer_farm_sale(
+      'farm-test-customer','farm-chicken',1,'farm-customer-sell-expired-key','farm-expired-chicken-quote'
+    );
+    RAISE EXCEPTION 'Expired market quote unexpectedly accepted a resale request';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE 'No approved executable NGN price is available%' THEN RAISE; END IF;
+  END;
 END $farm_trade_sell$;
 
 DO $farm_customer_care$
@@ -313,5 +345,40 @@ BEGIN
     IF SQLERRM NOT LIKE 'Care plan quantity exceeds the livestock currently owned%' THEN RAISE; END IF;
   END;
 END $farm_customer_care$;
+
+INSERT INTO public."FarmAsset" ("id","code","displayName","category","unit")
+VALUES ('farm-crop-test','MAIZE','Maize test asset','CROP','kg');
+INSERT INTO public."FarmMarketQuote"
+ ("id","assetId","unitPriceKobo","currency","sourceName","sourceReference","observedAt","indicative")
+VALUES ('farm-crop-quote','farm-crop-test',120000,'NGN','Test crop quote','TEST-CROP-001',now(),false);
+
+DO $farm_trade_category_guard$
+BEGIN
+  BEGIN
+    INSERT INTO public."FarmCustomerTrade"
+      ("id","customerId","assetId","side","quantity","unitPriceKobo","totalKobo","quoteId",
+       "idempotencyKey","inventoryMovementId","ledgerEntryId")
+    VALUES ('farm-invalid-crop-trade','farm-test-customer','farm-crop-test','BUY',1,120000,120000,
+      'farm-crop-quote','farm-invalid-crop-trade-key','farm-move-1','farm-ledger-1');
+    RAISE EXCEPTION 'Customer farm trading unexpectedly accepted a crop asset';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE 'Customer farm trading is restricted to active livestock, poultry and aquaculture assets%' THEN RAISE; END IF;
+  END;
+
+  BEGIN
+    INSERT INTO public."FarmCustomerSaleRequest"
+      ("id","customerId","assetId","quantity","quoteId","idempotencyKey")
+    VALUES ('farm-invalid-crop-sale','farm-test-customer','farm-crop-test',1,
+      'farm-crop-quote','farm-invalid-crop-sale-key');
+    RAISE EXCEPTION 'Customer farm resale unexpectedly accepted a crop asset';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE 'Customer farm trading is restricted to active livestock, poultry and aquaculture assets%' THEN RAISE; END IF;
+  END;
+
+  IF EXISTS (SELECT 1 FROM public."FarmCustomerTrade" WHERE "assetId"='farm-crop-test')
+     OR EXISTS (SELECT 1 FROM public."FarmCustomerSaleRequest" WHERE "assetId"='farm-crop-test') THEN
+    RAISE EXCEPTION 'A non-livestock asset entered customer trade history';
+  END IF;
+END $farm_trade_category_guard$;
 
 SELECT 'Customer farm trades, wallet ledger, stock ownership and four-month care checks passed' AS result;

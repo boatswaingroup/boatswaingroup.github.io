@@ -78,9 +78,16 @@
   async function execute(asset,side,rawQuantity,button){
     const quantity=Number(rawQuantity);
     if(!Number.isFinite(quantity)||quantity<=0||quantity>1000000){message.textContent='Enter a valid positive quantity.';return;}
+    const available=Number(side==='BUY'?asset.operationalStock:(asset.availableToSell??asset.customerOwned))||0;
+    if(quantity>available){message.textContent=side==='BUY'
+      ?'Only '+available+' '+asset.unit+' are currently available in received operational stock.'
+      :'You can request sale of no more than '+available+' '+asset.unit+' from your available customer-owned livestock.';return;}
+    const unitPrice=Number(asset.quote?.unitPriceKobo)||0;
+    const total=quantity*unitPrice;
+    const priceText=unitPrice?' At the displayed approved quote of '+money(unitPrice)+' per '+asset.unit+', the total is '+money(total)+'.':'';
     const confirmation=side==='BUY'
-      ?'Buy '+quantity+' '+asset.displayName+' from received operational stock? Your NGN wallet will be debited if the transaction succeeds.'
-      :'Request sale of '+quantity+' '+asset.displayName+'? Boatswain staff must physically inspect and accept the livestock. No wallet credit is made until acceptance.';
+      ?'Buy '+quantity+' '+asset.displayName+' from received operational stock?'+priceText+' Your NGN wallet will be debited if the transaction succeeds.'
+      :'Request sale of '+quantity+' '+asset.displayName+'?'+priceText+' Boatswain staff must physically inspect and accept the livestock. No wallet credit is made until acceptance.';
     if(!window.confirm(confirmation))return;
     button.disabled=true;button.textContent='Processing…';
     const idempotencyKey=button.dataset.idempotencyKey||(button.dataset.idempotencyKey=crypto.randomUUID());
@@ -114,8 +121,33 @@
     if(!plans.length)section.append(el('p','muted','No customer care plans have been saved. Care plans can be created only for livestock in your verified portfolio.'));
     for(const plan of plans){
       const item=el('div','step');
-      item.append(el('strong','',plan.title+' · '+plan.plannedQuantity+' planned · '+plan.months+' months'));
-      item.append(el('div','muted',money(plan.monthlyCostKobo)+' planned monthly budget · '+plan.startDate));
+      const months=Number(plan.months)||4;
+      const monthly=Number(plan.monthlyCostKobo)||0;
+      item.append(el('strong','',plan.title+' · '+plan.plannedQuantity+' animals · '+months+' months'));
+      item.append(el('div','muted',money(monthly)+' planned monthly budget · '+money(monthly*months)+' total planned budget · starts '+plan.startDate));
+      const costs=Array.isArray(plan.costs)?plan.costs:[];
+      const periods=new Map();
+      for(const cost of costs){
+        const key=cost.periodStart||plan.startDate;
+        if(!periods.has(key))periods.set(key,[]);
+        periods.get(key).push(cost);
+      }
+      let monthIndex=0;
+      for(const [periodStart,lines] of periods){
+        monthIndex++;
+        const month=el('div','market-care-period');
+        const dateLabel=new Date(periodStart+'T00:00:00').toLocaleDateString('en-NG',{month:'long',year:'numeric'});
+        month.append(el('strong','','Month '+monthIndex+' · '+dateLabel));
+        for(const cost of lines){
+          const quantity=Number(cost.quantity)||0,unitCost=Number(cost.unitCostKobo)||0;
+          const detail=cost.description+': '+quantity+' × '+money(unitCost)+' = '+money(quantity*unitCost);
+          const actual=cost.actualCostKobo===null||cost.actualCostKobo===undefined?'':' · Actual recorded: '+money(cost.actualCostKobo);
+          month.append(el('div','muted',detail+actual));
+          if(cost.serviceReference)month.append(el('div','muted','Service reference: '+cost.serviceReference));
+        }
+        item.append(month);
+      }
+      if(!periods.size)item.append(el('div','muted','The monthly care schedule has not been populated.'));
       section.append(item);
     }
     const form=document.createElement('form');form.className='market-care-form';

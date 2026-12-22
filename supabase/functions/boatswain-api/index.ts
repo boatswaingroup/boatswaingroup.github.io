@@ -283,7 +283,8 @@ Deno.serve(async (req: Request) => {
       const [{data:assets,error:assetError},{data:balances,error:balanceError},
         {data:quotes,error:quoteError},{data:holdings,error:holdingError},
         {data:carePlans,error:careError},{data:trades,error:tradeError},{data:saleRequests,error:saleRequestError}] = await Promise.all([
-        db.from("FarmAsset").select('id,code,displayName,category,unit,active').eq("active",true).order("displayName"),
+        db.from("FarmAsset").select('id,code,displayName,category,unit,active')
+          .eq("active",true).in("category",["LIVESTOCK","POULTRY","AQUACULTURE"]).order("displayName"),
         db.from("FarmInventoryBalance").select('assetId,onHandQuantity,lastMovementAt'),
         db.from("FarmMarketQuote").select('id,assetId,unitPriceKobo,currency,sourceName,observedAt,indicative').eq("currency","NGN").order("observedAt",{ascending:false}).limit(500),
         db.from("FarmCustomerHoldingBalance").select('assetId,quantity').eq("customerId",customer!.id),
