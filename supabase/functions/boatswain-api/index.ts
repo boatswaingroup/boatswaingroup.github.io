@@ -55,10 +55,28 @@ async function customerFor(userId: string) {
   return data;
 }
 async function ownedProject(projectId: string, customerId: string) {
-  const { data, error } = await db.from("DesignProject").select("*")
+  const { data, error } = await db.from("DesignProject").select('*,estate:Estate(name),plot:Plot(plotCode,sizeSqm)')
     .eq("id", projectId).eq("customerId", customerId).maybeSingle();
   if (error) throw error;
   return data;
+}
+async function validDesignLocation(estateId: unknown, plotId: unknown) {
+  if (plotId != null && typeof plotId !== "string") return false;
+  if (estateId != null && typeof estateId !== "string") return false;
+  if (plotId && !estateId) return false;
+  if (estateId) {
+    const { data: estate, error } = await db.from("Estate").select("id")
+      .eq("id", estateId).eq("published", true).maybeSingle();
+    if (error) throw error;
+    if (!estate) return false;
+  }
+  if (plotId) {
+    const { data: plot, error } = await db.from("Plot").select("id")
+      .eq("id", plotId).eq("estateId", estateId).neq("status", "WITHDRAWN").maybeSingle();
+    if (error) throw error;
+    if (!plot) return false;
+  }
+  return true;
 }
 function validId(value: string) { return /^[A-Za-z0-9_-]{1,80}$/.test(value); }
 function safeFileName(value: string) {
@@ -259,6 +277,39 @@ Deno.serve(async (req: Request) => {
         hasMore: recentEntries.length > 100
       }, 200, origin);
     }
+    if (req.method === "GET" && path === "/api/me/farm-world/interactions") {
+      const requested = Number(url.searchParams.get("limit") ?? 30);
+      const limit = Number.isInteger(requested) ? Math.max(1, Math.min(100, requested)) : 30;
+      const { data, error } = await db.from("FarmWorldInteraction")
+        .select('id,animalReference,animalType,actionType,worldArea,details,createdAt')
+        .eq("customerId", customer!.id).order("createdAt", { ascending: false }).limit(limit);
+      if (error) throw error;
+      return response({ interactions: data ?? [] }, 200, origin);
+    }
+    if (req.method === "POST" && path === "/api/me/farm-world/interactions") {
+      const body = await readJson(req);
+      const animalTypes = new Set(["COW","CHICKEN","HORSE","FISH"]);
+      const actionTypes = new Set(["FEED","WATER","INSPECT","PET"]);
+      const animalReference = typeof body?.animalReference === "string" ? body.animalReference.trim() : "";
+      const animalType = typeof body?.animalType === "string" ? body.animalType.toUpperCase() : "";
+      const actionType = typeof body?.actionType === "string" ? body.actionType.toUpperCase() : "";
+      if (!/^(cow|chicken|horse|fish)-[1-9][0-9]{0,3}$/i.test(animalReference) ||
+          !animalTypes.has(animalType) || !actionTypes.has(actionType)) {
+        return fail("Choose a valid demonstration animal and interaction.",400,origin);
+      }
+      const worldArea = animalType === "FISH" ? "AQUACULTURE" : animalType === "COW" || animalType === "HORSE" ? "LIVESTOCK" : "FARM";
+      const since = new Date(Date.now() - 60_000).toISOString();
+      const { count, error: rateError } = await db.from("FarmWorldInteraction")
+        .select("id", { count: "exact", head: true }).eq("customerId", customer!.id).gte("createdAt", since);
+      if (rateError) throw rateError;
+      if ((count ?? 0) >= 30) return fail("You have reached the 3D interaction limit for this minute. Please pause and try again.",429,origin);
+      const { data, error } = await db.from("FarmWorldInteraction").insert({
+        id: crypto.randomUUID(), customerId: customer!.id, animalReference, animalType,
+        actionType, worldArea, details: { source: "estate-3d", mode: "interactive-demonstration" }
+      }).select('id,animalReference,animalType,actionType,worldArea,details,createdAt').single();
+      if (error) throw error;
+      return response({ interaction: data, message: "Your 3D farm-world interaction has been saved to your account history. It does not change operational livestock records." },201,origin);
+    }
     if (req.method === "GET" && path === "/api/me/reservations") {
       const { data, error } = await db.from("Reservation")
         .select('id,status,expiresAt,createdAt,plot:Plot(plotCode,sizeSqm,priceKobo,estate:Estate(name,location))')
@@ -282,7 +333,7 @@ Deno.serve(async (req: Request) => {
     }
     if (req.method === "GET" && path === "/api/me/design-projects") {
       const { data, error } = await db.from("DesignProject")
-        .select('id,title,description,status,createdAt,updatedAt,versions:DesignVersion(id,versionNumber,createdAt),assets:DesignAsset(id)')
+        .select('id,title,description,status,estateId,plotId,createdAt,updatedAt,estate:Estate(name),plot:Plot(plotCode,sizeSqm),versions:DesignVersion(id,versionNumber,createdAt),assets:DesignAsset(id)')
         .eq("customerId", customer!.id).order("updatedAt", { ascending: false });
       if (error) throw error;
       const projects=(data??[]).map((project:any)=>({...project,_count:{versions:project.versions?.length??0,assets:project.assets?.length??0}}));
@@ -297,11 +348,14 @@ Deno.serve(async (req: Request) => {
         if(refs.length>40||refs.some((id:unknown)=>typeof id!=="string"))return fail("Invalid design asset references",400,origin);
         if(refs.length>0)return fail("Upload project assets before referencing them in the first saved version",400,origin);
       }
+      if (!await validDesignLocation(body.estateId ?? null, body.plotId ?? null))
+        return fail("Choose a published estate and a plot belonging to that estate.",400,origin);
       const projectId=crypto.randomUUID();
       const { data, error } = await db.from("DesignProject").insert({
         id: projectId, customerId: customer!.id, title: body.title.trim(),
-        description: typeof body.description === "string" ? body.description.slice(0, 3000) : ""
-      }).select("id,title,description,status,createdAt,updatedAt").single();
+        description: typeof body.description === "string" ? body.description.slice(0, 3000) : "",
+        estateId: body.estateId ?? null, plotId: body.plotId ?? null
+      }).select("id,title,description,status,estateId,plotId,createdAt,updatedAt").single();
       if (error) throw error;
       let version=null;
       if(body.document&&typeof body.document==="object"&&!Array.isArray(body.document)){
@@ -329,6 +383,10 @@ Deno.serve(async (req: Request) => {
       const body = await readJson(req);
       if (!body || typeof body.document !== "object" || body.document === null)
         return fail("A valid design document is required", 400, origin);
+      const nextEstateId = body.estateId !== undefined ? body.estateId : project.estateId;
+      const nextPlotId = body.plotId !== undefined ? body.plotId : project.plotId;
+      if (!await validDesignLocation(nextEstateId, nextPlotId))
+        return fail("Choose a published estate and a plot belonging to that estate.",400,origin);
       const refs = Array.isArray(body.document.assetRefs) ? body.document.assetRefs : [];
       if (refs.length > 0) {
         if (refs.length > 40 || refs.some((id: unknown) => typeof id !== "string")) return fail("Invalid design asset references", 400, origin);
@@ -345,7 +403,7 @@ Deno.serve(async (req: Request) => {
         id: crypto.randomUUID(), projectId, versionNumber: nextVersion, document: body.document
       }).select("id,versionNumber,createdAt").single();
       if (versionError) throw versionError;
-      const updates: Record<string, unknown> = { updatedAt: new Date().toISOString() };
+      const updates: Record<string, unknown> = { updatedAt: new Date().toISOString(), estateId: nextEstateId ?? null, plotId: nextPlotId ?? null };
       if (typeof body.title === "string" && body.title.trim().length >= 2) updates.title = body.title.trim().slice(0,160);
       if (typeof body.description === "string") updates.description = body.description.slice(0,3000);
       const { error: updateError } = await db.from("DesignProject").update(updates).eq("id", projectId).eq("customerId", customer!.id);
