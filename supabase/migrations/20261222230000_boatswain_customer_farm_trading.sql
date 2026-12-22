@@ -220,3 +220,128 @@ REVOKE ALL ON FUNCTION public.create_customer_farm_care_plan(text,text,text,date
   FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.create_customer_farm_care_plan(text,text,text,date,numeric,text,jsonb)
   TO service_role;
+
+-- Customer resales are requests until staff physically inspects and accepts the livestock.
+-- Pending requests reserve part of the customer's available holding but never credit a wallet.
+CREATE TABLE public."FarmCustomerSaleRequest" (
+  "id" text PRIMARY KEY,
+  "customerId" text NOT NULL REFERENCES public."Customer"("id") ON DELETE RESTRICT,
+  "assetId" text NOT NULL REFERENCES public."FarmAsset"("id") ON DELETE RESTRICT,
+  "quantity" numeric(18,3) NOT NULL CHECK ("quantity">0),
+  "quoteId" text NOT NULL REFERENCES public."FarmMarketQuote"("id") ON DELETE RESTRICT,
+  "idempotencyKey" text NOT NULL UNIQUE,
+  "status" text NOT NULL DEFAULT 'PENDING_INSPECTION'
+    CHECK ("status" IN ('PENDING_INSPECTION','ACCEPTED','REJECTED')),
+  "reviewedBy" text,
+  "reviewReason" text,
+  "tradeId" text UNIQUE REFERENCES public."FarmCustomerTrade"("id") ON DELETE RESTRICT,
+  "createdAt" timestamptz NOT NULL DEFAULT now(),
+  "reviewedAt" timestamptz
+);
+CREATE INDEX "FarmCustomerSaleRequest_status_created_idx"
+  ON public."FarmCustomerSaleRequest"("status","createdAt" DESC);
+CREATE INDEX "FarmCustomerSaleRequest_customer_asset_status_idx"
+  ON public."FarmCustomerSaleRequest"("customerId","assetId","status");
+
+CREATE FUNCTION public.request_customer_farm_sale(
+  p_customer_id text,p_asset_id text,p_quantity numeric,p_idempotency_key text
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_owned numeric(18,3);
+  v_pending numeric(18,3);
+  v_quote public."FarmMarketQuote"%ROWTYPE;
+  v_request public."FarmCustomerSaleRequest"%ROWTYPE;
+  v_id text := gen_random_uuid()::text;
+BEGIN
+  IF p_customer_id IS NULL OR p_asset_id IS NULL OR p_quantity IS NULL OR p_quantity<=0
+     OR p_quantity>1000000 OR p_idempotency_key IS NULL OR length(trim(p_idempotency_key))<12
+     OR length(p_idempotency_key)>120 THEN
+    RAISE EXCEPTION 'A customer, asset, positive sale quantity and idempotency key are required';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('farm-wallet:'||p_customer_id,0));
+  SELECT * INTO v_request FROM public."FarmCustomerSaleRequest"
+    WHERE "idempotencyKey"=trim(p_idempotency_key);
+  IF FOUND THEN
+    IF v_request."customerId"<>p_customer_id OR v_request."assetId"<>p_asset_id OR v_request."quantity"<>p_quantity THEN
+      RAISE EXCEPTION 'Idempotency key was already used for a different sale request';
+    END IF;
+    RETURN jsonb_build_object('requestId',v_request."id",'status',v_request."status",
+      'quantity',v_request."quantity"::text,'alreadyProcessed',true);
+  END IF;
+  SELECT COALESCE(sum("quantityDelta"),0) INTO v_owned
+    FROM public."FarmCustomerHoldingMovement"
+    WHERE "customerId"=p_customer_id AND "assetId"=p_asset_id;
+  SELECT COALESCE(sum("quantity"),0) INTO v_pending
+    FROM public."FarmCustomerSaleRequest"
+    WHERE "customerId"=p_customer_id AND "assetId"=p_asset_id AND "status"='PENDING_INSPECTION';
+  IF v_owned-v_pending < p_quantity THEN
+    RAISE EXCEPTION 'Sale request exceeds available customer-owned livestock after pending inspections';
+  END IF;
+  SELECT * INTO v_quote FROM public."FarmMarketQuote"
+    WHERE "assetId"=p_asset_id AND "currency"='NGN' AND "indicative"=false
+      AND "observedAt"<=now() AND "observedAt">=now()-interval '24 hours'
+    ORDER BY "observedAt" DESC,"recordedAt" DESC LIMIT 1;
+  IF NOT FOUND THEN RAISE EXCEPTION 'No approved executable NGN price is available for this livestock'; END IF;
+  INSERT INTO public."FarmCustomerSaleRequest"
+    ("id","customerId","assetId","quantity","quoteId","idempotencyKey","status","createdAt")
+  VALUES (v_id,p_customer_id,p_asset_id,p_quantity,v_quote."id",trim(p_idempotency_key),'PENDING_INSPECTION',now())
+  RETURNING * INTO v_request;
+  RETURN jsonb_build_object('requestId',v_request."id",'status',v_request."status",
+    'quantity',v_request."quantity"::text,'quoteUnitPriceKobo',v_quote."unitPriceKobo"::text,
+    'message','Sale request submitted. Livestock must be physically inspected and accepted before wallet credit.');
+END;
+$$;
+
+CREATE FUNCTION public.review_customer_farm_sale_request(
+  p_request_id text,p_staff_id text,p_decision text,p_reason text
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_request public."FarmCustomerSaleRequest"%ROWTYPE;
+  v_trade jsonb;
+  v_trade_id text;
+BEGIN
+  IF p_request_id IS NULL OR p_staff_id IS NULL OR p_decision NOT IN ('ACCEPT','REJECT')
+     OR length(trim(COALESCE(p_reason,'')))<5 OR length(p_reason)>1000 THEN
+    RAISE EXCEPTION 'A valid request, staff reviewer, decision and review reason are required';
+  END IF;
+  SELECT * INTO v_request FROM public."FarmCustomerSaleRequest"
+    WHERE "id"=p_request_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Farm sale request not found'; END IF;
+  IF v_request."status"<>'PENDING_INSPECTION' THEN
+    RAISE EXCEPTION 'Farm sale request has already been reviewed';
+  END IF;
+  IF p_decision='REJECT' THEN
+    UPDATE public."FarmCustomerSaleRequest" SET "status"='REJECTED',
+      "reviewedBy"=p_staff_id,"reviewReason"=trim(p_reason),"reviewedAt"=now()
+      WHERE "id"=v_request."id";
+    RETURN jsonb_build_object('requestId',v_request."id",'status','REJECTED','walletCredited',false);
+  END IF;
+  v_trade := public.execute_customer_farm_trade(
+    v_request."customerId",v_request."assetId",'SELL',v_request."quantity",
+    'farm-sale-approval:'||v_request."id"
+  );
+  v_trade_id := v_trade->>'tradeId';
+  UPDATE public."FarmCustomerSaleRequest" SET "status"='ACCEPTED',
+    "reviewedBy"=p_staff_id,"reviewReason"=trim(p_reason),"reviewedAt"=now(),"tradeId"=v_trade_id
+    WHERE "id"=v_request."id";
+  RETURN jsonb_build_object('requestId',v_request."id",'status','ACCEPTED',
+    'walletCredited',true,'trade',v_trade);
+END;
+$$;
+
+CREATE FUNCTION public.prevent_farm_sale_request_mutation()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN RAISE EXCEPTION 'Farm sale requests are immutable except for the controlled review workflow'; END;
+$$;
+CREATE TRIGGER "FarmCustomerSaleRequest_guard"
+BEFORE UPDATE OR DELETE ON public."FarmCustomerSaleRequest"
+FOR EACH ROW EXECUTE FUNCTION public.prevent_farm_sale_request_mutation();
+
+REVOKE ALL ON public."FarmCustomerSaleRequest" FROM PUBLIC,anon,authenticated;
+GRANT SELECT,INSERT,UPDATE ON public."FarmCustomerSaleRequest" TO service_role;
+REVOKE ALL ON FUNCTION public.request_customer_farm_sale(text,text,numeric,text) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.review_customer_farm_sale_request(text,text,text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.request_customer_farm_sale(text,text,numeric,text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.review_customer_farm_sale_request(text,text,text,text) TO service_role;
