@@ -101,7 +101,7 @@ BEGIN
     RAISE EXCEPTION 'Provide a valid order line, positive received quantity and unique movement reference';
   END IF;
 
-  SELECT l.*,o."status" INTO v_line,v_order_status
+  SELECT l,o."status" INTO v_line,v_order_status
   FROM public."FarmOrderLine" l
   JOIN public."FarmOrder" o ON o."id"=l."orderId"
   WHERE l."id"=p_order_line_id
