@@ -17,9 +17,11 @@ assert.ok(pwaManifest.icons.some(icon => icon.src === './assets/boatswain-app-ic
 assert.ok(serviceWorker.includes('request.headers.has("authorization")') && serviceWorker.includes('/functions/v1/'), 'Offline caching must exclude authenticated and Supabase API requests');
 assert.ok(serviceWorker.includes('request.mode === "navigate"'), 'The service worker must provide an offline navigation fallback');
 const estateExperience = await fs.readFile(new URL('../assets/estate-experience.js', import.meta.url), 'utf8');
-assert.ok(html.includes('estateAvatarType') && html.includes('estateStartAtPlot'), 'The 3D estate must allow avatar selection and a selected-plot starting point');
-assert.ok(html.includes('estateFeedAnimal') && html.includes('estateWaterAnimal'), 'The 3D farm must expose animal care controls');
-assert.ok(estateExperience.includes('function chooseAnimal') && estateExperience.includes('function moveAvatar') && estateExperience.includes('updateAnimalCare'), 'The 3D experience must implement avatar navigation and animal interactions');
+assert.ok(html.includes('estateAvatarRole') && html.includes('estateStartPoint') && html.includes('estateWalkToggle'), 'The 3D estate must allow visitor role selection, starting points and walking controls');
+assert.ok(html.includes('estateDistrictSelect') && html.includes('estateExploreDistrict') && html.includes('estate360Toggle'), 'The 3D estate must expose district navigation and 360-degree view controls');
+assert.ok(html.includes('estateAnimalPicker') && html.includes('estateFeedAnimal') && html.includes('estateWaterAnimal') && html.includes('estateCareHistory'), 'The 3D farm must expose animal interaction and saved-history controls');
+assert.ok(estateExperience.includes('function selectAnimal') && estateExperience.includes('function moveAvatar') && estateExperience.includes('function careForAnimal'), 'The 3D experience must implement avatar navigation and animal interactions');
+assert.ok(estateExperience.includes('districtDefinitions') && estateExperience.includes('/api/me/farm-world/interactions'), 'The 3D experience must navigate estate districts and persist signed-in virtual farm interactions');
 const designer = await fs.readFile(new URL('../home-designer.html', import.meta.url), 'utf8');
 const farmWorld = await fs.readFile(new URL('../farm-world.html', import.meta.url), 'utf8');
 const academyPage = await fs.readFile(new URL('../academy.html', import.meta.url), 'utf8');
@@ -34,6 +36,7 @@ const workforceMigration = await fs.readFile(new URL('../supabase/migrations/202
 const walletMigration = await fs.readFile(new URL('../supabase/migrations/20261221120000_boatswain_full_ledger_wallet_balance.sql', import.meta.url), 'utf8');
 const financeMigration = await fs.readFile(new URL('../supabase/migrations/20261221130000_boatswain_finance_funding_reviews.sql', import.meta.url), 'utf8');
 const financeApi = await fs.readFile(new URL('../supabase/functions/boatswain-api/index.ts', import.meta.url), 'utf8');
+assert.ok(financeApi.includes('validDesignLocation') && financeApi.includes('FarmWorldInteraction'), 'Cloud designs must be linked to valid plots and 3D farm actions must be persisted');
 const providerSetup = await fs.readFile(new URL('../docs/FINANCE_PROVIDER_CREDENTIALS_SETUP.md', import.meta.url), 'utf8');
 const readinessMatrix = await fs.readFile(new URL('../docs/PRODUCTION_READINESS_MATRIX.md', import.meta.url), 'utf8');
 assert.ok(designer.includes('walkPad') && designer.includes('Boatswain visitor avatar') && designer.includes('avatarRole'), 'Home Designer must render a role-specific 3D human and touch navigation controls');
