@@ -23,6 +23,8 @@ const financeMigration = await fs.readFile(new URL('../supabase/migrations/20261
 const financeApi = await fs.readFile(new URL('../supabase/functions/boatswain-api/index.ts', import.meta.url), 'utf8');
 const providerSetup = await fs.readFile(new URL('../docs/FINANCE_PROVIDER_CREDENTIALS_SETUP.md', import.meta.url), 'utf8');
 const readinessMatrix = await fs.readFile(new URL('../docs/PRODUCTION_READINESS_MATRIX.md', import.meta.url), 'utf8');
+assert.ok(designer.includes('walkPad') && designer.includes('Boatswain visitor avatar') && designer.includes('avatarRole'), 'Home Designer must render a role-specific 3D human and touch navigation controls');
+assert.ok(designer.includes('window.__boatswainAvatarInfo') && designer.includes('walkX=startX'), 'Selected estate plot must seed the Home Designer avatar position');
 assert.ok(readinessMatrix.includes('Release rule'), 'Production readiness must be gated by evidence, not prototypes');
 assert.ok(readinessMatrix.includes('Known CI caveat'), 'Known development-stack CI failure and fix must be tracked');
 assert.ok(readinessMatrix.includes('Required farm and livestock controls'), 'Livestock production controls must be documented');
