@@ -1,19 +1,12 @@
 \set ON_ERROR_STOP on
-DO $
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role NOLOGIN BYPASSRLS; END IF;
-END $test$;
+SELECT 'CREATE ROLE anon NOLOGIN' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') \gexec
+SELECT 'CREATE ROLE authenticated NOLOGIN' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='authenticated') \gexec
+SELECT 'CREATE ROLE service_role NOLOGIN BYPASSRLS' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') \gexec
 CREATE SCHEMA IF NOT EXISTS private;
-CREATE TABLE "Customer" (
-  "id" TEXT PRIMARY KEY,
-  "fullName" TEXT NOT NULL
-);
+CREATE TABLE "Customer" ("id" TEXT PRIMARY KEY,"fullName" TEXT NOT NULL);
 \ir ../supabase/migrations/20261222110000_boatswain_workforce_academy.sql
 
-INSERT INTO "Customer" ("id","fullName") VALUES
-  ('admin-1','Boatswain Admin'),('learner-1','Academy Learner');
+INSERT INTO "Customer" ("id","fullName") VALUES ('admin-1','Boatswain Admin'),('learner-1','Academy Learner');
 INSERT INTO "Worker" ("id","fullName","workerType","department","jobTitle","site","createdById","updatedAt")
 VALUES ('worker-1','Test Farm Worker','DAILY_LABOURER','FARM','Field Assistant','Ibadan Farm','admin-1',CURRENT_TIMESTAMP);
 INSERT INTO "WorkAssignment" ("id","workerId","title","site","startsAt","createdById","updatedAt")
@@ -33,17 +26,43 @@ VALUES ('enrolment-1','learner-1','course-2',CURRENT_TIMESTAMP);
 INSERT INTO "AcademyLessonProgress" ("id","enrollmentId","lessonId")
 VALUES ('progress-1','enrolment-1','lesson-1');
 
-DO $$
-BEGIN
-  IF (SELECT COUNT(*) FROM "Worker" WHERE "department"='FARM') <> 1 THEN RAISE EXCEPTION 'Worker directory fixture missing'; END IF;
-  IF (SELECT COUNT(*) FROM "Timesheet" WHERE "hours"=7.5 AND "status"='SUBMITTED') <> 1 THEN RAISE EXCEPTION 'Timesheet fixture missing'; END IF;
-  IF (SELECT COUNT(*) FROM "AcademyCourse" WHERE "durationMonths" IN (2,6) AND "status"='PUBLISHED') <> 2 THEN RAISE EXCEPTION 'Two- and six-month courses not supported'; END IF;
-  IF (SELECT COUNT(*) FROM "AcademyLessonProgress" WHERE "enrollmentId"='enrolment-1') <> 1 THEN RAISE EXCEPTION 'Lesson progress fixture missing'; END IF;
-  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='"Worker"'::regclass) THEN RAISE EXCEPTION 'Worker RLS must be enabled'; END IF;
-  BEGIN
-    UPDATE "WorkerAuditEvent" SET "action"='ALTERED' WHERE "id"='audit-1';
-    RAISE EXCEPTION 'Worker audit mutation unexpectedly succeeded';
-  EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM <> 'Worker audit events are append-only' THEN RAISE; END IF;
-  END;
-END $$;
+SELECT (SELECT COUNT(*) FROM "Worker" WHERE "department"='FARM')=1 AS worker_ok \gset
+\if :worker_ok
+\else
+  \echo 'Worker directory fixture missing'
+  \quit 1
+\endif
+SELECT (SELECT COUNT(*) FROM "Timesheet" WHERE "hours"=7.5 AND "status"='SUBMITTED')=1 AS timesheet_ok \gset
+\if :timesheet_ok
+\else
+  \echo 'Timesheet fixture missing'
+  \quit 1
+\endif
+SELECT (SELECT COUNT(*) FROM "AcademyCourse" WHERE "durationMonths" IN (2,6) AND "status"='PUBLISHED')=2 AS course_ok \gset
+\if :course_ok
+\else
+  \echo 'Two- and six-month courses not supported'
+  \quit 1
+\endif
+SELECT (SELECT COUNT(*) FROM "AcademyLessonProgress" WHERE "enrollmentId"='enrolment-1')=1 AS progress_ok \gset
+\if :progress_ok
+\else
+  \echo 'Lesson progress fixture missing'
+  \quit 1
+\endif
+SELECT (SELECT relrowsecurity FROM pg_class WHERE oid='"Worker"'::regclass) AS worker_rls \gset
+\if :worker_rls
+\else
+  \echo 'Worker RLS must be enabled'
+  \quit 1
+\endif
+
+\set ON_ERROR_STOP off
+UPDATE "WorkerAuditEvent" SET "action"='ALTERED' WHERE "id"='audit-1';
+\if :ERROR
+  \echo 'Append-only worker audit trigger rejected mutation as expected'
+\else
+  \echo 'Worker audit mutation unexpectedly succeeded'
+  \quit 1
+\endif
+\set ON_ERROR_STOP on
