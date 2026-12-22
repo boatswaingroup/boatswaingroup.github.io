@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
 
 const html = await fs.readFile(new URL('../index.html', import.meta.url), 'utf8');
+const estateExperience = await fs.readFile(new URL('../assets/estate-experience.js', import.meta.url), 'utf8');
+assert.ok(html.includes('estateAvatarType') && html.includes('estateStartAtPlot'), 'The 3D estate must allow avatar selection and a selected-plot starting point');
+assert.ok(html.includes('estateFeedAnimal') && html.includes('estateWaterAnimal'), 'The 3D farm must expose animal care controls');
+assert.ok(estateExperience.includes('function chooseAnimal') && estateExperience.includes('function moveAvatar') && estateExperience.includes('updateAnimalCare'), 'The 3D experience must implement avatar navigation and animal interactions');
 const designer = await fs.readFile(new URL('../home-designer.html', import.meta.url), 'utf8');
 const farmWorld = await fs.readFile(new URL('../farm-world.html', import.meta.url), 'utf8');
 const academyPage = await fs.readFile(new URL('../academy.html', import.meta.url), 'utf8');
