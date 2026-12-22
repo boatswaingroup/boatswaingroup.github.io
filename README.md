@@ -13,7 +13,7 @@ A mobile-first Boatswain Group platform spanning Property World, Farm World, Hom
 - Administrator-only estate and plot inventory management endpoints.
 - Transactional 20-minute exact-plot reservations and customer plot picker; no payment is taken when a plot is held.
 - Initial payment-plan, instalment, provider-payment, provider-event idempotency and immutable-ledger database foundation.
-- Workforce directory, assignments, timesheets and append-only worker audit events in the local Node/Prisma API; administrator-only worker changes and independent timesheet approval.\n- Academy course authoring/publishing, two- and six-month programmes, private enrolments and lesson progress in the local Node/Prisma API.\n- GitHub Actions for API/database tests, static-site regression, Chromium browser smoke test and reference-site audit.
+- Construction & Quantity Surveying Studio with bungalow, duplex, hotel, retail/warehouse, office and mixed-use BOQ templates; user-entered rates, contingency, fees, VAT, local drafts and CSV/PDF export.\n- Workforce directory, assignments, timesheets and append-only worker audit events in the local Node/Prisma API; administrator-only worker changes and independent timesheet approval.\n- Academy course authoring/publishing, two- and six-month programmes, private enrolments and lesson progress in the local Node/Prisma API.\n- GitHub Actions for API/database tests, static-site regression, Chromium browser smoke test and reference-site audit.
 
 ## Important status
 
