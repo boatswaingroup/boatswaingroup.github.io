@@ -288,6 +288,37 @@ BEGIN
      OR NOT has_function_privilege('service_role','public.execute_customer_farm_trade(text,text,text,numeric,text,text)','EXECUTE') THEN
     RAISE EXCEPTION 'Customer trade RPC must only be callable by the trusted service role';
   END IF;
+
+  result := public.request_customer_farm_sale(
+    'farm-test-customer','farm-chicken',1,'farm-customer-sell-reject-key','farm-approved-chicken-quote'
+  );
+  request_id := result->>'requestId';
+  result := public.review_customer_farm_sale_request(
+    request_id,'farm-test-admin','REJECT','Inspection rejected: animal identity did not match the holding record'
+  );
+  IF result->>'status'<>'REJECTED' OR result->>'walletCredited'<>'false' THEN
+    RAISE EXCEPTION 'Rejected resale request must not credit the customer wallet';
+  END IF;
+  SELECT "onHandQuantity" INTO qty FROM public."FarmInventoryBalance" WHERE "code"='CHICKEN';
+  IF qty <> 22 THEN RAISE EXCEPTION 'Rejected resale must not add operational stock: %',qty; END IF;
+  SELECT "quantity" INTO owned FROM public."FarmCustomerHoldingBalance"
+    WHERE "customerId"='farm-test-customer' AND "assetId"='farm-chicken';
+  IF owned <> 1 THEN RAISE EXCEPTION 'Rejected resale must preserve customer ownership: %',owned; END IF;
+  SELECT sum(CASE WHEN "direction"='CREDIT' THEN "amountKobo" ELSE -"amountKobo" END)
+    INTO wallet FROM public."LedgerEntry" WHERE "customerId"='farm-test-customer';
+  IF wallet <> 990000 THEN RAISE EXCEPTION 'Rejected resale must not change wallet balance: %',wallet; END IF;
+
+  INSERT INTO public."FarmMarketQuote"
+    ("id","assetId","unitPriceKobo","currency","sourceName","sourceReference","observedAt","indicative")
+  VALUES ('farm-expired-chicken-quote','farm-chicken',10000,'NGN','Expired test source','TEST-EXPIRED-001',now()-interval '25 hours',false);
+  BEGIN
+    PERFORM public.request_customer_farm_sale(
+      'farm-test-customer','farm-chicken',1,'farm-customer-sell-expired-key','farm-expired-chicken-quote'
+    );
+    RAISE EXCEPTION 'Expired market quote unexpectedly accepted a resale request';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE 'No approved executable NGN price is available%' THEN RAISE; END IF;
+  END;
 END $farm_trade_sell$;
 
 DO $farm_customer_care$
