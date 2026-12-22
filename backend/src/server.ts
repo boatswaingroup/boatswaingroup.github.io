@@ -60,6 +60,13 @@ function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
   if (!req.user || req.user.role !== CustomerRole.ADMIN || req.user.accountStatus !== 'ACTIVE') return res.status(403).json({ error: 'An active administrator account is required' });
   next();
 }
+function requireActiveCustomer(req: AuthedRequest, res: Response, next: NextFunction) {
+  if (!req.user || req.user.role !== CustomerRole.CUSTOMER || req.user.accountStatus !== 'ACTIVE') {
+    return res.status(403).json({ error: 'Your Boatswain customer account must be approved and active before you can reserve plots, save cloud designs, or enrol in courses.' });
+  }
+  next();
+}
+
 function requireStaff(req: AuthedRequest, res: Response, next: NextFunction) {
   const staffRoles = new Set<CustomerRole>([CustomerRole.ADMIN, CustomerRole.SALES, CustomerRole.FINANCE]);
   if (!req.user || req.user.accountStatus !== 'ACTIVE' || !staffRoles.has(req.user.role)) {
@@ -460,7 +467,7 @@ app.get('/api/staff/enquiries', authenticate, requireStaff, asyncRoute(async (_r
   return res.json({ enquiries });
 }));
 
-app.post('/api/plots/:plotId/reservations', authenticate, asyncRoute(async (req, res) => {
+app.post('/api/plots/:plotId/reservations', authenticate, requireActiveCustomer, asyncRoute(async (req, res) => {
   const plotId = req.params.plotId;
   const now = new Date();
   let result: { id: string; plotId: string; status: ReservationStatus; expiresAt: Date } | null;
@@ -523,7 +530,7 @@ app.get('/api/me/design-projects', authenticate, asyncRoute(async (req, res) => 
   return res.json({ projects });
 }));
 
-app.post('/api/me/design-projects', authenticate, asyncRoute(async (req, res) => {
+app.post('/api/me/design-projects', authenticate, requireActiveCustomer, asyncRoute(async (req, res) => {
   const parsed = designProjectSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Invalid design project', details: parsed.error.flatten() });
   if (Array.isArray(parsed.data.document.assetRefs) && parsed.data.document.assetRefs.length) return res.status(400).json({ error: 'Upload project assets first, then save a new version that references them.' });
@@ -574,7 +581,7 @@ app.get('/api/me/design-projects/:projectId/assets', authenticate, asyncRoute(as
   const assets = await prisma.designAsset.findMany({ where: { projectId: project.id }, orderBy: { createdAt: 'desc' }, select: { id: true, fileName: true, mimeType: true, byteSize: true, checksum: true, createdAt: true } });
   return res.json({ assets });
 }));
-app.post('/api/me/design-projects/:projectId/assets', authenticate, designAssetUpload, asyncRoute(async (req, res) => {
+app.post('/api/me/design-projects/:projectId/assets', authenticate, requireActiveCustomer, designAssetUpload, asyncRoute(async (req, res) => {
   const project = await prisma.designProject.findFirst({ where: { id: req.params.projectId, customerId: req.user!.id }, select: { id: true } });
   if (!project) return res.status(404).json({ error: 'Design project not found' });
   if (!Buffer.isBuffer(req.body) || req.body.length < 12) return res.status(400).json({ error: 'Upload a valid binary GLB file.' });
@@ -597,13 +604,13 @@ app.get('/api/me/design-projects/:projectId/assets/:assetId/content', authentica
   res.setHeader('Content-Disposition', 'attachment; filename="' + safeAssetFileName(asset.fileName).replace(/"/g, '') + '"');
   return res.send(Buffer.from(asset.data));
 }));
-app.delete('/api/me/design-projects/:projectId/assets/:assetId', authenticate, asyncRoute(async (req, res) => {
+app.delete('/api/me/design-projects/:projectId/assets/:assetId', authenticate, requireActiveCustomer, asyncRoute(async (req, res) => {
   const deleted = await prisma.designAsset.deleteMany({ where: { id: req.params.assetId, projectId: req.params.projectId, project: { customerId: req.user!.id } } });
   if (!deleted.count) return res.status(404).json({ error: 'Design asset not found' });
   return res.json({ ok: true });
 }));
 
-app.put('/api/me/design-projects/:projectId', authenticate, asyncRoute(async (req, res) => {
+app.put('/api/me/design-projects/:projectId', authenticate, requireActiveCustomer, asyncRoute(async (req, res) => {
   const parsed = designProjectSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Invalid design project update', details: parsed.error.flatten() });
   if (!(await validateDesignLocation(parsed.data.estateId, parsed.data.plotId))) {
@@ -634,7 +641,7 @@ app.put('/api/me/design-projects/:projectId', authenticate, asyncRoute(async (re
   return res.json(saved);
 }));
 
-app.post('/api/me/design-projects/:projectId/estimates', authenticate, asyncRoute(async (req, res) => {
+app.post('/api/me/design-projects/:projectId/estimates', authenticate, requireActiveCustomer, asyncRoute(async (req, res) => {
   const parsed = constructionEstimateSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Invalid estimate assumptions', details: parsed.error.flatten() });
   const project = await prisma.designProject.findFirst({ where: { id: req.params.projectId, customerId: req.user!.id }, select: { id: true } });
@@ -910,7 +917,7 @@ app.get('/api/me/academy/enrollments', authenticate, asyncRoute(async (req, res)
   })) });
 }));
 
-app.post('/api/me/academy/enrollments', authenticate, asyncRoute(async (req, res) => {
+app.post('/api/me/academy/enrollments', authenticate, requireActiveCustomer, asyncRoute(async (req, res) => {
   const parsed = z.object({ courseId: z.string().min(1) }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'A course ID is required' });
   const course = await prisma.academyCourse.findFirst({ where: { id: parsed.data.courseId, status: 'PUBLISHED' } });
@@ -924,7 +931,7 @@ app.post('/api/me/academy/enrollments', authenticate, asyncRoute(async (req, res
   return res.status(200).json({ enrollment });
 }));
 
-app.post('/api/me/academy/enrollments/:enrollmentId/lessons/:lessonId/complete', authenticate, asyncRoute(async (req, res) => {
+app.post('/api/me/academy/enrollments/:enrollmentId/lessons/:lessonId/complete', authenticate, requireActiveCustomer, asyncRoute(async (req, res) => {
   const enrollment = await prisma.academyEnrollment.findFirst({ where: { id: req.params.enrollmentId, customerId: req.user!.id, status: { not: 'WITHDRAWN' } }, include: { course: { include: { lessons: { select: { id: true } } } } } });
   if (!enrollment) return res.status(404).json({ error: 'Course enrolment not found' });
   if (!enrollment.course.lessons.some(lesson => lesson.id === req.params.lessonId)) return res.status(404).json({ error: 'Lesson does not belong to this course' });
