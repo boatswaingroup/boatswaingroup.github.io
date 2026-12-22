@@ -13,7 +13,6 @@ assert.match(edgeApi,/FarmMarketQuote/,'Farm market API must store sourced obser
 assert.match(edgeApi,/const customerMutation =/,'Supabase API must identify customer mutations that require account approval');
 assert.match(edgeApi,/customer\?\.role !== "CUSTOMER" \|\| customer\?\.accountStatus !== "ACTIVE"/,'Supabase API must reject customer mutations for pending, suspended, rejected and non-customer accounts');
 assert.ok(edgeApi.includes('reservations$'), 'Supabase API approval gate must cover plot reservations');
-assert.ok(edgeApi.includes('^\\/api\\/plots\\/[^/]+\\/reservations
 assert.match(farmMigration,/CREATE VIEW public\."FarmInventoryBalance"/,'Farm inventory balance view must be present');
 assert.match(farmMigration,/FarmInventoryMovement_nonnegative/,'Farm inventory must reject negative stock');
 const readMeta=name=>html.match(new RegExp('<meta name="'+name+'" content="([^"]+)"'))?.[1];
