@@ -20,6 +20,7 @@ try {
   if (!(await page.locator('#estate-experience').count())) throw new Error('Interactive estate experience landing section is missing');
   if (!(await page.locator('#estate3dCanvas').count())) throw new Error('3D estate scene mount is missing');
   if (!(await page.locator('#estateStage').count())) throw new Error('Estate development timeline control is missing');
+  if (!(await page.locator('#estateDesignHome').isDisabled())) throw new Error('Home design handoff must wait until a plot is selected');
   if (!(await page.locator('#estateVrButton').count())) throw new Error('VR entry point is missing');
   if (await page.locator('#farmMarketAssets .market-asset').count() !== 4) throw new Error('Expected four farm market demo assets');
   if (!(await page.locator('#marketMessage').count())) throw new Error('Paper market order status is missing');
