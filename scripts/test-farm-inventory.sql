@@ -83,7 +83,7 @@ VALUES ('farm-care-cost-1','farm-care-1',current_date,'Feed allocation',23,12500
 INSERT INTO public."FarmWorldInteraction"
  ("id","customerId","animalReference","animalType","actionType","worldArea","details")
 VALUES ('farm-world-test-1','farm-test-customer','cow-1','COW','FEED','LIVESTOCK','{"source":"estate-3d"}'::jsonb);
-DO $
+DO $farmworld$
 BEGIN
   IF (SELECT count(*) FROM public."FarmWorldInteraction"
       WHERE "customerId"='farm-test-customer' AND "animalReference"='cow-1' AND "actionType"='FEED') <> 1 THEN
@@ -100,6 +100,6 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN
     IF SQLERRM NOT LIKE 'Farm world interaction history is append-only%' THEN RAISE; END IF;
   END;
-END $;
+END $farmworld$;
 
 SELECT 'Farm inventory and 3D world interaction integration checks passed' AS result;
