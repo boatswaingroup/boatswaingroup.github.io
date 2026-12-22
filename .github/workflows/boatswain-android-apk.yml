@@ -103,6 +103,7 @@ jobs:
         working-directory: android
         run: |
           npm run build:web
+          test -s capacitor.config.json
           test -s www/assets/estate-experience.js
           test -s www/home-designer.html
           test -s www/farm-world.html
