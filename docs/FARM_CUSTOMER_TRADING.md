@@ -16,7 +16,7 @@ The received farm inventory ledger is the sole source of saleable stock. Custome
 ## Customer resale
 
 1. A customer can request sale only against their net owned quantity, less quantities already pending inspection.
-2. The request reserves the requested portion of the holding for competing sale requests. It does not add stock and does not credit the wallet.
+2. The request reserves the requested portion of the holding for competing sale requests for up to 24 hours. It does not add stock and does not credit the wallet. Expired requests release the reserved quantity and cannot be accepted at the old price.
 3. Boatswain staff must physically inspect the livestock and record a reasoned ACCEPT or REJECT decision.
 4. Acceptance is allowed only while the original approved price remains valid. The database then atomically reduces customer ownership, adds the accepted animals to operational inventory, credits the NGN wallet and writes an immutable sale/trade record.
 5. Rejection releases the reservation and creates no inventory or wallet movement.
