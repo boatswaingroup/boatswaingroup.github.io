@@ -96,7 +96,7 @@ describe('Boatswain Property API', () => {
     expect(selfReview.status).toBe(403);
     const reviewer = await prisma.customer.create({ data: {
       fullName: 'Boatswain Independent Reviewer', email: suffix + '-reviewer@example.test', phone: '+2348030000002',
-      passwordHash: await bcrypt.hash(password, 12), role: CustomerRole.ADMIN
+      passwordHash: await bcrypt.hash(password, 12), role: CustomerRole.ADMIN, accountStatus: 'ACTIVE'
     }});
     const reviewerSession = await prisma.session.create({ data: { customerId: reviewer.id, expiresAt: new Date(Date.now() + 60 * 60 * 1000) } });
     const reviewerToken = jwt.sign({ sid: reviewerSession.id }, process.env.JWT_SECRET!, { subject: reviewer.id, expiresIn: '1h', issuer: 'boatswain-property-api', audience: 'boatswain-web' });
