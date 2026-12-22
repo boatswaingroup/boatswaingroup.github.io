@@ -6,6 +6,8 @@ The Android app is a Capacitor wrapper around the public Boatswain Group website
 
 The repository workflow `.github/workflows/boatswain-android-apk.yml` builds a debug APK on pushes to `main` that touch the website or this directory, and can also be run manually from GitHub Actions.
 
+The workflow uses the committed `android/package-lock.json` with `npm ci` and runs a high-severity npm security audit before packaging. The shared backend and Android lockfiles are refreshed by `.github/workflows/dependency-lockfiles.yml` when their package manifests change.
+
 The workflow:
 1. Copies `index.html`, `home-designer.html`, `farm-world.html`, `academy.html`, `workforce.html`, `construction-studio.html`, `property-income.html`, the complete `assets/` directory, `docs/` and `vendor/` into the Capacitor web directory.
 2. Generates the native Android project with Capacitor.
