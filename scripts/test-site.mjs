@@ -9,6 +9,8 @@ const academyPage = await fs.readFile(new URL('../academy.html', import.meta.url
 const workforcePage = await fs.readFile(new URL('../workforce.html', import.meta.url), 'utf8');
 const constructionPage = await fs.readFile(new URL('../construction-studio.html', import.meta.url), 'utf8');
 const constructionScript = await fs.readFile(new URL('../assets/construction-studio.js', import.meta.url), 'utf8');
+const incomePage = await fs.readFile(new URL('../property-income.html', import.meta.url), 'utf8');
+const incomeScript = await fs.readFile(new URL('../assets/property-income-planner.js', import.meta.url), 'utf8');
 const workforceMigration = await fs.readFile(new URL('../supabase/migrations/20261222110000_boatswain_workforce_academy.sql', import.meta.url), 'utf8');
 const walletMigration = await fs.readFile(new URL('../supabase/migrations/20261221120000_boatswain_full_ledger_wallet_balance.sql', import.meta.url), 'utf8');
 const financeMigration = await fs.readFile(new URL('../supabase/migrations/20261221130000_boatswain_finance_funding_reviews.sql', import.meta.url), 'utf8');
@@ -42,6 +44,8 @@ assert.ok(academyPage.includes('courseCatalog') && academyPage.includes('courseF
 assert.ok(workforcePage.includes('workerForm') && workforcePage.includes('timesheets'), 'Workforce portal must include worker records and timesheet UI');
 assert.ok(constructionPage.includes('boqRows') && constructionPage.includes('buildingType'), 'Construction Studio must include templates and BOQ editor');
 assert.ok(constructionScript.includes('loadTemplate') && constructionScript.includes('grandTotal'), 'Construction Studio must calculate an editable estimate');
+assert.ok(incomePage.includes('rentalForm') && incomePage.includes('retirementForm'), 'Property Income page must include rental and retirement scenarios');
+assert.ok(incomeScript.includes('breakEven') && incomeScript.includes('future'), 'Property Income planner must calculate rental and retirement scenarios');
 
 assert.ok(financeApi.includes('Number.isSafeInteger(requestedOffset)'), 'Finance funding pagination must reject invalid offsets');
 assert.ok(financeApi.includes('Wallet balances change only after trusted provider verification'), 'Finance review responses must explain the provider verification boundary');
