@@ -735,7 +735,7 @@ Deno.serve(async (req: Request) => {
     if(req.method==="POST"&&path==="/api/staff/farm/care-plans"){
       const body=await readJson(req),months=Number(body?.months),quantity=Number(body?.plannedQuantity);
       if(!body||typeof body.assetId!=="string"||!validId(body.assetId)||typeof body.title!=="string"||body.title.trim().length<3||body.title.length>160||
-        typeof body.startDate!=="string"||!/^\\d{4}-\\d{2}-\\d{2}$/.test(body.startDate)||![2,4,6,12].includes(months)||
+        typeof body.startDate!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(body.startDate)||![2,4,6,12].includes(months)||
         !Number.isFinite(quantity)||quantity<=0||quantity>1000000000||!Array.isArray(body.costItems)||body.costItems.length<1||body.costItems.length>50)
         return fail("Provide a valid farm asset, title, start date, 2/4/6/12-month period, planned quantity and 1–50 cost lines",400,origin);
       const costItems=[];
