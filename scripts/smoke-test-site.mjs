@@ -231,6 +231,21 @@ try {
   await designerPage.keyboard.press('w');
   await designerPage.locator('#walkModeBtn').click();
   await designerPage.close();
+  const farmPage = await browser.newPage();
+  await farmPage.goto(pathToFileURL(path.resolve('farm-world.html')).href);
+  if (!(await farmPage.locator('#livestock-care-planner').count())) throw new Error('Four-month livestock care planner is missing');
+  await farmPage.locator('#careLabour').fill('5000');
+  await farmPage.locator('#careMaintenance').fill('2000');
+  const cattleRow = farmPage.locator('[data-care-animal="cattle"]');
+  await cattleRow.locator('[data-care="feed"]').fill('100');
+  await cattleRow.locator('[data-care="vet"]').fill('1000');
+  await cattleRow.locator('[data-care="service"]').fill('200');
+  if (!(await cattleRow.locator('[data-care-subtotal]').innerText()).includes('55,200')) throw new Error('Livestock care line-item calculation is incorrect');
+  if (!(await farmPage.locator('#careGrandTotal').innerText()).includes('83,200')) throw new Error('Four-month farm operations total is incorrect');
+  await farmPage.locator('#careSave').click();
+  await farmPage.reload();
+  if (!(await farmPage.locator('#careSaveStatus').innerText()).includes('restored')) throw new Error('Livestock care planning draft did not restore from local storage');
+  await farmPage.close();
   console.log('Browser smoke test passed: catalogue, property detail, payment planner, customer statement, account recovery, measured room areas, stair placement and Home Designer walkthrough.');
 } finally {
   await browser.close();
