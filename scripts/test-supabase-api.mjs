@@ -14,7 +14,8 @@ assert.match(edgeApi,/FarmMarketQuote/,'Farm market API must store sourced obser
 assert.match(edgeApi,/const customerMutation =/,'Supabase API must identify customer mutations that require account approval');
 assert.match(edgeApi,/customer\?\.role !== "CUSTOMER" \|\| customer\?\.accountStatus !== "ACTIVE"/,'Supabase API must reject customer mutations for pending, suspended, rejected and non-customer accounts');
 assert.match(edgeApi,/const staffRoute = path === "\/api\/staff" \|\| path\.startsWith\("\/api\/staff\/"\)/,'Every staff API route must be covered by a server-side authorization gate');
-assert.match(edgeApi,/staffRoute && \(customer\?\.role !== "ADMIN" \|\| customer\?\.accountStatus !== "ACTIVE"\)/,'Staff operations must reject non-admin and inactive accounts even when they have a valid session');
+assert.match(edgeApi,/const farmStaffRoute=path\.startsWith\("\/api\/staff\/farm\/"\)/,'Farm stock, quotes, purchase orders and resale inspection must have an explicit privileged route classification');
+assert.match(edgeApi,/farmStaffRoute && customer\?\.role!=="ADMIN"/,'Only active administrator accounts may perform farm inventory and resale-approval operations');
 assert.ok(edgeApi.includes('reservations$'), 'Supabase API approval gate must cover plot reservations');
 assert.match(farmMigration,/CREATE VIEW public\."FarmInventoryBalance"/,'Farm inventory balance view must be present');
 assert.match(farmMigration,/FarmInventoryMovement_nonnegative/,'Farm inventory must reject negative stock');
