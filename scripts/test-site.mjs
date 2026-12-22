@@ -32,7 +32,7 @@ assert.ok(financeMigration.includes('get_finance_funding_summary'), 'Finance sum
 assert.ok(!financeMigration.includes('INSERT INTO public."LedgerEntry"'), 'Finance review migration must never create wallet ledger credits');
 assert.ok(financeApi.includes('customer?.role==="FINANCE"&&(financeStaffRoute||staffEnquiryRoute||workforceRoute||academyStaffRoute)'), 'Finance role must be explicitly scoped to finance routes and the shared enquiry inbox');
 assert.ok(financeApi.includes('ledgerChanged:false'), 'Finance review endpoint must explicitly avoid changing wallet balances');
-assert.ok(workforceMigration.includes('WorkerAuditEvent_immutable'), 'Worker audit history must be append-only');
+assert.ok(workforceMigration.includes('worker_audit_immutable'), 'Worker audit history must be append-only');
 assert.ok(workforceMigration.includes('ENABLE ROW LEVEL SECURITY'), 'Workforce and Academy tables must have RLS enabled');
 assert.ok(financeApi.includes('path === "/api/staff/workers"'), 'Supabase API must expose the workforce directory');
 assert.ok(financeApi.includes('path==="/api/academy/courses"'), 'Supabase API must expose the Academy catalogue');
