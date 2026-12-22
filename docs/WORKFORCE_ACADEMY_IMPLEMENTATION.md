@@ -33,18 +33,18 @@ Approved timesheets are payroll inputs only. They do not calculate statutory ded
 
 | Route | Access | Purpose |
 |---|---|---|
-| `GET /api/staff/workers` | Staff | Filtered worker directory |
+| `GET /api/staff/workers` | Admin/Finance | Filtered worker directory |
 | `POST /api/staff/workers` | Admin | Create worker |
 | `PATCH /api/staff/workers/:workerId/status` | Admin | Change worker status |
-| `GET /api/staff/workers/:workerId/audit` | Staff | Read append-only worker audit |
+| `GET /api/staff/workers/:workerId/audit` | Admin/Finance | Read append-only worker audit |
 | `POST /api/staff/workers/:workerId/assignments` | Admin | Assign work |
-| `GET /api/staff/assignments` | Staff | List assignments |
-| `POST /api/staff/workers/:workerId/timesheets` | Staff | Submit hours |
-| `GET /api/staff/timesheets` | Staff | Review queue |
+| `GET /api/staff/assignments` | Admin/Finance | List assignments |
+| `POST /api/staff/workers/:workerId/timesheets` | Admin/Finance | Submit hours |
+| `GET /api/staff/timesheets` | Admin/Finance | Review queue |
 | `PATCH /api/staff/timesheets/:timesheetId/review` | Admin | Approve/reject with maker-checker |
 | `GET /api/academy/courses` | Public | Published course catalogue |
 | `GET /api/academy/courses/:slug` | Public | Published course content |
-| `GET /api/staff/academy/courses` | Staff | Course administration list |
+| `GET /api/staff/academy/courses` | Admin/Finance | Course administration list |
 | `POST /api/staff/academy/courses` | Admin | Create course and lessons |
 | `PATCH /api/staff/academy/courses/:courseId/status` | Admin | Publish/archive course |
 | `GET /api/me/academy/enrollments` | Customer | Private learning record |
