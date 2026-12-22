@@ -53,7 +53,7 @@ Approved timesheets are payroll inputs only. They do not calculate statutory ded
 
 ## Deployment boundary
 
-The new workforce and LMS APIs are currently implemented in the local Node/Prisma backend. The public GitHub Pages site is static and the currently deployed Supabase Edge Function does not yet expose these new routes or their corresponding Supabase tables/RLS policies. Therefore the two portal pages explicitly report that the service is not deployed when opened on the public site; they do not pretend local records are cloud records. Before production use, port these schemas, access policies, audit controls and endpoints to the approved Supabase backend (or deploy the Node API on an approved host and configure CORS/TLS). This work does not change Render.
+The workforce and LMS APIs are implemented in the local Node/Prisma backend, and cloud parity is now authored in `supabase/migrations/20261222110000_boatswain_workforce_academy.sql` plus `supabase/functions/boatswain-api/index.ts`. The cloud schema and Edge Function changes are in the development branch but have not been applied or deployed to the live Supabase project. The portals use the Node API on localhost and the Supabase Edge API on the public site; the public workflow will only become operational after the migration is applied and the updated Edge Function is deployed and tested. This work does not change Render.
 
 ## Required operational approvals
 
