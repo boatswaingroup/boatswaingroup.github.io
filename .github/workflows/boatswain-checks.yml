@@ -45,9 +45,13 @@ jobs:
           test -s android/www/index.html
           test -s android/www/home-designer.html
           test -s android/www/farm-world.html
+          test -s android/www/academy.html
+          test -s android/www/workforce.html
           node --check assets/estate-experience.js
           node --check assets/farm-market.js
           node --check assets/livestock-care-planner.js
+          node --check assets/academy-portal.js
+          node --check assets/workforce-portal.js
           node scripts/test-site.mjs
           node scripts/test-supabase-api.mjs
       - name: Set up Deno for Supabase Edge Function checks
