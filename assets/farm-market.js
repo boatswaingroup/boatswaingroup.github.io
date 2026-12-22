@@ -126,7 +126,7 @@
     const quantity=document.createElement('input');quantity.type='number';quantity.min='0.001';quantity.step='0.001';quantity.value='1';quantity.required=true;quantity.setAttribute('aria-label','Livestock quantity for care plan');
     const start=document.createElement('input');start.type='date';start.required=true;start.value=new Date().toISOString().slice(0,10);
     const costs=[];
-    for(const [description,label] of [['Feed','Feed monthly cost (NGN)'],['Veterinary','Veterinary monthly cost (NGN)'],['Labour and service','Labour and service monthly cost (NGN)'],['Maintenance','Maintenance monthly cost (NGN)']]){
+    for(const [description,label] of [['Feed','Feed per animal monthly cost (NGN)'],['Veterinary','Veterinary per animal monthly cost (NGN)'],['Labour and service','Labour and service per animal monthly cost (NGN)'],['Maintenance','Maintenance per animal monthly cost (NGN)']]){
       const field=document.createElement('input');field.type='number';field.min='0';field.step='0.01';field.value='0';field.setAttribute('aria-label',label);costs.push({description,field});
     }
     const save=el('button','btn','Save four-month care plan');save.type='submit';
@@ -135,7 +135,8 @@
     form.addEventListener('submit',async event=>{
       event.preventDefault();save.disabled=true;status.textContent='Saving care plan…';
       try{
-        const costItems=costs.map(x=>({description:x.description,quantity:1,unitCostKobo:Math.round(Number(x.field.value)*100)}));
+        const careQuantity=Number(quantity.value);
+        const costItems=costs.map(x=>({description:x.description,quantity:careQuantity,unitCostKobo:Math.round(Number(x.field.value)*100)}));
         const response=await fetch(api()+'/api/me/farm/care-plans',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token()},body:JSON.stringify({assetId:assetSelect.value,title:'Four-month livestock care plan',startDate:start.value,plannedQuantity:Number(quantity.value),costItems})});
         const result=await response.json();if(!response.ok)throw new Error(result.error||'Care plan could not be saved');
         status.textContent=result.message||'Care plan saved.';await loadCustomerFarmMarket();
