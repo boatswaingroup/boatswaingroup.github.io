@@ -119,21 +119,22 @@ if (mount) {
   const pond=new THREE.Mesh(new THREE.CircleGeometry(2.2,32),new THREE.MeshStandardMaterial({color:'#6daeb5',roughness:.25,metalness:.12}));
   pond.rotation.x=-Math.PI/2;pond.position.set(6,.02,6);farm.add(pond);
   const animalMat=new THREE.MeshStandardMaterial({color:'#f0e8d8'});
+  const animalTargets=[];
   for(let i=0;i<4;i++){
-    const body=new THREE.Mesh(new THREE.BoxGeometry(.9,.55,.48),animalMat);body.position.set(7+i*1.25,.5,-5);farm.add(body);
+    const body=new THREE.Mesh(new THREE.BoxGeometry(.9,.55,.48),animalMat.clone());body.position.set(7+i*1.25,.5,-5);body.userData={kind:'animal',animalType:'cattle',label:'Cattle '+(i+1),feedings:0,watering:0,baseScaleY:1};farm.add(body);animalTargets.push(body);
     const head=new THREE.Mesh(new THREE.SphereGeometry(.24,8,6),animalMat);head.position.set(7.48+i*1.25,.72,-5);farm.add(head);
   }
   // Proposed starting farm stock from the project brief: 20 chickens and 3 horses.
   const chickenMat=new THREE.MeshStandardMaterial({color:'#fff7df'});
   for(let i=0;i<20;i++){
     const x=(i%5)*.58+0.2,z=Math.floor(i/5)*.62+1.0;
-    const body=new THREE.Mesh(new THREE.SphereGeometry(.19,7,6),chickenMat);body.scale.set(1.15,.8,1);body.position.set(x,.24,z);farm.add(body);
+    const body=new THREE.Mesh(new THREE.SphereGeometry(.19,7,6),chickenMat.clone());body.scale.set(1.15,.8,1);body.position.set(x,.24,z);body.userData={kind:'animal',animalType:'chicken',label:'Chicken '+(i+1),feedings:0,watering:0,baseScaleY:.8};farm.add(body);animalTargets.push(body);
     const beak=new THREE.Mesh(new THREE.ConeGeometry(.055,.16,5),new THREE.MeshStandardMaterial({color:'#d88a37'}));beak.rotation.z=-Math.PI/2;beak.position.set(x+.19,.28,z);farm.add(beak);
   }
   const horseMat=new THREE.MeshStandardMaterial({color:'#8b5b3c'});
   for(let i=0;i<3;i++){
     const x=10.2+(i%2)*1.3,z=1.3+Math.floor(i/2)*1.25;
-    const body=new THREE.Mesh(new THREE.BoxGeometry(1.05,.78,.48),horseMat);body.position.set(x,.65,z);farm.add(body);
+    const body=new THREE.Mesh(new THREE.BoxGeometry(1.05,.78,.48),horseMat.clone());body.position.set(x,.65,z);body.userData={kind:'animal',animalType:'horse',label:'Horse '+(i+1),feedings:0,watering:0,baseScaleY:1};farm.add(body);animalTargets.push(body);
     const head=new THREE.Mesh(new THREE.BoxGeometry(.3,.62,.32),horseMat);head.position.set(x+.48,.92,z-.04);farm.add(head);
     for(const legX of [-.32,.32])for(const legZ of [-.14,.14]){
       const leg=new THREE.Mesh(new THREE.CylinderGeometry(.055,.07,.62,6),horseMat);leg.position.set(x+legX,.31,z+legZ);farm.add(leg);
@@ -144,18 +145,90 @@ if (mount) {
   for(let i=0;i<100;i++){
     const angle=(i%10)/10*Math.PI*2 + Math.floor(i/10)*.11;
     const radius=.35+(Math.floor(i/10)%5)*.31;
-    const fish=new THREE.Mesh(new THREE.SphereGeometry(.12,6,5),fishMat);
-    fish.scale.set(1.7,.55,.8);fish.position.set(6+Math.cos(angle)*radius,.12,6+Math.sin(angle)*radius);farm.add(fish);
+    const fish=new THREE.Mesh(new THREE.SphereGeometry(.12,6,5),fishMat.clone());
+    fish.scale.set(1.7,.55,.8);fish.position.set(6+Math.cos(angle)*radius,.12,6+Math.sin(angle)*radius);fish.userData={kind:'animal',animalType:'fish',label:'Fish '+(i+1),feedings:0,watering:0,baseScaleY:.55};farm.add(fish);animalTargets.push(fish);
   }
 
+
+  // A selectable low-poly visitor avatar provides a visible starting point and
+  // keyboard/touch navigation through the conceptual estate and farm.
+  const avatar=new THREE.Group();
+  const avatarSkin=new THREE.MeshStandardMaterial({color:'#bd8b68'});
+  const avatarBody=new THREE.Mesh(new THREE.BoxGeometry(.62,1.05,.38),new THREE.MeshStandardMaterial({color:'#39734d'}));
+  avatarBody.position.y=1.02;avatar.add(avatarBody);
+  const avatarHead=new THREE.Mesh(new THREE.SphereGeometry(.27,12,10),avatarSkin);avatarHead.position.y=1.72;avatar.add(avatarHead);
+  const avatarLegs=[];
+  for(const side of [-1,1]){
+    const leg=new THREE.Mesh(new THREE.CylinderGeometry(.105,.12,.72,8),new THREE.MeshStandardMaterial({color:'#344b43'}));leg.position.set(side*.17,.38,0);avatar.add(leg);avatarLegs.push(leg);
+    const arm=new THREE.Mesh(new THREE.CylinderGeometry(.075,.09,.72,8),avatarSkin);arm.position.set(side*.39,1.05,0);arm.rotation.z=side*.16;avatar.add(arm);
+  }
+  const avatarHat=new THREE.Mesh(new THREE.CylinderGeometry(.32,.3,.12,12),new THREE.MeshStandardMaterial({color:'#c9a35b'}));avatarHat.position.y=2.0;avatar.add(avatarHat);
+  avatar.position.set(0,0,2);avatar.name='Boatswain visitor avatar';scene.add(avatar);
+  function applyAvatarStyle(){
+    const role=document.querySelector('#estateAvatarType')?.value||'visitor';
+    const colour=document.querySelector('#estateAvatarColor')?.value||'green';
+    const colours={green:'#39734d',blue:'#315b89',gold:'#b58a32',burgundy:'#7b3545'};
+    avatarBody.material.color.set(colours[colour]||colours.green);
+    avatarHat.visible=role==='farmer'||role==='builder';
+    avatarHat.material.color.set(role==='builder'?'#e3b53d':'#c9a35b');
+    avatar.name=role==='farmer'?'Boatswain farm operator':role==='builder'?'Boatswain construction worker':'Boatswain property visitor';
+  }
+  function moveAvatar(dx,dz){
+    const length=Math.hypot(dx,dz)||1;
+    avatar.position.x=Math.max(-29,Math.min(29,avatar.position.x+dx/length*1.15));
+    avatar.position.z=Math.max(-23,Math.min(23,avatar.position.z+dz/length*1.15));
+    avatar.rotation.y=Math.atan2(dx,dz);
+    const status=document.querySelector('#estateInteractionStatus');
+    if(status)status.textContent='You moved through the concept site. Select a plot or an animal to interact. This is a local demonstration, not a recorded staff activity.';
+  }
+  const moveVectors={forward:[0,-1],back:[0,1],left:[-1,0],right:[1,0]};
+  document.querySelectorAll('[data-estate-move]').forEach(button=>button.addEventListener('click',()=>{
+    const vector=moveVectors[button.dataset.estateMove];if(vector)moveAvatar(vector[0],vector[1]);
+  }));
+  window.addEventListener('keydown',event=>{
+    if(event.target instanceof HTMLElement&&['INPUT','SELECT','TEXTAREA','BUTTON'].includes(event.target.tagName))return;
+    const key=event.key.toLowerCase(),vector=({w:[0,-1],arrowup:[0,-1],s:[0,1],arrowdown:[0,1],a:[-1,0],arrowleft:[-1,0],d:[1,0],arrowright:[1,0]})[key];
+    if(vector){event.preventDefault();moveAvatar(vector[0],vector[1]);}
+  });
+  document.querySelector('#estateAvatarType')?.addEventListener('change',applyAvatarStyle);
+  document.querySelector('#estateAvatarColor')?.addEventListener('change',applyAvatarStyle);
+  applyAvatarStyle();
+
   const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
-  let selected=null, stage=0, dragging=false, dragMoved=false, lastX=0, lastY=0, orbit=0, tilt=.62, distance=34;
+  let selected=null,selectedAnimal=null,stage=0,dragging=false,dragMoved=false,lastX=0,lastY=0,orbit=0,tilt=.62,distance=34;
   const detail=document.querySelector('#estatePlotSelection');
   function choose(mesh){
     if(selected)selected.material.color.set(selected.userData.status==='reserved'?colors.reserved:colors.available);
     selected=mesh;selected.material.color.set(colors.selected);
-    if(detail)detail.textContent=`${mesh.userData.code} · ${mesh.userData.status==='reserved'?'Reserved in this demonstration':'Available in this demonstration'} · Select a verified plot in the inventory below to make a real reservation.`;
+    selectedAnimal=null;
+    const feed=document.querySelector('#estateFeedAnimal'),water=document.querySelector('#estateWaterAnimal'),start=document.querySelector('#estateStartAtPlot');
+    if(feed)feed.disabled=true;if(water)water.disabled=true;if(start)start.disabled=false;
+    if(detail)detail.textContent=`${mesh.userData.code} · ${mesh.userData.status==='reserved'?'Reserved in this demonstration':'Available in this demonstration'} · Use “Start at selected plot” to move your avatar here. Confirm a real plot only through the verified inventory.`;
+    const status=document.querySelector('#estateInteractionStatus');if(status)status.textContent='Plot '+mesh.userData.code+' selected. Start your avatar at this plot, then walk to the farm.';
   }
+  function chooseAnimal(animal){
+    selectedAnimal=animal;
+    const feed=document.querySelector('#estateFeedAnimal'),water=document.querySelector('#estateWaterAnimal');
+    if(feed)feed.disabled=false;if(water)water.disabled=false;
+    const status=document.querySelector('#estateInteractionStatus');
+    if(status)status.textContent=animal.userData.label+' selected · Demonstration feedings: '+animal.userData.feedings+' · Waterings: '+animal.userData.watering+'.';
+    if(detail)detail.textContent=animal.userData.label+' · '+animal.userData.animalType+' · A demonstration animal marker. Feeding and watering do not change live inventory or incur a charge.';
+  }
+  function updateAnimalCare(action){
+    if(!selectedAnimal)return;
+    if(action==='feed')selectedAnimal.userData.feedings+=1;
+    if(action==='water')selectedAnimal.userData.watering+=1;
+    selectedAnimal.scale.y=selectedAnimal.userData.baseScaleY*(1+Math.min(selectedAnimal.userData.feedings,3)*.025);
+    const status=document.querySelector('#estateInteractionStatus');
+    if(status)status.textContent=selectedAnimal.userData.label+' · Feedings: '+selectedAnimal.userData.feedings+' · Waterings: '+selectedAnimal.userData.watering+'. Demo interaction only; no real stock, health record or wallet was changed.';
+  }
+  document.querySelector('#estateFeedAnimal')?.addEventListener('click',()=>updateAnimalCare('feed'));
+  document.querySelector('#estateWaterAnimal')?.addEventListener('click',()=>updateAnimalCare('water'));
+  document.querySelector('#estateStartAtPlot')?.addEventListener('click',()=>{
+    if(!selected)return;
+    avatar.position.set(selected.position.x+1.25,0,selected.position.z+1.1);
+    const status=document.querySelector('#estateInteractionStatus');if(status)status.textContent='Avatar started at '+selected.userData.code+'. Use the walk controls or W/A/S/D to explore the site and farm.';
+  });
   renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;dragMoved=false;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture?.(e.pointerId);});
   const endDrag=()=>{dragging=false;};
   renderer.domElement.addEventListener('pointerup',endDrag);
@@ -171,7 +244,10 @@ if (mount) {
   renderer.domElement.addEventListener('click',e=>{
     if(dragMoved){dragMoved=false;return;}
     const rect=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-rect.left)/rect.width)*2-1;pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
-    raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObjects(plots)[0];if(hit)choose(hit.object);
+    raycaster.setFromCamera(pointer,camera);
+    const hit=raycaster.intersectObjects([...plots,...animalTargets],false)[0];
+    if(hit?.object?.userData?.kind==='animal')chooseAnimal(hit.object);
+    else if(hit&&plots.includes(hit.object))choose(hit.object);
   });
   const stageNames=['Natural site','Roads & infrastructure','Estate plots','Homes & community'];
   function setStage(value){
@@ -193,8 +269,9 @@ if (mount) {
   renderer.setAnimationLoop(()=>{
     const target=new THREE.Vector3(0,0,0);
     if(!renderer.xr.isPresenting){
-      camera.position.set(Math.sin(orbit)*Math.cos(tilt)*distance,Math.sin(tilt)*distance,Math.cos(orbit)*Math.cos(tilt)*distance);
-      camera.lookAt(target);
+      const follow=new THREE.Vector3(avatar.position.x,0.7,avatar.position.z);
+      camera.position.set(follow.x+Math.sin(orbit)*Math.cos(tilt)*distance,follow.y+Math.sin(tilt)*distance,follow.z+Math.cos(orbit)*Math.cos(tilt)*distance);
+      camera.lookAt(follow);
     }
     renderer.render(scene,camera);
   });
