@@ -241,21 +241,42 @@ BEGIN
 END $farm_trade_buy$;
 
 DO $farm_trade_sell$
-DECLARE result jsonb; qty numeric; wallet numeric; owned numeric;
+DECLARE result jsonb; qty numeric; wallet numeric; owned numeric; request_id text;
 BEGIN
-  result := public.execute_customer_farm_trade(
-    'farm-test-customer','farm-chicken','SELL',2,'farm-customer-sell-key-002'
+  result := public.request_customer_farm_sale(
+    'farm-test-customer','farm-chicken',2,'farm-customer-sell-key-002'
   );
+  request_id := result->>'requestId';
+  IF result->>'status'<>'PENDING_INSPECTION' THEN RAISE EXCEPTION 'Customer resale must start pending inspection'; END IF;
   SELECT "onHandQuantity" INTO qty FROM public."FarmInventoryBalance" WHERE "code"='CHICKEN';
-  IF qty <> 22 THEN RAISE EXCEPTION 'Customer resale did not return accepted livestock to operational stock: %',qty; END IF;
-  SELECT "quantity" INTO owned FROM public."FarmCustomerHoldingBalance"
-    WHERE "customerId"='farm-test-customer' AND "assetId"='farm-chicken';
-  IF owned <> 1 THEN RAISE EXCEPTION 'Customer sale did not reduce owned quantity: %',owned; END IF;
+  IF qty <> 20 THEN RAISE EXCEPTION 'Pending customer sale must not change operational stock: %',qty; END IF;
   SELECT sum(CASE WHEN "direction"='CREDIT' THEN "amountKobo" ELSE -"amountKobo" END)
     INTO wallet FROM public."LedgerEntry" WHERE "customerId"='farm-test-customer';
-  IF wallet <> 990000 THEN RAISE EXCEPTION 'Customer sale proceeds were not credited: %',wallet; END IF;
+  IF wallet <> 970000 THEN RAISE EXCEPTION 'Pending customer sale must not credit wallet: %',wallet; END IF;
+  BEGIN
+    PERFORM public.request_customer_farm_sale(
+      'farm-test-customer','farm-chicken',2,'farm-customer-sell-key-003'
+    );
+    RAISE EXCEPTION 'Pending requests reserved more livestock than the customer owns';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE 'Sale request exceeds available customer-owned livestock%' THEN RAISE; END IF;
+  END;
+  result := public.review_customer_farm_sale_request(
+    request_id,'farm-test-admin','ACCEPT','Physical inspection passed; animal identity and condition verified'
+  );
+  IF result->>'status'<>'ACCEPTED' OR result->>'walletCredited'<>'true' THEN
+    RAISE EXCEPTION 'Accepted sale request did not settle wallet proceeds';
+  END IF;
+  SELECT "onHandQuantity" INTO qty FROM public."FarmInventoryBalance" WHERE "code"='CHICKEN';
+  IF qty <> 22 THEN RAISE EXCEPTION 'Accepted customer resale did not return livestock to operational stock: %',qty; END IF;
+  SELECT "quantity" INTO owned FROM public."FarmCustomerHoldingBalance"
+    WHERE "customerId"='farm-test-customer' AND "assetId"='farm-chicken';
+  IF owned <> 1 THEN RAISE EXCEPTION 'Accepted customer sale did not reduce owned quantity: %',owned; END IF;
+  SELECT sum(CASE WHEN "direction"='CREDIT' THEN "amountKobo" ELSE -"amountKobo" END)
+    INTO wallet FROM public."LedgerEntry" WHERE "customerId"='farm-test-customer';
+  IF wallet <> 990000 THEN RAISE EXCEPTION 'Accepted sale proceeds were not credited: %',wallet; END IF;
   IF (SELECT count(*) FROM public."LedgerEntry" WHERE "entryType"='FARM_TRADE') <> 2 THEN
-    RAISE EXCEPTION 'Buy and sell must each create one financial ledger entry';
+    RAISE EXCEPTION 'Buy and accepted sell must each create one financial ledger entry';
   END IF;
   IF has_function_privilege('anon','public.execute_customer_farm_trade(text,text,text,numeric,text)','EXECUTE')
      OR has_function_privilege('authenticated','public.execute_customer_farm_trade(text,text,text,numeric,text)','EXECUTE')
