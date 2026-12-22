@@ -115,7 +115,7 @@
       }else throw new Error('The workforce account service is not configured.');
       role=customer?.role||'';userId=customer?.id||'';userName=customer?.fullName||'Staff';
       if(localHost){sessionStorage.setItem(keys.role,role);sessionStorage.setItem(keys.user,userId);sessionStorage.setItem(keys.name,userName);}
-      if(!['ADMIN','SALES','FINANCE'].includes(role)){token='';if(localHost)sessionStorage.removeItem(keys.token);throw new Error('This portal is restricted to authorised Boatswain staff.');}
+      if(!['ADMIN','FINANCE'].includes(role)){token='';if(localHost)sessionStorage.removeItem(keys.token);throw new Error('This portal is restricted to authorised Boatswain staff.');}
       syncAuth();await Promise.all([loadWorkers(),loadTimesheets()]);status('Staff workspace loaded. All protected actions are checked by the server.','success');
     }catch(e){status(e.message,'error');}finally{button.disabled=false;}
   });
