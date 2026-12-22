@@ -1,10 +1,19 @@
 (() => {
   const localHost = ['localhost', '127.0.0.1'].includes(location.hostname);
-  const API = localHost ? 'http://localhost:5000' : '';
+  const API = localHost ? 'http://localhost:5000' : (document.querySelector('meta[name="boatswain-api-url"]')?.content || '').trim();
+  const cloudEnabled = !localHost && !!API;
   const tokenKey = 'boatswain-local-portal-token';
   const roleKey = 'boatswain-local-portal-role';
-  let token = sessionStorage.getItem(tokenKey) || '';
-  let role = sessionStorage.getItem(roleKey) || '';
+  let token = localHost ? (sessionStorage.getItem(tokenKey) || '') : '';
+  let role = localHost ? (sessionStorage.getItem(roleKey) || '') : '';
+  let supabasePromise = null;
+  if (cloudEnabled) {
+    const supabaseUrl = document.querySelector('meta[name="supabase-url"]')?.content || '';
+    const publishableKey = document.querySelector('meta[name="supabase-publishable-key"]')?.content || '';
+    supabasePromise = import('https://esm.sh/@supabase/supabase-js@2.49.1').then(({ createClient }) =>
+      createClient(supabaseUrl, publishableKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })
+    );
+  }
   let courses = [];
   let lessonDrafts = [];
   const $ = (id) => document.getElementById(id);
@@ -105,17 +114,34 @@
     const button = $('loginForm').querySelector('button'); button.disabled = true;
     const form = new FormData(event.currentTarget);
     try {
-      const data = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email: form.get('email'), password: form.get('password') }) });
-      token = data.accessToken; role = data.customer?.role || '';
-      sessionStorage.setItem(tokenKey, token); sessionStorage.setItem(roleKey, role);
-      $('welcome').textContent = 'Signed in as ' + (data.customer?.fullName || data.customer?.email || 'Boatswain learner') + ' · ' + role;
+      let customer;
+      if (localHost) {
+        const data = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email: form.get('email'), password: form.get('password') }) });
+        token = data.accessToken; customer = data.customer;
+        sessionStorage.setItem(tokenKey, token);
+      } else if (cloudEnabled) {
+        const client = await supabasePromise;
+        const { data, error } = await client.auth.signInWithPassword({ email: String(form.get('email')), password: String(form.get('password')) });
+        if (error) throw error;
+        token = data.session?.access_token || '';
+        if (!token) throw new Error('Supabase did not return a signed-in session.');
+        customer = (await api('/api/me')).customer;
+      } else throw new Error('The Academy account service is not configured.');
+      role = customer?.role || '';
+      if (localHost) sessionStorage.setItem(roleKey, role);
+      $('welcome').textContent = 'Signed in as ' + (customer?.fullName || customer?.email || 'Boatswain learner') + ' · ' + role;
       syncAuth(); await loadEnrollments(); renderCatalog(); status('Your private learning account is connected.', 'success');
     } catch (error) { status(error.message, 'error'); }
     finally { button.disabled = false; }
   });
   $('logout').addEventListener('click', async () => {
-    try { if (token) await api('/api/auth/logout', { method: 'POST', body: '{}' }); } catch {}
-    token = ''; role = ''; sessionStorage.removeItem(tokenKey); sessionStorage.removeItem(roleKey); $('welcome').textContent = ''; syncAuth(); renderCatalog(); $('enrollments').replaceChildren(); status('You have signed out.'); 
+    try {
+      if (cloudEnabled) { const client = await supabasePromise; await client.auth.signOut(); }
+      else if (token) await api('/api/auth/logout', { method: 'POST', body: '{}' });
+    } catch {}
+    token = ''; role = '';
+    if (localHost) { sessionStorage.removeItem(tokenKey); sessionStorage.removeItem(roleKey); }
+    $('welcome').textContent = ''; syncAuth(); renderCatalog(); $('enrollments').replaceChildren(); status('You have signed out.'); 
   });
   $('addLesson').addEventListener('click', () => {
     const title = $('lessonTitle').value.trim(), content = $('lessonContent').value.trim();
@@ -142,9 +168,27 @@
     } catch (error) { status(error.message, 'error'); }
   });
   syncAuth();
-  if (token) $('welcome').textContent = 'Signed in session · ' + role;
   (async () => {
-    try { await loadCatalog(); if (token) await loadEnrollments(); status('Learning catalogue connected.', 'success'); }
-    catch (error) { status(error.message, 'error'); }
+    try {
+      if (cloudEnabled) {
+        const client = await supabasePromise;
+        const { data } = await client.auth.getSession();
+        if (data.session?.access_token) {
+          token = data.session.access_token;
+          const profile = await api('/api/me');
+          role = profile.customer?.role || '';
+          $('welcome').textContent = 'Signed in as ' + (profile.customer?.fullName || profile.customer?.email || 'Boatswain learner') + ' · ' + role;
+          syncAuth();
+        }
+      } else if (localHost && token) {
+        const profile = await api('/api/me');
+        role = profile.customer?.role || role;
+        $('welcome').textContent = 'Signed in as ' + (profile.customer?.fullName || profile.customer?.email || 'Boatswain learner') + ' · ' + role;
+        syncAuth();
+      }
+      await loadCatalog();
+      if (token) await loadEnrollments();
+      status('Learning catalogue connected.', 'success');
+    } catch (error) { status(error.message, 'error'); }
   })();
 })();
