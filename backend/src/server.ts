@@ -33,14 +33,15 @@ type AuthedRequest = Request & { user?: AuthUser };
 const asyncRoute = (fn: (req: AuthedRequest, res: Response) => Promise<unknown>) =>
   (req: Request, res: Response, next: NextFunction) => Promise.resolve(fn(req as AuthedRequest, res)).catch(next);
 
-async function withSerializableRetry<T>(operation: () => Promise<T>, attempts = 3): Promise<T> {
+async function withSerializableRetry<T>(operation: () => Promise<T>, attempts = 5): Promise<T> {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
       return await operation();
     } catch (error) {
       const conflict = error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034';
-      if (!conflict || attempt === attempts - 1) throw error;
-      await new Promise(resolve => setTimeout(resolve, 25 * (attempt + 1)));
+      if (!conflict) throw error;
+      if (attempt === attempts - 1) throw Object.assign(new Error('A concurrent update prevented this save. Refresh and try again.'), { statusCode: 409 });
+      await new Promise(resolve => setTimeout(resolve, 20 * (attempt + 1)));
     }
   }
   throw new Error('Serializable transaction retry limit reached');
