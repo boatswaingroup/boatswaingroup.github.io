@@ -349,7 +349,7 @@ END;
 $$;
 
 CREATE FUNCTION public.prevent_farm_sale_request_mutation()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $function$
 BEGIN
   IF TG_OP='DELETE' THEN RAISE EXCEPTION 'Farm sale requests cannot be deleted'; END IF;
   IF OLD."status"<>'PENDING_INSPECTION' OR NEW."status" NOT IN ('ACCEPTED','REJECTED','EXPIRED')
@@ -361,7 +361,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$function$;
 CREATE TRIGGER "FarmCustomerSaleRequest_guard"
 BEFORE UPDATE OR DELETE ON public."FarmCustomerSaleRequest"
 FOR EACH ROW EXECUTE FUNCTION public.prevent_farm_sale_request_mutation();
