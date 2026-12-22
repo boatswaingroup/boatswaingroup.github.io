@@ -282,16 +282,17 @@ Deno.serve(async (req: Request) => {
     if (req.method === "GET" && path === "/api/me/farm") {
       const [{data:assets,error:assetError},{data:balances,error:balanceError},
         {data:quotes,error:quoteError},{data:holdings,error:holdingError},
-        {data:carePlans,error:careError},{data:trades,error:tradeError}] = await Promise.all([
+        {data:carePlans,error:careError},{data:trades,error:tradeError},{data:saleRequests,error:saleRequestError}] = await Promise.all([
         db.from("FarmAsset").select('id,code,displayName,category,unit,active').eq("active",true).order("displayName"),
         db.from("FarmInventoryBalance").select('assetId,onHandQuantity,lastMovementAt'),
         db.from("FarmMarketQuote").select('id,assetId,unitPriceKobo,currency,sourceName,observedAt,indicative').eq("currency","NGN").order("observedAt",{ascending:false}).limit(500),
         db.from("FarmCustomerHoldingBalance").select('assetId,quantity').eq("customerId",customer!.id),
         db.from("FarmCarePlan").select('id,assetId,title,startDate,months,plannedQuantity,monthlyCostKobo,currency,notes,createdAt,costs:FarmCareCost(id,periodStart,description,quantity,unitCostKobo,actualCostKobo,serviceReference)').eq("customerId",customer!.id).order("createdAt",{ascending:false}).limit(100),
-        db.from("FarmCustomerTrade").select('id,assetId,side,quantity,unitPriceKobo,totalKobo,createdAt,asset:FarmAsset(displayName,unit)').eq("customerId",customer!.id).order("createdAt",{ascending:false}).limit(100)
+        db.from("FarmCustomerTrade").select('id,assetId,side,quantity,unitPriceKobo,totalKobo,createdAt,asset:FarmAsset(displayName,unit)').eq("customerId",customer!.id).order("createdAt",{ascending:false}).limit(100),
+        db.from("FarmCustomerSaleRequest").select('id,assetId,quantity,status,createdAt,reviewedAt,reviewReason').eq("customerId",customer!.id).order("createdAt",{ascending:false}).limit(100)
       ]);
       if(assetError)throw assetError;if(balanceError)throw balanceError;if(quoteError)throw quoteError;
-      if(holdingError)throw holdingError;if(careError)throw careError;if(tradeError)throw tradeError;
+      if(holdingError)throw holdingError;if(careError)throw careError;if(tradeError)throw tradeError;if(saleRequestError)throw saleRequestError;
       const balanceByAsset=new Map((balances??[]).map((item:any)=>[item.assetId,item]));
       const holdingByAsset=new Map((holdings??[]).map((item:any)=>[item.assetId,item]));
       const latestQuoteByAsset=new Map<string,any>();
@@ -305,8 +306,8 @@ Deno.serve(async (req: Request) => {
           customerOwned:holdingByAsset.get(asset.id)?.quantity??"0",
           quote:quote?{...quote,executable}:null};
       });
-      return response({assets:farmAssets,carePlans:carePlans??[],trades:trades??[],
-        message:"Stock is the received operational inventory ledger. Only recent approved executable NGN quotes can be traded; indicative observations are display-only."},200,origin);
+      return response({assets:farmAssets,carePlans:carePlans??[],trades:trades??[],saleRequests:saleRequests??[],
+        message:"Stock is the received operational inventory ledger. Buys settle immediately from wallet funds; customer resales remain pending until physical inspection and staff acceptance. Only recent approved executable NGN quotes can be used."},200,origin);
     }
     if(req.method==="POST"&&path==="/api/me/farm/trades"){
       const body=await readJson(req),quantity=Number(body?.quantity);
@@ -316,6 +317,13 @@ Deno.serve(async (req: Request) => {
         !Number.isFinite(quantity)||quantity<=0||quantity>1000000||
         idempotencyKey.length<12||idempotencyKey.length>120)
         return fail("Provide an asset, BUY or SELL side, positive quantity and unique idempotency key",400,origin);
+      if(side==="SELL"){
+        const {data,error}=await db.rpc("request_customer_farm_sale",{
+          p_customer_id:customer!.id,p_asset_id:body.assetId,p_quantity:quantity,p_idempotency_key:idempotencyKey
+        });
+        if(error)return fail("Sale request could not be submitted. Confirm your owned quantity and approved market price.",409,origin);
+        return response({saleRequest:data,message:"Sale request submitted for physical inspection. No stock has been received and no wallet credit has been posted yet."},202,origin);
+      }
       const {data,error}=await db.rpc("execute_customer_farm_trade",{
         p_customer_id:customer!.id,p_asset_id:body.assetId,p_side:side,
         p_quantity:quantity,p_idempotency_key:idempotencyKey
@@ -325,7 +333,7 @@ Deno.serve(async (req: Request) => {
         const conflict=/insufficient|stock|own enough|approved executable|already used|available quantity|owned quantity/i.test(message);
         return fail(conflict?message:"Farm trade could not be completed. Please refresh availability and try again.",conflict?409:400,origin);
       }
-      return response({trade:data,message:"Farm trade completed. Inventory ownership and your NGN wallet ledger were updated atomically."},201,origin);
+      return response({trade:data,message:"Farm purchase completed. Operational inventory, customer ownership and your NGN wallet ledger were updated atomically."},201,origin);
     }
     if(req.method==="POST"&&path==="/api/me/farm/care-plans"){
       const body=await readJson(req),quantity=Number(body?.plannedQuantity);
@@ -873,6 +881,28 @@ Deno.serve(async (req: Request) => {
       });
       if(error){if(error.code==="23505")return fail("That receiving reference has already been used",409,origin);return fail(error.message??"Unable to receive farm stock",409,origin);}
       return response({receipt:data,message:"Received stock and inventory movement were recorded atomically."},201,origin);
+    }
+    if(req.method==="GET"&&path==="/api/staff/farm/sale-requests"){
+      const status=url.searchParams.get("status")||"PENDING_INSPECTION";
+      if(!["PENDING_INSPECTION","ACCEPTED","REJECTED"].includes(status))return fail("Invalid sale request status",400,origin);
+      const {data,error}=await db.from("FarmCustomerSaleRequest")
+        .select('id,customerId,assetId,quantity,status,quoteId,createdAt,reviewedAt,reviewReason,customer:Customer(fullName,email),asset:FarmAsset(displayName,unit)')
+        .eq("status",status).order("createdAt",{ascending:true}).limit(200);
+      if(error)throw error;
+      return response({requests:data??[]},200,origin);
+    }
+    const saleReviewMatch=path.match(/^\/api\/staff\/farm\/sale-requests\/([^/]+)\/review$/);
+    if(req.method==="POST"&&saleReviewMatch){
+      const requestId=decodeURIComponent(saleReviewMatch[1]),body=await readJson(req);
+      const decision=typeof body?.decision==="string"?body.decision.toUpperCase():"";
+      const reason=typeof body?.reason==="string"?body.reason.trim():"";
+      if(!validId(requestId)||!["ACCEPT","REJECT"].includes(decision)||reason.length<5||reason.length>1000)
+        return fail("Provide a valid sale request, ACCEPT or REJECT decision and review reason",400,origin);
+      const {data,error}=await db.rpc("review_customer_farm_sale_request",{
+        p_request_id:requestId,p_staff_id:customer!.id,p_decision:decision,p_reason:reason
+      });
+      if(error)return fail("Sale request review failed. Confirm it is still pending and that the customer still owns the livestock.",409,origin);
+      return response({review:data,message:decision==="ACCEPT"?"Livestock accepted. Operational stock and customer NGN wallet ledger were updated.":"Sale request rejected. No wallet credit or inventory movement was posted."},200,origin);
     }
     if (req.method === "GET" && path === "/api/staff/farm/assets") {
       const [{data:assets,error:assetError},{data:balances,error:balanceError},{data:quotes,error:quoteError}] = await Promise.all([
