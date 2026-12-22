@@ -11,6 +11,7 @@ on:
       - 'academy.html'
       - 'workforce.html'
       - 'construction-studio.html'
+      - 'property-income.html'
       - 'assets/**'
       - 'docs/**'
       - 'vendor/**'
@@ -105,6 +106,8 @@ jobs:
           test -s www/academy.html
           test -s www/workforce.html
           test -s www/construction-studio.html
+          test -s www/property-income.html
+          test -s www/assets/property-income-planner.js
           test -s www/assets/construction-studio.js
           test -s www/assets/academy-portal.js
           test -s www/assets/workforce-portal.js
