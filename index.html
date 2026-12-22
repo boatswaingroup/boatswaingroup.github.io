@@ -595,7 +595,7 @@ async function loadStaffFarmSaleRequests(){
     for(const request of result.requests){
       const item=document.createElement('article');item.className='step';
       const title=document.createElement('strong');title.textContent=(request.customer?.fullName||request.customerId)+' · '+(request.asset?.displayName||request.assetId)+' · '+request.quantity+' '+(request.asset?.unit||'units');
-      const meta=document.createElement('p');meta.className='muted';meta.textContent=(request.customer?.email||'')+' · Submitted '+new Date(request.createdAt).toLocaleString('en-NG');
+      const meta=document.createElement('p');meta.className='muted';meta.textContent=(request.customer?.email||'')+' · Submitted '+new Date(request.createdAt).toLocaleString('en-NG')+' · Offered price '+(request.quote?formatKobo(request.quote.unitPriceKobo)+' per '+(request.asset?.unit||'unit')+' · '+request.quote.sourceName:'unavailable');
       const actions=document.createElement('div');actions.className='actions';
       for(const decision of ['ACCEPT','REJECT']){
         const button=document.createElement('button');button.type='button';button.className=decision==='ACCEPT'?'btn':'btn outline';button.textContent=decision==='ACCEPT'?'Accept after inspection':'Reject';
