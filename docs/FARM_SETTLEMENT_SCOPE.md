@@ -94,7 +94,7 @@ Operational rules:
 - Care plans are budgets, not proof of feeding, veterinary treatment or maintenance. Actual service costs need dated evidence and a service reference.
 - Browser roles have no direct access to farm operational tables. Writes must go through authenticated server-side routes with role checks and validation.
 
-This migration establishes the database ledger and CI integration test. It does **not** yet expose live livestock trading, provider-sourced market feeds, supplier payment, customer-owned livestock portfolios or sale proceeds to the wallet. Those require server-side order/settlement workflows, verified market data, permissions and transaction documents before being represented as operational features.
+The operational inventory, supplier receiving and four-month care-plan RPCs are merged foundations. A follow-on feature branch now authors the customer-facing farm catalogue, wallet-funded purchases, customer-owned livestock portfolios, four-month customer care budgets, and staff-inspected resale requests. Purchases atomically check received stock and wallet funds; accepted resales alone return inspected livestock to stock and credit the customer ledger. The branch includes PostgreSQL regression coverage and a release runbook. It is not yet a live production feature: the pull request must pass CI, the Supabase migration must be applied, and the updated Edge Function must be deployed before customers can trade.
 
 ## Persistent 3D farm-world interaction history
 
