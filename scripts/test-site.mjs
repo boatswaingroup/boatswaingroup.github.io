@@ -11,6 +11,8 @@ const designer = await fs.readFile(new URL('../home-designer.html', import.meta.
 const farmWorld = await fs.readFile(new URL('../farm-world.html', import.meta.url), 'utf8');
 const academyPage = await fs.readFile(new URL('../academy.html', import.meta.url), 'utf8');
 const workforcePage = await fs.readFile(new URL('../workforce.html', import.meta.url), 'utf8');
+const workforceScript = await fs.readFile(new URL('../assets/workforce-portal.js', import.meta.url), 'utf8');
+const academyScript = await fs.readFile(new URL('../assets/academy-portal.js', import.meta.url), 'utf8');
 const constructionPage = await fs.readFile(new URL('../construction-studio.html', import.meta.url), 'utf8');
 const constructionScript = await fs.readFile(new URL('../assets/construction-studio.js', import.meta.url), 'utf8');
 const incomePage = await fs.readFile(new URL('../property-income.html', import.meta.url), 'utf8');
@@ -46,6 +48,11 @@ assert.ok(financeApi.includes('path === "/api/staff/workers"'), 'Supabase API mu
 assert.ok(financeApi.includes('path==="/api/academy/courses"'), 'Supabase API must expose the Academy catalogue');
 assert.ok(academyPage.includes('courseCatalog') && academyPage.includes('courseForm'), 'Academy portal must include catalogue and course authoring UI');
 assert.ok(workforcePage.includes('workerForm') && workforcePage.includes('timesheets'), 'Workforce portal must include worker records and timesheet UI');
+assert.ok(workforcePage.includes('exportTimesheets') && workforcePage.includes('workerAuditPanel'), 'Workforce portal must expose payroll-safe CSV export and worker audit history');
+assert.ok(workforceScript.includes('exportTimesheetsCsv') && workforceScript.includes('View audit trail') && workforceScript.includes('/audit'), 'Workforce UI must export filtered hours and retrieve append-only audit events');
+assert.ok(workforceScript.includes("/api/staff/workers/' + encodeURIComponent(worker.id) + '/audit"), 'Workforce audit requests must be scoped to the selected worker');
+assert.ok(academyPage.includes('courseLibraryPanel') && academyPage.includes('adminCourseList'), 'Academy must include an administrator course library');
+assert.ok(academyScript.includes('loadAdminCourses') && academyScript.includes("status: 'PUBLISHED'") && academyScript.includes("status: 'ARCHIVED'"), 'Academy administrators must be able to publish and archive saved courses');
 assert.ok(constructionPage.includes('boqRows') && constructionPage.includes('buildingType'), 'Construction Studio must include templates and BOQ editor');
 assert.ok(constructionScript.includes('loadTemplate') && constructionScript.includes('grandTotal'), 'Construction Studio must calculate an editable estimate');
 assert.ok(incomePage.includes('rentalForm') && incomePage.includes('retirementForm'), 'Property Income page must include rental and retirement scenarios');
