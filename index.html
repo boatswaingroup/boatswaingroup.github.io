@@ -236,6 +236,23 @@ button,a,input,select,textarea{touch-action:manipulation}input,select,textarea{f
 <input class="field full" name="sourceReference" maxlength="160" placeholder="Source URL, receipt or reference (optional)">
 <button class="btn full" type="submit">Save indicative quote</button></form>
 <p class="muted" id="staffFarmQuoteMessage" role="status" aria-live="polite"></p>
+<div class="divider"></div><h3>Four-month livestock care plans</h3>
+<p class="muted">Save itemized monthly budgets for each farm asset. Planned amounts are estimates, not completed services or customer wallet deductions.</p>
+<form id="staffFarmCarePlanForm" class="formgrid">
+<select class="field" name="assetId" required><option value="">Choose livestock / farm asset</option></select>
+<input class="field" name="title" minlength="3" maxlength="160" placeholder="Care plan title" required>
+<input class="field" name="startDate" type="date" required>
+<select class="field" name="months"><option value="4" selected>4 months</option><option value="2">2 months</option><option value="6">6 months</option><option value="12">12 months</option></select>
+<input class="field" name="plannedQuantity" type="number" min="0.001" step="0.001" placeholder="Animals / units covered" required>
+<input class="field" name="feedMonthlyNaira" type="number" min="0" step="0.01" placeholder="Monthly feed budget (₦)">
+<input class="field" name="veterinaryMonthlyNaira" type="number" min="0" step="0.01" placeholder="Monthly veterinary budget (₦)">
+<input class="field" name="labourMonthlyNaira" type="number" min="0" step="0.01" placeholder="Monthly labour budget (₦)">
+<input class="field" name="maintenanceMonthlyNaira" type="number" min="0" step="0.01" placeholder="Monthly maintenance budget (₦)">
+<input class="field" name="serviceMonthlyNaira" type="number" min="0" step="0.01" placeholder="Monthly service budget (₦)">
+<textarea class="field full" name="notes" rows="2" maxlength="2000" placeholder="Care instructions, supplier or approval notes"></textarea>
+<button class="btn full" type="submit">Save itemized care schedule</button></form>
+<p class="muted" id="staffFarmCarePlanMessage" role="status" aria-live="polite"></p>
+<div id="staffFarmCarePlanList" class="steps" aria-live="polite"></div>
 </section><div class="panel" style="margin-top:18px"><h3>Choose an available plot</h3><p class="muted">Only published estate records and plots entered by authorised staff appear here. A reservation holds a plot for 20 minutes; it does not collect payment.</p><select class="field full" id="inventoryEstate"><option value="">Choose an estate</option></select><div id="inventoryPlots" class="steps" aria-live="polite" style="margin-top:12px"></div></div><h3 style="margin-top:20px">Your reservations</h3><div id="customerReservations" class="steps" aria-live="polite" style="margin-top:16px"></div><section class="panel customer-financials" id="customerPaymentsPanel" style="margin-top:22px"><div class="eyebrow">Account statement</div><h3>Payment plans and instalments</h3><div id="customerPaymentPlans" class="steps" aria-live="polite"><p class="muted">Loading your payment plans…</p></div><h3 style="margin-top:20px">Verified payment ledger</h3><div id="customerLedger" class="steps" aria-live="polite"><p class="muted">Loading ledger entries…</p></div><p class="muted" style="font-size:12px">A payment plan is not a receipt. Only provider-verified ledger entries represent recorded payments. Contact Boatswain if a verified payment is missing.</p></section><section class="panel customer-financials" id="customerWalletPanel" style="margin-top:18px"><div class="eyebrow">Customer wallet · NGN</div><h3>Wallet balance</h3><div id="customerWalletBalance" style="font-size:28px;font-weight:850;margin:8px 0">Loading balance…</div><p class="muted" id="virtualAccountMessage">Your wallet balance is calculated from recorded ledger entries. A dedicated transfer account has not been issued.</p><div id="virtualAccountDetails" hidden class="notice" style="margin-top:12px"><strong id="virtualAccountBank"></strong><p>Account name: <span id="virtualAccountName"></span><br>Account number: <span id="virtualAccountNumber"></span></p><span id="virtualAccountStatus" class="muted"></span></div><h3 style="margin-top:18px">Recent wallet entries</h3><div id="customerWalletLedger" class="steps" aria-live="polite"><p class="muted">Loading wallet entries…</p></div><p class="muted" style="font-size:12px">Only verified incoming transfers and approved adjustments are reflected in this balance. Never transfer money to account details sent through unofficial channels.</p></section><button class="btn outline" id="logoutButton" type="button" style="margin-top:16px">Sign out</button></section><p class="muted" id="authMessage" role="status" aria-live="polite" style="font-size:13px"></p></section></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
@@ -511,15 +528,16 @@ async function loadStaffFarmAssets(){
   const box=document.getElementById('staffFarmAssetList');
   const movementSelect=document.querySelector('#staffFarmMovementForm [name="assetId"]');
   const quoteSelect=document.querySelector('#staffFarmQuoteForm [name="assetId"]');
+  const careSelect=document.querySelector('#staffFarmCarePlanForm [name="assetId"]');
   if(!box||!accessToken||currentCustomer?.role!=='ADMIN'||currentCustomer?.accountStatus!=='ACTIVE')return;
   box.replaceChildren();
   try{
     const response=await fetch(apiBase+'/api/staff/farm/assets',{headers:{Authorization:'Bearer '+accessToken,Accept:'application/json'}});
     const result=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(result.error||'Farm inventory is unavailable');
-    for(const select of [movementSelect,quoteSelect])if(select)select.replaceChildren(new Option('Choose farm asset',''));
+    for(const select of [movementSelect,quoteSelect,careSelect])if(select)select.replaceChildren(new Option('Choose farm asset',''));
     for(const asset of result.assets||[]){
-      for(const select of [movementSelect,quoteSelect])select?.add(new Option(asset.displayName+' · '+asset.code,asset.id));
+      for(const select of [movementSelect,quoteSelect,careSelect])select?.add(new Option(asset.displayName+' · '+asset.code,asset.id));
       const item=document.createElement('article');item.className='financial-plan';
       const title=document.createElement('strong');title.textContent=asset.displayName+' · '+asset.category;
       const quantity=document.createElement('p');quantity.className='muted';quantity.textContent='On hand: '+(asset.balance?.onHandQuantity??'0')+' '+asset.unit;
@@ -529,6 +547,7 @@ async function loadStaffFarmAssets(){
       item.append(title,quantity,cost,quote);box.append(item);
     }
     if(!(result.assets||[]).length)appendEmpty(box,'No farm assets have been configured.');
+    await loadStaffFarmCarePlans();
   }catch(error){appendEmpty(box,error.message||'Farm inventory could not be loaded.');}
 }
 document.getElementById('staffFarmMovementForm')?.addEventListener('submit',async event=>{
@@ -555,6 +574,54 @@ document.getElementById('staffFarmQuoteForm')?.addEventListener('submit',async e
     const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||'Market observation was not saved.');
     message.textContent=result.message||'Indicative observation saved.';form.reset();await loadStaffFarmAssets();
   }catch(error){message.textContent=error.message||'Market observation failed.';}
+  finally{button.disabled=false;}
+});
+async function loadStaffFarmCarePlans(){
+  const box=document.getElementById('staffFarmCarePlanList');
+  if(!box||!accessToken||currentCustomer?.role!=='ADMIN'||currentCustomer?.accountStatus!=='ACTIVE')return;
+  box.replaceChildren();
+  try{
+    const response=await fetch(apiBase+'/api/staff/farm/care-plans',{headers:{Authorization:'Bearer '+accessToken,Accept:'application/json'}});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||'Care plans are unavailable');
+    for(const plan of result.plans||[]){
+      const item=document.createElement('article');item.className='financial-plan';
+      const title=document.createElement('strong');title.textContent=plan.title;
+      const meta=document.createElement('p');meta.className='muted';
+      meta.textContent=plan.assetId+' · '+plan.months+' months · '+plan.plannedQuantity+' units · '+formatKobo(plan.monthlyCostKobo)+' per month';
+      const schedule=document.createElement('div');schedule.className='muted';
+      const costs=Array.isArray(plan.costs)?plan.costs:[];
+      schedule.textContent=costs.map(cost=>new Date(cost.periodStart+'T00:00:00').toLocaleDateString('en-NG',{month:'short',year:'numeric'})+' — '+cost.description+': '+formatKobo(Number(cost.quantity)*Number(cost.unitCostKobo))).join(' · ');
+      item.append(title,meta,schedule);box.append(item);
+    }
+    if(!(result.plans||[]).length)appendEmpty(box,'No saved farm care plans yet.');
+  }catch(error){appendEmpty(box,error.message||'Farm care plans could not be loaded.');}
+}
+document.getElementById('staffFarmCarePlanForm')?.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const form=event.currentTarget,button=form.querySelector('button[type="submit"]'),message=document.getElementById('staffFarmCarePlanMessage');
+  const data=Object.fromEntries(new FormData(form));
+  const names=[['Feed','feedMonthlyNaira'],['Veterinary','veterinaryMonthlyNaira'],['Labour','labourMonthlyNaira'],['Maintenance','maintenanceMonthlyNaira'],['Service','serviceMonthlyNaira']];
+  const costItems=[];
+  for(const [label,key] of names){
+    const amount=Number(data[key]||0);
+    if(!Number.isFinite(amount)||amount<0){message.textContent='Enter non-negative monthly cost estimates.';return;}
+    const kobo=Math.round(amount*100);
+    if(!Number.isSafeInteger(kobo)){message.textContent='A monthly cost is outside the supported amount range.';return;}
+    if(kobo>0)costItems.push({description:label+' — monthly budget',quantity:1,unitCostKobo:kobo});
+  }
+  if(!costItems.length){message.textContent='Enter at least one monthly cost estimate.';return;}
+  const plannedQuantity=Number(data.plannedQuantity);
+  if(!Number.isFinite(plannedQuantity)||plannedQuantity<=0){message.textContent='Enter a positive quantity covered by this care plan.';return;}
+  button.disabled=true;message.textContent='Saving itemized care schedule…';
+  try{
+    const response=await fetch(apiBase+'/api/staff/farm/care-plans',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+accessToken},body:JSON.stringify({assetId:data.assetId,title:data.title,startDate:data.startDate,months:Number(data.months),plannedQuantity,notes:data.notes,costItems})});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||'Care plan was not saved.');
+    message.textContent='Care plan saved. Monthly budget: '+formatKobo(result.plan.monthlyCostKobo)+'. Planned costs do not confirm service delivery.';
+    form.reset();form.querySelector('[name="months"]').value='4';
+    await loadStaffFarmCarePlans();
+  }catch(error){message.textContent=error.message||'Care plan could not be saved.';}
   finally{button.disabled=false;}
 });
 async function loadStaffEnquiries(){
