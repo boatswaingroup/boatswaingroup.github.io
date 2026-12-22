@@ -322,20 +322,20 @@ Deno.serve(async (req: Request) => {
       const body=await readJson(req),quantity=Number(body?.quantity);
       const side=typeof body?.side==="string"?body.side.toUpperCase():"";
       const idempotencyKey=typeof body?.idempotencyKey==="string"?body.idempotencyKey.trim():"";
-      if(!body||!validId(body.assetId)||!["BUY","SELL"].includes(side)||
+      if(!body||!validId(body.assetId)||!validId(body.quoteId)||!["BUY","SELL"].includes(side)||
         !Number.isFinite(quantity)||quantity<=0||quantity>1000000||
         idempotencyKey.length<12||idempotencyKey.length>120)
         return fail("Provide an asset, BUY or SELL side, positive quantity and unique idempotency key",400,origin);
       if(side==="SELL"){
         const {data,error}=await db.rpc("request_customer_farm_sale",{
-          p_customer_id:customer!.id,p_asset_id:body.assetId,p_quantity:quantity,p_idempotency_key:idempotencyKey
+          p_customer_id:customer!.id,p_asset_id:body.assetId,p_quantity:quantity,p_idempotency_key:idempotencyKey,p_quote_id:body.quoteId
         });
         if(error)return fail("Sale request could not be submitted. Confirm your owned quantity and approved market price.",409,origin);
         return response({saleRequest:data,message:"Sale request submitted for physical inspection. No stock has been received and no wallet credit has been posted yet."},202,origin);
       }
       const {data,error}=await db.rpc("execute_customer_farm_trade",{
         p_customer_id:customer!.id,p_asset_id:body.assetId,p_side:side,
-        p_quantity:quantity,p_idempotency_key:idempotencyKey
+        p_quantity:quantity,p_idempotency_key:idempotencyKey,p_quote_id:body.quoteId
       });
       if(error){
         const message=String(error.message??"Farm trade could not be completed");
