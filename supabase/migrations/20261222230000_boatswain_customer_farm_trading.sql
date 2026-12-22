@@ -171,7 +171,6 @@ $$;
 
 ALTER TABLE public."FarmCustomerHoldingMovement" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."FarmCustomerTrade" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public."FarmCustomerSaleRequest" ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public."FarmCustomerHoldingMovement",public."FarmCustomerTrade",
   public."FarmCustomerHoldingBalance" FROM PUBLIC,anon,authenticated;
 GRANT SELECT ON public."FarmCustomerHoldingBalance" TO service_role;
@@ -246,6 +245,7 @@ CREATE TABLE public."FarmCustomerSaleRequest" (
   "createdAt" timestamptz NOT NULL DEFAULT now(),
   "reviewedAt" timestamptz
 );
+ALTER TABLE public."FarmCustomerSaleRequest" ENABLE ROW LEVEL SECURITY;
 CREATE INDEX "FarmCustomerSaleRequest_status_created_idx"
   ON public."FarmCustomerSaleRequest"("status","createdAt" DESC);
 CREATE INDEX "FarmCustomerSaleRequest_customer_asset_status_idx"
