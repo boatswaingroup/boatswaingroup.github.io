@@ -790,6 +790,21 @@ app.get('/api/staff/assignments', authenticate, requireStaff, asyncRoute(async (
   return res.json({ assignments });
 }));
 
+app.get('/api/staff/timesheets', authenticate, requireStaff, asyncRoute(async (req, res) => {
+  const status = typeof req.query.status === 'string' && ['SUBMITTED','APPROVED','REJECTED'].includes(req.query.status) ? req.query.status : undefined;
+  const timesheets = await prisma.timesheet.findMany({
+    where: status ? { status: status as 'SUBMITTED' | 'APPROVED' | 'REJECTED' } : {},
+    orderBy: [{ workDate: 'desc' }, { createdAt: 'desc' }], take: 250,
+    include: {
+      worker: { select: { id: true, fullName: true, department: true, site: true } },
+      assignment: { select: { id: true, title: true } },
+      submittedBy: { select: { fullName: true } },
+      reviewedBy: { select: { fullName: true } }
+    }
+  });
+  return res.json({ timesheets });
+}));
+
 app.post('/api/staff/workers/:workerId/timesheets', authenticate, requireStaff, asyncRoute(async (req, res) => {
   const parsed = timesheetCreateSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: 'Invalid timesheet details', details: parsed.error.flatten() });
