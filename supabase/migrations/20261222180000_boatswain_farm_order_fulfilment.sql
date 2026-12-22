@@ -101,12 +101,14 @@ BEGIN
     RAISE EXCEPTION 'Provide a valid order line, positive received quantity and unique movement reference';
   END IF;
 
-  SELECT l,o."status" INTO v_line,v_order_status
+  SELECT l.* INTO v_line
   FROM public."FarmOrderLine" l
   JOIN public."FarmOrder" o ON o."id"=l."orderId"
   WHERE l."id"=p_order_line_id
   FOR UPDATE OF l,o;
   IF NOT FOUND THEN RAISE EXCEPTION 'Farm order line not found'; END IF;
+  SELECT o."status" INTO v_order_status
+  FROM public."FarmOrder" o WHERE o."id"=v_line."orderId";
   IF v_order_status='CANCELLED' THEN RAISE EXCEPTION 'Cancelled orders cannot receive stock'; END IF;
   v_new_received := v_line."receivedQuantity" + p_quantity;
   IF v_new_received > v_line."orderedQuantity" THEN
