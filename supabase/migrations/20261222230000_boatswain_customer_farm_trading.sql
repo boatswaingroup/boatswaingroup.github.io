@@ -1,0 +1,177 @@
+-- Customer farm trades are allowed only against physically received operational stock.
+-- Each completed trade, stock movement, ownership movement and wallet ledger entry commits atomically.
+ALTER TYPE public."LedgerEntryType" ADD VALUE IF NOT EXISTS 'FARM_TRADE';
+
+CREATE TABLE public."FarmCustomerHoldingMovement" (
+  "id" text PRIMARY KEY,
+  "customerId" text NOT NULL REFERENCES public."Customer"("id") ON DELETE RESTRICT,
+  "assetId" text NOT NULL REFERENCES public."FarmAsset"("id") ON DELETE RESTRICT,
+  "tradeId" text NOT NULL,
+  "quantityDelta" numeric(18,3) NOT NULL CHECK ("quantityDelta" <> 0),
+  "createdAt" timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX "FarmCustomerHoldingMovement_owner_asset_idx"
+  ON public."FarmCustomerHoldingMovement"("customerId","assetId","createdAt" DESC);
+CREATE TABLE public."FarmCustomerTrade" (
+  "id" text PRIMARY KEY,
+  "customerId" text NOT NULL REFERENCES public."Customer"("id") ON DELETE RESTRICT,
+  "assetId" text NOT NULL REFERENCES public."FarmAsset"("id") ON DELETE RESTRICT,
+  "side" text NOT NULL CHECK ("side" IN ('BUY','SELL')),
+  "quantity" numeric(18,3) NOT NULL CHECK ("quantity" > 0),
+  "unitPriceKobo" bigint NOT NULL CHECK ("unitPriceKobo" > 0),
+  "totalKobo" bigint NOT NULL CHECK ("totalKobo" > 0),
+  "quoteId" text NOT NULL REFERENCES public."FarmMarketQuote"("id") ON DELETE RESTRICT,
+  "idempotencyKey" text NOT NULL UNIQUE,
+  "inventoryMovementId" text NOT NULL UNIQUE REFERENCES public."FarmInventoryMovement"("id") ON DELETE RESTRICT,
+  "ledgerEntryId" text NOT NULL UNIQUE REFERENCES public."LedgerEntry"("id") ON DELETE RESTRICT,
+  "createdAt" timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public."FarmCustomerHoldingMovement"
+  ADD CONSTRAINT "FarmCustomerHoldingMovement_trade_fkey"
+  FOREIGN KEY ("tradeId") REFERENCES public."FarmCustomerTrade"("id") DEFERRABLE INITIALLY DEFERRED;
+CREATE VIEW public."FarmCustomerHoldingBalance" AS
+SELECT h."customerId",h."assetId",a."code",a."displayName",a."unit",
+       sum(h."quantityDelta")::numeric(18,3) AS "quantity"
+FROM public."FarmCustomerHoldingMovement" h
+JOIN public."FarmAsset" a ON a."id"=h."assetId"
+GROUP BY h."customerId",h."assetId",a."code",a."displayName",a."unit"
+HAVING sum(h."quantityDelta") > 0;
+
+CREATE FUNCTION public.prevent_farm_trade_mutation()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN RAISE EXCEPTION 'Customer farm trades and ownership movements are immutable'; END;
+$$;
+CREATE TRIGGER "FarmCustomerTrade_immutable"
+BEFORE UPDATE OR DELETE ON public."FarmCustomerTrade"
+FOR EACH ROW EXECUTE FUNCTION public.prevent_farm_trade_mutation();
+CREATE TRIGGER "FarmCustomerHoldingMovement_immutable"
+BEFORE UPDATE OR DELETE ON public."FarmCustomerHoldingMovement"
+FOR EACH ROW EXECUTE FUNCTION public.prevent_farm_trade_mutation();
+
+CREATE FUNCTION public.execute_customer_farm_trade(
+  p_customer_id text,
+  p_asset_id text,
+  p_side text,
+  p_quantity numeric,
+  p_idempotency_key text
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_quote public."FarmMarketQuote"%ROWTYPE;
+  v_asset public."FarmAsset"%ROWTYPE;
+  v_trade_id text := gen_random_uuid()::text;
+  v_movement_id text := gen_random_uuid()::text;
+  v_ledger_id text := gen_random_uuid()::text;
+  v_unit_price bigint;
+  v_total numeric;
+  v_balance numeric;
+  v_wallet numeric;
+  v_entry_type public."LedgerEntryType" := 'FARM_TRADE';
+  v_direction public."LedgerDirection";
+  v_inventory_type text;
+  v_inventory_delta numeric(18,3);
+  v_holding_delta numeric(18,3);
+  v_trade public."FarmCustomerTrade"%ROWTYPE;
+BEGIN
+  IF p_customer_id IS NULL OR p_asset_id IS NULL OR p_side NOT IN ('BUY','SELL')
+     OR p_quantity IS NULL OR p_quantity <= 0 OR p_quantity > 1000000
+     OR p_idempotency_key IS NULL OR length(trim(p_idempotency_key)) < 12
+     OR length(p_idempotency_key) > 120 THEN
+    RAISE EXCEPTION 'A valid customer, asset, side, positive quantity and idempotency key are required';
+  END IF;
+
+  -- Serialize all wallet-changing trades for this customer and inventory changes for this asset.
+  PERFORM pg_advisory_xact_lock(hashtextextended('farm-wallet:'||p_customer_id,0));
+  SELECT * INTO v_asset FROM public."FarmAsset"
+    WHERE "id"=p_asset_id AND "active"=true FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Farm asset is not available'; END IF;
+
+  SELECT * INTO v_trade FROM public."FarmCustomerTrade"
+    WHERE "idempotencyKey"=trim(p_idempotency_key);
+  IF FOUND THEN
+    IF v_trade."customerId"<>p_customer_id OR v_trade."assetId"<>p_asset_id
+       OR v_trade."side"<>p_side OR v_trade."quantity"<>p_quantity THEN
+      RAISE EXCEPTION 'Idempotency key was already used for a different trade';
+    END IF;
+    RETURN jsonb_build_object('tradeId',v_trade."id",'side',v_trade."side",
+      'quantity',v_trade."quantity"::text,'unitPriceKobo',v_trade."unitPriceKobo"::text,
+      'totalKobo',v_trade."totalKobo"::text,'alreadyProcessed',true);
+  END IF;
+
+  -- Only an explicitly approved, non-indicative, recent quote can execute a trade.
+  SELECT * INTO v_quote FROM public."FarmMarketQuote"
+    WHERE "assetId"=p_asset_id AND "currency"='NGN' AND "indicative"=false
+      AND "observedAt" <= now() AND "observedAt" >= now()-interval '24 hours'
+    ORDER BY "observedAt" DESC,"recordedAt" DESC LIMIT 1;
+  IF NOT FOUND OR v_quote."unitPriceKobo" <= 0 THEN
+    RAISE EXCEPTION 'No approved executable NGN price is available for this livestock';
+  END IF;
+  v_unit_price := v_quote."unitPriceKobo";
+  v_total := p_quantity * v_unit_price;
+  IF v_total <= 0 OR v_total > 9000000000000000000 OR v_total <> trunc(v_total) THEN
+    RAISE EXCEPTION 'Trade total exceeds the supported currency precision or limit';
+  END IF;
+
+  IF p_side='BUY' THEN
+    SELECT COALESCE(sum("quantityDelta"),0) INTO v_balance
+      FROM public."FarmInventoryMovement" WHERE "assetId"=p_asset_id;
+    IF v_balance < p_quantity THEN
+      RAISE EXCEPTION 'Insufficient saleable operational stock; available quantity is %',v_balance;
+    END IF;
+    SELECT COALESCE(sum(CASE WHEN "direction"='CREDIT' THEN "amountKobo" ELSE -"amountKobo" END),0)
+      INTO v_wallet FROM public."LedgerEntry"
+      WHERE "customerId"=p_customer_id AND "currency"='NGN';
+    IF v_wallet < v_total THEN RAISE EXCEPTION 'Insufficient wallet balance for this farm purchase'; END IF;
+    v_direction := 'DEBIT';
+    v_inventory_type := 'SALE';
+    v_inventory_delta := -p_quantity;
+    v_holding_delta := p_quantity;
+  ELSE
+    SELECT COALESCE(sum("quantityDelta"),0) INTO v_balance
+      FROM public."FarmCustomerHoldingMovement"
+      WHERE "customerId"=p_customer_id AND "assetId"=p_asset_id;
+    IF v_balance < p_quantity THEN
+      RAISE EXCEPTION 'You do not own enough available livestock to sell; owned quantity is %',v_balance;
+    END IF;
+    v_direction := 'CREDIT';
+    v_inventory_type := 'TRANSFER_IN';
+    v_inventory_delta := p_quantity;
+    v_holding_delta := -p_quantity;
+  END IF;
+
+  INSERT INTO public."FarmInventoryMovement"
+    ("id","assetId","movementType","quantityDelta","unitCostKobo","reference","notes","recordedBy","createdAt")
+  VALUES (v_movement_id,p_asset_id,v_inventory_type,v_inventory_delta,v_unit_price,
+    'customer-farm-trade:'||v_trade_id,
+    CASE WHEN p_side='BUY' THEN 'Customer purchase from saleable farm inventory' ELSE 'Customer livestock accepted back into farm inventory' END,
+    p_customer_id,now());
+
+  INSERT INTO public."LedgerEntry"
+    ("id","customerId","reservationId","paymentPlanId","paymentId","walletFundingId",
+     "direction","entryType","amountKobo","currency","reference","description","createdAt")
+  VALUES (v_ledger_id,p_customer_id,NULL,NULL,NULL,NULL,v_direction,v_entry_type,
+    v_total::bigint,'NGN','farm-trade:'||v_trade_id,
+    CASE WHEN p_side='BUY' THEN 'Farm livestock purchase' ELSE 'Verified farm livestock sale proceeds' END,now());
+
+  INSERT INTO public."FarmCustomerTrade"
+    ("id","customerId","assetId","side","quantity","unitPriceKobo","totalKobo","quoteId",
+     "idempotencyKey","inventoryMovementId","ledgerEntryId","createdAt")
+  VALUES (v_trade_id,p_customer_id,p_asset_id,p_side,p_quantity,v_unit_price,v_total::bigint,
+    v_quote."id",trim(p_idempotency_key),v_movement_id,v_ledger_id,now());
+
+  INSERT INTO public."FarmCustomerHoldingMovement"
+    ("id","customerId","assetId","tradeId","quantityDelta","createdAt")
+  VALUES (gen_random_uuid()::text,p_customer_id,p_asset_id,v_trade_id,v_holding_delta,now());
+
+  RETURN jsonb_build_object('tradeId',v_trade_id,'side',p_side,'assetId',p_asset_id,
+    'quantity',p_quantity::text,'unitPriceKobo',v_unit_price::text,'totalKobo',v_total::bigint::text,
+    'currency','NGN','ledgerEntryId',v_ledger_id,'alreadyProcessed',false);
+END;
+$$;
+
+REVOKE ALL ON public."FarmCustomerHoldingMovement",public."FarmCustomerTrade",
+  public."FarmCustomerHoldingBalance" FROM PUBLIC,anon,authenticated;
+GRANT SELECT ON public."FarmCustomerHoldingBalance" TO service_role;
+GRANT SELECT,INSERT ON public."FarmCustomerHoldingMovement",public."FarmCustomerTrade" TO service_role;
+REVOKE ALL ON FUNCTION public.execute_customer_farm_trade(text,text,text,numeric,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.execute_customer_farm_trade(text,text,text,numeric,text) TO service_role;
