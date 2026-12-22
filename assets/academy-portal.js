@@ -39,6 +39,7 @@
     $('signedIn').classList.toggle('hidden', !token);
     $('myLearning').classList.toggle('hidden', !token);
     $('adminPanel').classList.toggle('hidden', !token || role !== 'ADMIN');
+    $('courseLibraryPanel').classList.toggle('hidden', !token || role !== 'ADMIN');
     $('authTitle').textContent = token ? 'Account connected' : 'Sign in to continue';
   }
   function renderCatalog() {
