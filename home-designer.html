@@ -183,7 +183,7 @@ if(canvas){
  function setEnvironment(){const mode=document.getElementById('environmentPreset')?.value||'day',weather=document.getElementById('weatherPreset')?.value||'clear';const presets={day:{sky:'#e8eee8',hemi:2,sun:2.2,sunColor:'#fff1d3',night:0},dusk:{sky:'#d8c4b0',hemi:1.1,sun:.85,sunColor:'#ffad75',night:.15},night:{sky:'#101b32',hemi:.35,sun:.12,sunColor:'#9bb8ff',night:.55}};const p=presets[mode];scene.background.set(p.sky);scene.children.includes(sun)&&(sun.intensity=p.sun);sun.color.set(p.sunColor);scene.children.find(o=>o.isHemisphereLight).intensity=p.hemi;nightFill.intensity=p.night;weatherMode=weather;weatherPoints.visible=weather!=='clear';weatherPoints.material.color.set(weather==='snow'?'#f4f7ff':'#b9d8ed');weatherPoints.material.size=weather==='snow'?.12:.075;document.getElementById('environmentStatus').textContent=mode[0].toUpperCase()+mode.slice(1)+' · '+weather[0].toUpperCase()+weather.slice(1)+' weather';}
  const camera=new THREE.PerspectiveCamera(48,840/560,.1,500);
  const siteParams=new URLSearchParams(location.search);
- const sitePlot=(siteParams.get('plot')||'').match(/^P-\\d{2}-\\d{2}$/)?.[0]||'';
+ const sitePlot=(siteParams.get('plot')||'').match(/^P-\d{2}-\d{2}$/)?.[0]||'';
  const siteX=Number(siteParams.get('startX')),siteZ=Number(siteParams.get('startZ'));
  const hasSiteOrigin=sitePlot&&Number.isFinite(siteX)&&Number.isFinite(siteZ);
  if(hasSiteOrigin){
