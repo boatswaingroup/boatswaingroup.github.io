@@ -27,3 +27,5 @@ FOR EACH ROW EXECUTE FUNCTION public.enforce_customer_farm_tradeable_asset();
 CREATE TRIGGER "FarmCustomerSaleRequest_tradeable_asset_guard"
 BEFORE INSERT ON public."FarmCustomerSaleRequest"
 FOR EACH ROW EXECUTE FUNCTION public.enforce_customer_farm_tradeable_asset();
+
+REVOKE ALL ON FUNCTION public.enforce_customer_farm_tradeable_asset() FROM PUBLIC, anon, authenticated;
