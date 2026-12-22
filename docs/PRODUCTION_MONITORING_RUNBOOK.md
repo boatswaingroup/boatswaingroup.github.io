@@ -1,0 +1,34 @@
+# Production availability monitoring runbook
+
+## Automated monitor
+
+The GitHub Actions workflow `.github/workflows/production-monitoring.yml` runs every 15 minutes and on manual dispatch. It checks:
+
+1. The public GitHub Pages website returns HTTP 200 and serves the Boatswain HTML.
+2. Supabase Edge API `/health` and `/ready` return HTTP 200 with `ok: true` and `database: connected`.
+3. The public estate catalogue returns HTTP 200 and a JSON `estates` array.
+
+A failed check produces a failed GitHub Actions run. Repository notification settings determine who receives the alert. This is an availability and contract monitor only; it does not prove customer authentication, payment settlement, plot allocation, farm trading, data correctness, backups or mobile-device behavior.
+
+## Incident response
+
+1. Open the failed run and identify the failed endpoint and HTTP response.
+2. Check the Supabase project status and Edge Function logs in the Supabase dashboard.
+3. Check the GitHub Pages deployment history if the website check failed.
+4. Do not retry financial operations or manually credit a wallet to recover from an outage.
+5. Record the incident, affected time window, customer impact and recovery actions.
+6. After service restoration, run the workflow manually and confirm all checks pass.
+7. For data integrity concerns, pause affected customer transactions and reconcile provider events, immutable ledger entries and database records before reopening.
+
+## Remaining operational gates
+
+- Configure an on-call owner and ensure repository Actions failure notifications reach that owner.
+- Add a monitored error/latency platform and alert routing appropriate to the production support agreement.
+- Configure Supabase backup retention and complete a documented restore rehearsal.
+- Add provider-specific payment reconciliation only after Boatswain selects and contracts a provider.
+- Keep production secrets in Supabase/GitHub protected secret stores; never put them in this workflow or repository.
+- Treat real-device iOS Safari and Android tests as separate release evidence.
+
+## Scope and limitations
+
+The monitor makes unauthenticated public requests only. It does not read or write customer data, does not expose secrets, and does not mutate production records. The configured Supabase project URL is the current project documented by the repository; confirm it before changing production infrastructure.
