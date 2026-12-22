@@ -498,7 +498,7 @@ const designProjectSchema = z.object({
   description: z.string().trim().max(2000).optional(),
   estateId: z.string().cuid().nullable().optional(),
   plotId: z.string().cuid().nullable().optional(),
-  document: z.record(z.unknown())
+  document: z.record(z.string(), z.unknown())
 });
 const constructionEstimateSchema = z.object({
   floorAreaSqm: z.number().positive().max(100000).refine(value => Math.abs(value * 100 - Math.round(value * 100)) < 0.000001, 'Floor area must be precise to two decimal places'),
