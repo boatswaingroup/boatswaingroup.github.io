@@ -82,11 +82,26 @@ try:
         (window.__browserErrors ||= []).push(String(e.reason));
       });
     """})
-    driver.get("http://127.0.0.1:4173/home-designer.html")
+    driver.get("http://127.0.0.1:4173/home-designer.html?plot=P-03-04&startX=4.2&startZ=4&avatar=builder&outfit=gold")
     wait = WebDriverWait(driver, 30)
     wait.until(lambda d: d.execute_script(
-        "return !!window.BoatswainArchitecture && !!window.ClipperLib"
+        "return !!window.BoatswainArchitecture && !!window.ClipperLib && !!window.__boatswainAvatar"
     ))
+    assert driver.find_element(By.ID, "siteContextNotice").is_displayed(), "Selected estate plot context should be shown"
+    avatar_info = driver.execute_script("return window.__boatswainAvatarInfo")
+    assert avatar_info["role"] == "builder" and avatar_info["outfit"] == "gold", "Selected builder role and outfit should carry into Home Designer"
+    assert avatar_info["plot"] == "P-03-04" and avatar_info["startX"] == 4.2 and avatar_info["startZ"] == 4, "Avatar should start at the selected estate plot coordinates"
+    driver.find_element(By.ID, "walkModeBtn").click()
+    assert driver.find_element(By.ID, "walkPad").is_displayed(), "Touch movement controls should appear in walk mode"
+    start_position = driver.execute_script("return [window.__boatswainAvatar.position.x, window.__boatswainAvatar.position.z]")
+    driver.execute_async_script("""
+      const done=arguments[0],button=document.querySelector('#walkPad [data-move="w"]');
+      button.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerId:1}));
+      setTimeout(()=>{button.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,cancelable:true,pointerId:1}));done();},350);
+    """)
+    moved_position = driver.execute_script("return [window.__boatswainAvatar.position.x, window.__boatswainAvatar.position.z]")
+    assert moved_position != start_position, "On-screen movement should move the visible 3D avatar"
+    driver.find_element(By.ID, "walkModeBtn").click()
 
     results = driver.execute_async_script("""
       const done = arguments[0];
