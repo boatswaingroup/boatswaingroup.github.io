@@ -18,14 +18,14 @@ const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const docker = process.platform === 'win32' ? 'docker.exe' : 'docker';
 
 if (!existsSync(path.join(backendDir, 'node_modules'))) {
-  console.log('[Boatswain] Backend dependencies are missing; installing them now …');
+  console.log('[Boatswain] Backend dependencies are missing; installing the exact locked versions now …');
   try {
     await new Promise((resolve, reject) => {
-      const child = spawn(npm, ['install', '--prefix', 'backend'], {
+      const child = spawn(npm, ['ci', '--prefix', 'backend'], {
         cwd: root, stdio: 'inherit', env: process.env, shell: process.platform === 'win32'
       });
       child.once('error', reject);
-      child.once('exit', code => code === 0 ? resolve() : reject(new Error(`npm install --prefix backend exited with code ${code}`)));
+      child.once('exit', code => code === 0 ? resolve() : reject(new Error(`npm ci --prefix backend exited with code ${code}`)));
     });
   } catch (error) {
     console.error('[Boatswain] Backend dependency installation failed. Check your network and npm configuration, then retry.');
