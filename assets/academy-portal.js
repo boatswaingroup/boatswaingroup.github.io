@@ -1,0 +1,149 @@
+(() => {
+  const localHost = ['localhost', '127.0.0.1'].includes(location.hostname);
+  const API = localHost ? 'http://localhost:5000' : '';
+  const tokenKey = 'boatswain-local-portal-token';
+  const roleKey = 'boatswain-local-portal-role';
+  let token = sessionStorage.getItem(tokenKey) || '';
+  let role = sessionStorage.getItem(roleKey) || '';
+  let courses = [];
+  let lessonDrafts = [];
+  const $ = (id) => document.getElementById(id);
+  const status = (message, kind = '') => { $('apiStatus').textContent = message; $('apiStatus').className = 'status ' + kind; };
+  async function api(path, options = {}) {
+    if (!API) throw new Error('The Academy API is not deployed on this website yet. Run the full local application with npm run dev, or configure the approved cloud API before public launch.');
+    const response = await fetch(API + path, {
+      ...options,
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(options.headers || {}) }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'The learning service could not complete this request.');
+    return data;
+  }
+  function node(tag, text, className) {
+    const el = document.createElement(tag);
+    if (text !== undefined) el.textContent = text;
+    if (className) el.className = className;
+    return el;
+  }
+  function syncAuth() {
+    $('loginForm').classList.toggle('hidden', !!token);
+    $('signedIn').classList.toggle('hidden', !token);
+    $('myLearning').classList.toggle('hidden', !token);
+    $('adminPanel').classList.toggle('hidden', !token || role !== 'ADMIN');
+    $('authTitle').textContent = token ? 'Account connected' : 'Sign in to continue';
+  }
+  function renderCatalog() {
+    const root = $('courseCatalog'); root.replaceChildren();
+    if (!courses.length) { root.append(node('p', 'No published courses are available yet.', 'muted')); return; }
+    for (const course of courses) {
+      const card = node('article', undefined, 'course');
+      card.append(node('span', course.durationMonths + '-month programme', 'tag'));
+      card.append(node('h3', course.title));
+      card.append(node('p', course.description));
+      card.append(node('p', course.lessons.length + ' lessons · ' + course.credentialLabel));
+      card.append(node('p', course.accreditationNote, 'muted'));
+      const outline = node('details');
+      outline.append(node('summary', 'View course outline'));
+      const list = node('ol');
+      for (const lesson of course.lessons) {
+        const item = node('li', lesson.title);
+        if (lesson.summary) item.append(node('small', ' — ' + lesson.summary));
+        list.append(item);
+      }
+      outline.append(list); card.append(outline);
+      const button = node('button', token ? 'Enrol in this course' : 'Sign in to enrol');
+      button.type = 'button';
+      button.addEventListener('click', async () => {
+        if (!token) { $('loginForm').scrollIntoView({ behavior: 'smooth', block: 'center' }); status('Sign in with your Boatswain customer account to enrol.'); return; }
+        button.disabled = true;
+        try { await api('/api/me/academy/enrollments', { method: 'POST', body: JSON.stringify({ courseId: course.id }) }); await loadEnrollments(); status('Course enrolment is active.', 'success'); }
+        catch (error) { status(error.message, 'error'); }
+        finally { button.disabled = false; }
+      });
+      card.append(button); root.append(card);
+    }
+  }
+  async function loadCatalog() {
+    const data = await api('/api/academy/courses');
+    courses = data.courses || [];
+    renderCatalog();
+  }
+  async function loadEnrollments() {
+    if (!token) return;
+    const data = await api('/api/me/academy/enrollments');
+    const root = $('enrollments'); root.replaceChildren();
+    if (!data.enrollments?.length) { root.append(node('p', 'You have not enrolled in a course yet.', 'muted')); return; }
+    for (const enrollment of data.enrollments) {
+      const card = node('article', undefined, 'course-detail');
+      card.append(node('h3', enrollment.course.title));
+      card.append(node('span', enrollment.progressPercent + '% complete · ' + enrollment.completedLessons + '/' + enrollment.totalLessons + ' lessons', 'tag'));
+      for (const lesson of enrollment.course.lessons) {
+        const completed = enrollment.progress.some(item => item.lessonId === lesson.id);
+        const section = node('section', undefined, 'lesson');
+        section.append(node('h4', lesson.sequence + '. ' + lesson.title + (completed ? ' ✓' : '')));
+        if (lesson.summary) section.append(node('p', lesson.summary));
+        section.append(node('p', lesson.content));
+        if (lesson.resourceUrl) {
+          const link = node('a', 'Open learning resource'); link.href = lesson.resourceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer'; section.append(link);
+        }
+        const done = node('button', completed ? 'Lesson completed' : 'Mark lesson complete', completed ? 'secondary' : '');
+        done.type = 'button'; done.disabled = completed || enrollment.status === 'COMPLETED';
+        done.addEventListener('click', async () => {
+          done.disabled = true;
+          try {
+            await api('/api/me/academy/enrollments/' + encodeURIComponent(enrollment.id) + '/lessons/' + encodeURIComponent(lesson.id) + '/complete', { method: 'POST', body: '{}' });
+            await loadEnrollments(); status('Lesson progress saved to your account.', 'success');
+          } catch (error) { done.disabled = false; status(error.message, 'error'); }
+        });
+        section.append(done); card.append(section);
+      }
+      root.append(card);
+    }
+  }
+  $('loginForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = $('loginForm').querySelector('button'); button.disabled = true;
+    const form = new FormData(event.currentTarget);
+    try {
+      const data = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email: form.get('email'), password: form.get('password') }) });
+      token = data.accessToken; role = data.customer?.role || '';
+      sessionStorage.setItem(tokenKey, token); sessionStorage.setItem(roleKey, role);
+      $('welcome').textContent = 'Signed in as ' + (data.customer?.fullName || data.customer?.email || 'Boatswain learner') + ' · ' + role;
+      syncAuth(); await loadEnrollments(); renderCatalog(); status('Your private learning account is connected.', 'success');
+    } catch (error) { status(error.message, 'error'); }
+    finally { button.disabled = false; }
+  });
+  $('logout').addEventListener('click', async () => {
+    try { if (token) await api('/api/auth/logout', { method: 'POST', body: '{}' }); } catch {}
+    token = ''; role = ''; sessionStorage.removeItem(tokenKey); sessionStorage.removeItem(roleKey); $('welcome').textContent = ''; syncAuth(); renderCatalog(); $('enrollments').replaceChildren(); status('You have signed out.'); 
+  });
+  $('addLesson').addEventListener('click', () => {
+    const title = $('lessonTitle').value.trim(), content = $('lessonContent').value.trim();
+    if (title.length < 3 || content.length < 20) { status('Add a lesson title and at least 20 characters of lesson material.', 'error'); return; }
+    lessonDrafts.push({ title, summary: $('lessonSummary').value.trim(), content, sequence: lessonDrafts.length + 1 });
+    $('lessonTitle').value = ''; $('lessonSummary').value = ''; $('lessonContent').value = '';
+    $('lessonCount').textContent = lessonDrafts.length + ' lessons added';
+    $('lessonDrafts').replaceChildren(...lessonDrafts.map(item => node('li', item.sequence + '. ' + item.title)));
+    status('Lesson added to the course draft.');
+  });
+  $('courseForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (lessonDrafts.length === 0) { status('Add at least one lesson before creating a course.', 'error'); return; }
+    const form = new FormData(event.currentTarget);
+    const title = String(form.get('title')).trim();
+    const slug = title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' + Date.now().toString(36);
+    const payload = { slug, title, description: form.get('description'), durationMonths: Number(form.get('durationMonths')), lessons: lessonDrafts };
+    try {
+      const created = await api('/api/staff/academy/courses', { method: 'POST', body: JSON.stringify(payload) });
+      await api('/api/staff/academy/courses/' + encodeURIComponent(created.course.id) + '/status', { method: 'PATCH', body: JSON.stringify({ status: 'PUBLISHED' }) });
+      lessonDrafts = []; event.currentTarget.reset(); $('lessonCount').textContent = '0 lessons added'; $('lessonDrafts').replaceChildren();
+      await loadCatalog(); status('Course created and published to the catalogue.', 'success');
+    } catch (error) { status(error.message, 'error'); }
+  });
+  syncAuth();
+  if (token) $('welcome').textContent = 'Signed in session · ' + role;
+  (async () => {
+    try { await loadCatalog(); if (token) await loadEnrollments(); status('Learning catalogue connected.', 'success'); }
+    catch (error) { status(error.message, 'error'); }
+  })();
+})();
