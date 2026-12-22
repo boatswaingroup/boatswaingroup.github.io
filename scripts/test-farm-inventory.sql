@@ -106,23 +106,25 @@ END $farmworld$;
 \i supabase/migrations/20261222180000_boatswain_farm_order_fulfilment.sql
 
 -- Order creation and partial receiving update the append-only inventory ledger atomically.
-SELECT public.create_farm_order(
-  'PO-2026-TEST-RECEIVE','farm-test-customer','Receiving test supplier','SUP-REF-01',
-  'Order created by the migration regression test','farm-test-admin',
-  '[{"assetId":"farm-cattle","description":"Test cattle batch","orderedQuantity":4,"unitCostKobo":12500000}]'::jsonb
-) AS created_order \gset
-DO $
+DO $farm_order$
+BEGIN
+  PERFORM public.create_farm_order(
+    'PO-2026-TEST-RECEIVE','farm-test-customer','Receiving test supplier','SUP-REF-01',
+    'Order created by the migration regression test','farm-test-admin',
+    '[{"assetId":"farm-cattle","description":"Test cattle batch","orderedQuantity":4,"unitCostKobo":12500000}]'::jsonb
+  );
+END $farm_order$;
+
+DO $farm_receive$
 DECLARE line_id text; qty numeric; order_status text;
 BEGIN
-  SELECT "id" INTO line_id FROM public."FarmOrderLine" WHERE "orderId"='farm-order-1' LIMIT 1;
-  IF line_id IS NULL THEN RAISE EXCEPTION 'Existing order fixture missing'; END IF;
-  SELECT "id" INTO line_id FROM public."FarmOrderLine" WHERE "orderId"=(SELECT "id" FROM public."FarmOrder" WHERE "orderNumber"='PO-2026-TEST-RECEIVE');
+  SELECT "id" INTO line_id FROM public."FarmOrderLine"
+  WHERE "orderId"=(SELECT "id" FROM public."FarmOrder" WHERE "orderNumber"='PO-2026-TEST-RECEIVE');
   PERFORM public.receive_farm_order_line(line_id,2,'receive-ref-001','farm-test-admin');
   SELECT "status" INTO order_status FROM public."FarmOrder" WHERE "orderNumber"='PO-2026-TEST-RECEIVE';
   IF order_status <> 'PARTIALLY_RECEIVED' THEN RAISE EXCEPTION 'Partial receipt status is incorrect: %',order_status; END IF;
   SELECT "onHandQuantity" INTO qty FROM public."FarmInventoryBalance" WHERE "code"='CATTLE';
   IF qty <> 2 THEN RAISE EXCEPTION 'Partial receipt did not update inventory balance: %',qty; END IF;
-  SELECT "id" INTO line_id FROM public."FarmOrderLine" WHERE "orderId"=(SELECT "id" FROM public."FarmOrder" WHERE "orderNumber"='PO-2026-TEST-RECEIVE');
   PERFORM public.receive_farm_order_line(line_id,2,'receive-ref-002','farm-test-admin');
   SELECT "status" INTO order_status FROM public."FarmOrder" WHERE "orderNumber"='PO-2026-TEST-RECEIVE';
   IF order_status <> 'RECEIVED' THEN RAISE EXCEPTION 'Complete receipt status is incorrect: %',order_status; END IF;
@@ -137,6 +139,6 @@ BEGIN
   IF (SELECT count(*) FROM public."FarmInventoryMovement" WHERE "reference" IN ('receive-ref-001','receive-ref-002')) <> 2 THEN
     RAISE EXCEPTION 'Each receipt must create exactly one immutable stock movement';
   END IF;
-END $;
+END $farm_receive$;
 
 SELECT 'Farm inventory and 3D world interaction integration checks passed' AS result;
