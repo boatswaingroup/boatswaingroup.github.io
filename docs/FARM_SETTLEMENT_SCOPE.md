@@ -95,3 +95,9 @@ Operational rules:
 - Browser roles have no direct access to farm operational tables. Writes must go through authenticated server-side routes with role checks and validation.
 
 This migration establishes the database ledger and CI integration test. It does **not** yet expose live livestock trading, provider-sourced market feeds, supplier payment, customer-owned livestock portfolios or sale proceeds to the wallet. Those require server-side order/settlement workflows, verified market data, permissions and transaction documents before being represented as operational features.
+
+## Persistent 3D farm-world interaction history
+
+Signed-in customers can save FEED, WATER, INSPECT and PET actions for demonstration animals to a private append-only account history. These events are rate-limited and stored separately from operational farm-care records. They do not prove that feed was physically delivered, water supplied, an animal examined, or that inventory, health, staff activity, feed stores, costs or wallet balances changed.
+
+The browser has no direct table access. Writes and reads pass through the authenticated Boatswain API; only the service role can access the history table. The Supabase migration and Edge Function must be applied/deployed before this history is available in production.
