@@ -2,7 +2,7 @@
 
 ## Operating rule
 
-The received farm inventory ledger is the sole source of saleable stock. Customer-facing quantities are derived from immutable operational movements; project-brief examples and browser state are never seeded as stock.
+The received farm inventory ledger is the sole source of saleable stock. Customer-facing quantities are derived from immutable operational movements; project-brief examples and browser state are never seeded as stock. The customer marketplace is limited at both the API and database layers to active LIVESTOCK, POULTRY and AQUACULTURE assets. Crops, feed inputs and miscellaneous assets are not eligible for customer livestock trades.
 
 ## Customer purchase
 
@@ -24,12 +24,13 @@ The received farm inventory ledger is the sole source of saleable stock. Custome
 
 ## Four-month care
 
-A customer care plan can be created only for an asset and quantity currently owned by that customer. The database fixes the period at four months and creates monthly itemized cost lines. Plans are budgets only; they do not claim that feeding, veterinary treatment, labour or maintenance was actually delivered. Actual service evidence must be recorded separately.
+A customer care plan can be created only for an asset and quantity currently owned by that customer. The database fixes the period at four months and creates monthly itemized cost lines. The customer portal displays the per-month breakdown and the total four-month planned budget. Plans are budgets only; they do not claim that feeding, veterinary treatment, labour or maintenance was actually delivered. Actual service evidence must be recorded separately.
 
 ## Release gates
 
 - [ ] CI PostgreSQL regression suite passes, including oversell, insufficient wallet, idempotency, unauthorized RPC, unowned resale, duplicate pending sale reservation, inspection approval/rejection and care-plan ownership.
-- [ ] Review the migration on a production-like Supabase project and confirm schema/function privileges.
+- [ ] Review migrations `20261222230000_boatswain_customer_farm_trading.sql` and `20261223001000_boatswain_customer_farm_trade_asset_guard.sql` on a production-like Supabase project and confirm schema/function privileges.
+- [ ] Verify that non-livestock asset categories are rejected by the database trigger, not merely hidden in the customer interface.
 - [ ] Apply the migration to the intended Supabase environment and deploy the updated Boatswain API Edge Function.
 - [ ] Configure and test the staff administrator workflow and operational inspection evidence.
 - [ ] Seed opening stock only from an approved physical count; do not assume 4 cattle, 20 chickens, 3 horses or 100 fish are available.
@@ -38,4 +39,4 @@ A customer care plan can be created only for an asset and quantity currently own
 
 No provider integration is required for a purchase paid from an already verified NGN wallet balance. Incoming wallet funding still requires the separately documented approved virtual-account provider and verified webhook settlement. This feature does not implement withdrawals.
 
-**Current delivery boundary:** code and regression tests are authored in the customer-farm-trading feature branch. Until the pull request is merged, the Supabase migration is applied and the Edge Function is deployed, the live website must not be represented as offering real livestock trading.
+**Current delivery boundary:** customer trading code and its initial regression suite have been merged to `main` (PR #48). Additional asset-eligibility and customer care-schedule improvements are in PR #50. The live website must not be represented as offering real livestock trading until all required migrations are applied to the intended Supabase project, the updated Edge Function is deployed, opening stock is physically verified, and controlled staging settlement tests pass.
