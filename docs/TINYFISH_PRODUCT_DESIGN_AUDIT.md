@@ -186,3 +186,8 @@ Set `PASSWORD_RESET_URL` to the deployed HTTPS customer website and configure `S
 ### Password recovery preview verification note
 
 TinyFish's final attempt to open the immutable development HTML through the third-party raw preview returned 404, so a separate visual inspection of the new reset forms could not be completed. The actual branch source contains the forgot-password request and reset-confirm forms, and the GitHub Actions Chromium smoke test passed their interaction using a mocked API. The API integration tests also passed the generic response, hashed token storage, expiry, single-use enforcement, new-password login and session revocation cases. Do not interpret the third-party preview failure as an application 404.
+
+
+## Browser tooling update — 22 December 2026
+
+The legacy browser-audit integration has been retired. Current reference-site browsing and read-only crawling must use **Selenium controlling Chromium**, via `scripts/audit-reference-site.py` and `requirements-browser.txt`. The repository checks workflow installs Chromium and Selenium before running this audit. Historical observations above remain historical records; they do not authorize using TinyFish for new browsing work.
