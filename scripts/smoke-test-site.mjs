@@ -75,6 +75,15 @@ try {
   if (await page.locator('#noProperties').isHidden()) throw new Error('Empty search state was not displayed');
   await page.locator('#search').fill('');
   await page.setViewportSize({ width: 390, height: 844 });
+  const mobileMeta = await page.locator('meta[name="viewport"]').getAttribute('content');
+  if (!mobileMeta?.includes('viewport-fit=cover')) throw new Error('iPhone viewport must include safe-area support');
+  if (!(await page.locator('link[rel="manifest"]').count())) throw new Error('PWA manifest link is missing');
+  const phoneOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+  if (phoneOverflow) throw new Error('Landing page has horizontal overflow at an iPhone viewport');
+  await page.setViewportSize({ width: 320, height: 740 });
+  const compactOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+  if (compactOverflow) throw new Error('Landing page has horizontal overflow at a compact phone viewport');
+  await page.setViewportSize({ width: 390, height: 844 });
   if (!(await page.locator('#menuToggle').isVisible())) throw new Error('Mobile navigation toggle is not visible');
   await page.locator('#menuToggle').click();
   if (!(await page.locator('#primaryNav a[href="#properties"]').isVisible())) throw new Error('Mobile navigation did not open');
