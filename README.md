@@ -6,6 +6,7 @@ A mobile-first Boatswain Group platform spanning Property World, Farm World, Hom
 
 ## Current implementation
 
+- Procedural 3D estate/farm visitor avatar with role/outfit selection, plot-based starting point, keyboard/touch navigation and local demonstration animal feeding/watering interactions.
 - Responsive six-module landing page linking the property catalogue, farm settlement concept, Home Designer, Construction Studio, planned Animation Studio and customer centre.
 - Boatswain Properties catalogue, search, filters and detail links based on the audited public reference site; all commercial details remain unverified until approved by the business.
 - Separate Node/Express/TypeScript API and PostgreSQL/Prisma data layer.
