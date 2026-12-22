@@ -30,6 +30,10 @@ The landing page's 3D estate/farm model is illustrative, not a survey-accurate c
 
 The new `farm-world.html` page introduces the proposed 150-acre Boatswain Farm Settlement in Ibadan, using the supplied concept references. It presents the poster's land-use schedule, crop programme, facilities and circular farm workflow. The source images contain a discrepancy between 150 acres (about 607,028 m²) and a separate 1,500,000 m² label; the page flags this for survey confirmation. All farm layout, acreage and facility information remains conceptual until verified.
 
+## Cross-device access
+
+See [Cross-device access and acceptance](docs/CROSS_DEVICE_ACCESS.md) for iPhone/iPad Safari installation, Android access, offline boundaries and the physical-device release checklist.
+
 ## Local full-stack development
 
 Requirements: Node.js 22+ and Docker Desktop (or Docker Engine with Docker Compose v2).
