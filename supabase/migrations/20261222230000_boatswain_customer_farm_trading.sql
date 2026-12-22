@@ -197,6 +197,7 @@ CREATE FUNCTION public.create_customer_farm_care_plan(
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   v_owned numeric(18,3);
+  v_pending numeric(18,3);
   v_plan jsonb;
   v_plan_id text;
 BEGIN
@@ -208,8 +209,12 @@ BEGIN
   SELECT COALESCE(sum("quantityDelta"),0) INTO v_owned
     FROM public."FarmCustomerHoldingMovement"
     WHERE "customerId"=p_customer_id AND "assetId"=p_asset_id;
-  IF v_owned < p_planned_quantity THEN
-    RAISE EXCEPTION 'Care plan quantity exceeds the livestock currently owned by this customer';
+  SELECT COALESCE(sum("quantity"),0) INTO v_pending
+    FROM public."FarmCustomerSaleRequest"
+    WHERE "customerId"=p_customer_id AND "assetId"=p_asset_id
+      AND "status"='PENDING_INSPECTION' AND "createdAt">now()-interval '24 hours';
+  IF v_owned-v_pending < p_planned_quantity THEN
+    RAISE EXCEPTION 'Care plan quantity exceeds the livestock currently available to this customer';
   END IF;
   v_plan := public.create_farm_care_plan(
     p_asset_id,p_title,p_start_date,4,p_planned_quantity,p_notes,p_customer_id,p_cost_items
