@@ -30,6 +30,8 @@
   }
   function calculate(){return {rental:rental(),retirement:retirement()};}
   const ids=['propertyName','nightlyRate','availableNights','occupancy','averageStay','platformFee','managementFee','maintenanceRate','cleaningCost','utilities','otherCosts','financePayment','initialInvestment','retirementName','startingBalance','monthlyContribution','targetAmount','years','annualReturn','inflation'];
+  $('rentalForm').addEventListener('submit',event=>event.preventDefault());
+  $('retirementForm').addEventListener('submit',event=>event.preventDefault());
   ids.forEach(id=>$(id).addEventListener('input',calculate));
   function snapshot(){return Object.fromEntries(ids.map(id=>[id,$(id).value]));}
   function apply(data){for(const id of ids)if(data[id]!==undefined)$(id).value=String(data[id]);calculate();}
