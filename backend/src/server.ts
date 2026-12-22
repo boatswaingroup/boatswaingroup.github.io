@@ -470,7 +470,7 @@ app.get('/api/staff/enquiries', authenticate, requireStaff, asyncRoute(async (_r
 app.post('/api/plots/:plotId/reservations', authenticate, requireActiveCustomer, asyncRoute(async (req, res) => {
   const plotId = req.params.plotId;
   const now = new Date();
-  let result: { id: string; plotId: string; status: ReservationStatus; expiresAt: Date } | null;
+  let result: { id: string; plotId: string; status: ReservationStatus; expiresAt: Date } | null = null;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       result = await prisma.$transaction(async tx => {
