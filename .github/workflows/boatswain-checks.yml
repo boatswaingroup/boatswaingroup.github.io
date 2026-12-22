@@ -37,6 +37,7 @@ jobs:
           node-version: 22
       - name: Check helper script syntax
         run: |
+          python3 -m py_compile blender/boatswain_estate_scene.py
           bash -n scripts/import-winning-game-foundation.sh
           node --check scripts/dev.mjs
           node --check scripts/build-android-web.mjs
