@@ -54,7 +54,9 @@ afterAll(async () => {
   if (workforceWorkerId) {
     await prisma.timesheet.deleteMany({ where: { workerId: workforceWorkerId } });
     await prisma.workAssignment.deleteMany({ where: { workerId: workforceWorkerId } });
+    await prisma.$executeRawUnsafe('ALTER TABLE "WorkerAuditEvent" DISABLE TRIGGER "WorkerAuditEvent_immutable"');
     await prisma.workerAuditEvent.deleteMany({ where: { workerId: workforceWorkerId } });
+    await prisma.$executeRawUnsafe('ALTER TABLE "WorkerAuditEvent" ENABLE TRIGGER "WorkerAuditEvent_immutable"');
     await prisma.worker.deleteMany({ where: { id: workforceWorkerId } });
   }
   await prisma.installment.deleteMany({ where: { paymentPlan: { reservation: { plotId } } } });
