@@ -10,6 +10,9 @@ assert.match(edgeApi,/path === "\/api\/farm\/market"/,'Public farm market endpoi
 assert.match(edgeApi,/path === "\/api\/staff\/farm\/assets"/,'Administrator farm inventory endpoint must exist');
 assert.match(edgeApi,/FarmInventoryMovement/,'Farm inventory API must write to the append-only movement ledger');
 assert.match(edgeApi,/FarmMarketQuote/,'Farm market API must store sourced observations');
+assert.match(edgeApi,/const customerMutation =/,'Supabase API must identify customer mutations that require account approval');
+assert.match(edgeApi,/customer\?\.role !== "CUSTOMER" \|\| customer\?\.accountStatus !== "ACTIVE"/,'Supabase API must reject customer mutations for pending, suspended, rejected and non-customer accounts');
+assert.match(edgeApi,/api\\/plots\\/\[\^\/\]\+\\/reservations/,'Supabase API approval gate must cover plot reservations');
 assert.match(farmMigration,/CREATE VIEW public\."FarmInventoryBalance"/,'Farm inventory balance view must be present');
 assert.match(farmMigration,/FarmInventoryMovement_nonnegative/,'Farm inventory must reject negative stock');
 const readMeta=name=>html.match(new RegExp('<meta name="'+name+'" content="([^"]+)"'))?.[1];
