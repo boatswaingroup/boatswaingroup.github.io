@@ -82,6 +82,11 @@ button,a,input,select,textarea{touch-action:manipulation}input,select,textarea{f
 .visitor-pad [data-avatar-move]{min-width:42px;min-height:38px}
 .landscape-hint{color:#f4d58e;font-size:12px;margin:8px 0 0}
 @media(max-width:680px){.estate-visitor-tools{grid-template-columns:1fr}.estate-visitor-tools>div{padding:12px}}
+
+/* Keep estate navigation controls inside the available phone viewport. */
+.experience-controls,.experience-controls>*{min-width:0}
+.experience-controls select,#estateDistrictSelect{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+@media(max-width:680px){.experience-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.experience-controls select{grid-column:1/-1}}
 </style>
 </head>
 <body>
