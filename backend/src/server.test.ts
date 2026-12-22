@@ -10,6 +10,7 @@ const suffix = `test-${Date.now()}`;
 const password = 'Correct-Horse-Battery-42!';
 let customerToken = '';
 let secondCustomerToken = '';
+let pendingCustomerToken = '';
 let estateId = '';
 let plotId = '';
 let adminToken = '';
@@ -37,6 +38,12 @@ beforeAll(async () => {
   plotId = plot.id;
   customerToken = await register(`${suffix}-one@example.test`);
   secondCustomerToken = await register(`${suffix}-two@example.test`);
+  // Transactional customer journeys are available only after an explicit account approval.
+  await prisma.customer.updateMany({
+    where: { email: { in: [`${suffix}-one@example.test`, `${suffix}-two@example.test`] } },
+    data: { accountStatus: 'ACTIVE' }
+  });
+  pendingCustomerToken = await register(`${suffix}-pending@example.test`);
   const admin = await prisma.customer.create({ data: {
     fullName: 'Boatswain Test Admin', email: `${suffix}-admin@example.test`, phone: '+2348030000001',
     passwordHash: await bcrypt.hash(password, 12), role: CustomerRole.ADMIN, accountStatus: 'ACTIVE'
@@ -79,6 +86,25 @@ afterAll(async () => {
 });
 
 describe('Boatswain Property API', () => {
+  it('blocks pending customers from reserving plots and creating cloud transactions', async () => {
+    const reservation = await request(app).post(`/api/plots/${plotId}/reservations`)
+      .set('Authorization', `Bearer ${pendingCustomerToken}`);
+    expect(reservation.status).toBe(403);
+    expect(reservation.body.error).toContain('approved and active');
+    const design = await request(app).post('/api/me/design-projects')
+      .set('Authorization', `Bearer ${pendingCustomerToken}`)
+      .send({ title: 'Pending customer design', document: { schemaVersion: 1 } });
+    expect(design.status).toBe(403);
+    const enrollment = await request(app).post('/api/me/academy/enrollments')
+      .set('Authorization', `Bearer ${pendingCustomerToken}`)
+      .send({ courseId: 'not-a-course' });
+    expect(enrollment.status).toBe(403);
+    const pendingProfile = await request(app).get('/api/me')
+      .set('Authorization', `Bearer ${pendingCustomerToken}`);
+    expect(pendingProfile.status).toBe(200);
+    expect(pendingProfile.body.customer.accountStatus).toBe('PENDING');
+  });
+
   it('enforces staff-only workforce access and records worker, assignment and timesheet audit', async () => {
     expect((await request(app).get('/api/staff/workers').set('Authorization', 'Bearer ' + customerToken)).status).toBe(403);
     expect((await request(app).get('/api/staff/workers').set('Authorization', 'Bearer ' + salesToken)).status).toBe(403);
