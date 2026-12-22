@@ -332,9 +332,19 @@ END;
 $$;
 
 CREATE FUNCTION public.prevent_farm_sale_request_mutation()
-RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN RAISE EXCEPTION 'Farm sale requests are immutable except for the controlled review workflow'; END;
-$$;
+RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'Farm sale requests cannot be deleted'; END IF;
+  IF OLD."status"<>'PENDING_INSPECTION' OR NEW."status" NOT IN ('ACCEPTED','REJECTED')
+     OR NEW."id"<>OLD."id" OR NEW."customerId"<>OLD."customerId"
+     OR NEW."assetId"<>OLD."assetId" OR NEW."quantity"<>OLD."quantity"
+     OR NEW."quoteId"<>OLD."quoteId" OR NEW."idempotencyKey"<>OLD."idempotencyKey"
+     OR NEW."createdAt"<>OLD."createdAt" THEN
+    RAISE EXCEPTION 'Only the controlled review workflow may decide a pending farm sale request';
+  END IF;
+  RETURN NEW;
+END;
+$;
 CREATE TRIGGER "FarmCustomerSaleRequest_guard"
 BEFORE UPDATE OR DELETE ON public."FarmCustomerSaleRequest"
 FOR EACH ROW EXECUTE FUNCTION public.prevent_farm_sale_request_mutation();
