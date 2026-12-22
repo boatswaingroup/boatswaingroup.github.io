@@ -10,6 +10,7 @@ on:
       - 'farm-world.html'
       - 'academy.html'
       - 'workforce.html'
+      - 'construction-studio.html'
       - 'assets/**'
       - 'docs/**'
       - 'vendor/**'
@@ -100,6 +101,8 @@ jobs:
           test -s www/farm-world.html
           test -s www/academy.html
           test -s www/workforce.html
+          test -s www/construction-studio.html
+          test -s www/assets/construction-studio.js
           test -s www/assets/academy-portal.js
           test -s www/assets/workforce-portal.js
           test -s www/docs/COMPREHENSIVE_PLATFORM_SCOPE.md
