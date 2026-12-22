@@ -97,6 +97,7 @@ jobs:
         working-directory: android
         run: |
           npm install --no-audit --no-fund
+          npm audit fix --no-fund
           npm audit --audit-level=high
 
       - name: Build web bundle and create Android project
