@@ -233,7 +233,9 @@ Deno.serve(async (req: Request) => {
         /^\/api\/me\/design-projects\/[^/]+\/assets$/.test(path) ||
         /^\/api\/me\/design-projects\/[^/]+\/estimates$/.test(path) ||
         path === "/api/me/academy/enrollments" ||
-        /^\/api\/me\/academy\/enrollments\/[^/]+\/lessons\/[^/]+\/complete$/.test(path)
+        /^\/api\/me\/academy\/enrollments\/[^/]+\/lessons\/[^/]+\/complete$/.test(path) ||
+        path === "/api/me/farm/trades" ||
+        path === "/api/me/farm/care-plans"
       )) ||
       (req.method === "PUT" && /^\/api\/me\/design-projects\/[^/]+$/.test(path)) ||
       (req.method === "DELETE" && /^\/api\/me\/design-projects\/[^/]+\/assets\/[^/]+$/.test(path));
@@ -276,6 +278,78 @@ Deno.serve(async (req: Request) => {
         entries: recentEntries.slice(0, 100),
         hasMore: recentEntries.length > 100
       }, 200, origin);
+    }
+    if (req.method === "GET" && path === "/api/me/farm") {
+      const [{data:assets,error:assetError},{data:balances,error:balanceError},
+        {data:quotes,error:quoteError},{data:holdings,error:holdingError},
+        {data:carePlans,error:careError},{data:trades,error:tradeError}] = await Promise.all([
+        db.from("FarmAsset").select('id,code,displayName,category,unit,active').eq("active",true).order("displayName"),
+        db.from("FarmInventoryBalance").select('assetId,onHandQuantity,lastMovementAt'),
+        db.from("FarmMarketQuote").select('id,assetId,unitPriceKobo,currency,sourceName,observedAt,indicative').eq("currency","NGN").order("observedAt",{ascending:false}).limit(500),
+        db.from("FarmCustomerHoldingBalance").select('assetId,quantity').eq("customerId",customer!.id),
+        db.from("FarmCarePlan").select('id,assetId,title,startDate,months,plannedQuantity,monthlyCostKobo,currency,notes,createdAt,costs:FarmCareCost(id,periodStart,description,quantity,unitCostKobo,actualCostKobo,serviceReference)').eq("customerId",customer!.id).order("createdAt",{ascending:false}).limit(100),
+        db.from("FarmCustomerTrade").select('id,assetId,side,quantity,unitPriceKobo,totalKobo,createdAt,asset:FarmAsset(displayName,unit)').eq("customerId",customer!.id).order("createdAt",{ascending:false}).limit(100)
+      ]);
+      if(assetError)throw assetError;if(balanceError)throw balanceError;if(quoteError)throw quoteError;
+      if(holdingError)throw holdingError;if(careError)throw careError;if(tradeError)throw tradeError;
+      const balanceByAsset=new Map((balances??[]).map((item:any)=>[item.assetId,item]));
+      const holdingByAsset=new Map((holdings??[]).map((item:any)=>[item.assetId,item]));
+      const latestQuoteByAsset=new Map<string,any>();
+      for(const quote of quotes??[])if(!latestQuoteByAsset.has(quote.assetId))latestQuoteByAsset.set(quote.assetId,quote);
+      const now=Date.now();
+      const farmAssets=(assets??[]).map((asset:any)=>{
+        const quote=latestQuoteByAsset.get(asset.id)??null;
+        const executable=!!quote&&!quote.indicative&&new Date(quote.observedAt).getTime()<=now&&
+          new Date(quote.observedAt).getTime()>=now-24*60*60*1000&&Number(quote.unitPriceKobo)>0;
+        return {...asset,operationalStock:balanceByAsset.get(asset.id)?.onHandQuantity??"0",
+          customerOwned:holdingByAsset.get(asset.id)?.quantity??"0",
+          quote:quote?{...quote,executable}:null};
+      });
+      return response({assets:farmAssets,carePlans:carePlans??[],trades:trades??[],
+        message:"Stock is the received operational inventory ledger. Only recent approved executable NGN quotes can be traded; indicative observations are display-only."},200,origin);
+    }
+    if(req.method==="POST"&&path==="/api/me/farm/trades"){
+      const body=await readJson(req),quantity=Number(body?.quantity);
+      const side=typeof body?.side==="string"?body.side.toUpperCase():"";
+      const idempotencyKey=typeof body?.idempotencyKey==="string"?body.idempotencyKey.trim():"";
+      if(!body||!validId(body.assetId)||!["BUY","SELL"].includes(side)||
+        !Number.isFinite(quantity)||quantity<=0||quantity>1000000||
+        idempotencyKey.length<12||idempotencyKey.length>120)
+        return fail("Provide an asset, BUY or SELL side, positive quantity and unique idempotency key",400,origin);
+      const {data,error}=await db.rpc("execute_customer_farm_trade",{
+        p_customer_id:customer!.id,p_asset_id:body.assetId,p_side:side,
+        p_quantity:quantity,p_idempotency_key:idempotencyKey
+      });
+      if(error){
+        const message=String(error.message??"Farm trade could not be completed");
+        const conflict=/insufficient|stock|own enough|approved executable|already used|available quantity|owned quantity/i.test(message);
+        return fail(conflict?message:"Farm trade could not be completed. Please refresh availability and try again.",conflict?409:400,origin);
+      }
+      return response({trade:data,message:"Farm trade completed. Inventory ownership and your NGN wallet ledger were updated atomically."},201,origin);
+    }
+    if(req.method==="POST"&&path==="/api/me/farm/care-plans"){
+      const body=await readJson(req),quantity=Number(body?.plannedQuantity);
+      if(!body||!validId(body.assetId)||typeof body.title!=="string"||body.title.trim().length<3||
+        body.title.length>160||typeof body.startDate!=="string"||!/^\\d{4}-\\d{2}-\\d{2}$/.test(body.startDate)||
+        !Number.isFinite(quantity)||quantity<=0||quantity>1000000||
+        !Array.isArray(body.costItems)||body.costItems.length<1||body.costItems.length>50)
+        return fail("Provide an owned livestock asset, title, start date, quantity and 1–50 monthly care cost lines",400,origin);
+      const costItems=[];
+      for(const item of body.costItems){
+        const lineQuantity=Number(item?.quantity),unitCost=Number(item?.unitCostKobo);
+        if(!item||typeof item.description!=="string"||item.description.trim().length<2||item.description.length>160||
+          !Number.isFinite(lineQuantity)||lineQuantity<=0||lineQuantity>1000000||
+          !Number.isSafeInteger(unitCost)||unitCost<0)
+          return fail("Each care cost needs a description, positive quantity and non-negative unit cost in kobo",400,origin);
+        costItems.push({description:item.description.trim(),quantity:lineQuantity,unitCostKobo:unitCost});
+      }
+      const {data,error}=await db.rpc("create_customer_farm_care_plan",{
+        p_customer_id:customer!.id,p_asset_id:body.assetId,p_title:body.title.trim(),
+        p_start_date:body.startDate,p_planned_quantity:quantity,
+        p_notes:typeof body.notes==="string"?body.notes.slice(0,2000):"",p_cost_items:costItems
+      });
+      if(error)return fail("Care plan could not be saved. Confirm that you own the selected livestock quantity.",409,origin);
+      return response({plan:data,message:"Four-month care budget saved against your owned livestock. Planned costs are not proof of delivered services."},201,origin);
     }
     if (req.method === "GET" && path === "/api/me/farm-world/interactions") {
       const requested = Number(url.searchParams.get("limit") ?? 30);
