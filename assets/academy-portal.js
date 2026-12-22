@@ -72,6 +72,60 @@
       card.append(button); root.append(card);
     }
   }
+  async function loadAdminCourses() {
+    if (role !== 'ADMIN' || !token) return;
+    const root = $('adminCourseList');
+    root.replaceChildren(node('p', 'Loading course administration…', 'muted'));
+    try {
+      const data = await api('/api/staff/academy/courses');
+      const items = data.courses || [];
+      root.replaceChildren();
+      if (!items.length) { root.append(node('p', 'No courses have been created yet.', 'muted')); return; }
+      const table = node('table');
+      const head = node('thead'), heading = node('tr');
+      for (const label of ['Course', 'Duration', 'Lessons / learners', 'Status', 'Action']) heading.append(node('th', label));
+      head.append(heading); table.append(head);
+      const body = node('tbody');
+      for (const course of items) {
+        const row = node('tr');
+        row.append(node('td', course.title + ' · ' + course.slug));
+        row.append(node('td', course.durationMonths + ' months'));
+        row.append(node('td', (course._count?.lessons ?? 0) + ' lessons · ' + (course._count?.enrollments ?? 0) + ' learners'));
+        row.append(node('td', course.status));
+        const actionCell = node('td');
+        if (course.status !== 'PUBLISHED') {
+          const publish = node('button', 'Publish'); publish.type = 'button';
+          publish.addEventListener('click', async () => {
+            publish.disabled = true;
+            try {
+              await api('/api/staff/academy/courses/' + encodeURIComponent(course.id) + '/status', { method: 'PATCH', body: JSON.stringify({ status: 'PUBLISHED' }) });
+              await Promise.all([loadAdminCourses(), loadCatalog()]);
+              status('Course published and available in the learner catalogue.', 'success');
+            } catch (error) { publish.disabled = false; status(error.message, 'error'); }
+          });
+          actionCell.append(publish);
+        } else {
+          const archive = node('button', 'Archive', 'secondary'); archive.type = 'button';
+          archive.addEventListener('click', async () => {
+            if (!window.confirm('Archive this course? Existing enrolments and progress will be retained, but new learners will not be able to enrol.')) return;
+            archive.disabled = true;
+            try {
+              await api('/api/staff/academy/courses/' + encodeURIComponent(course.id) + '/status', { method: 'PATCH', body: JSON.stringify({ status: 'ARCHIVED' }) });
+              await Promise.all([loadAdminCourses(), loadCatalog()]);
+              status('Course archived. Existing learner records were retained.', 'success');
+            } catch (error) { archive.disabled = false; status(error.message, 'error'); }
+          });
+          actionCell.append(archive);
+        }
+        row.append(actionCell); body.append(row);
+      }
+      table.append(body);
+      const wrap = node('div', undefined, 'table-wrap'); wrap.append(table); root.append(wrap);
+    } catch (error) {
+      root.replaceChildren(node('p', error.message, 'muted'));
+      status(error.message, 'error');
+    }
+  }
   async function loadCatalog() {
     const data = await api('/api/academy/courses');
     courses = data.courses || [];
@@ -130,7 +184,7 @@
       role = customer?.role || '';
       if (localHost) sessionStorage.setItem(roleKey, role);
       $('welcome').textContent = 'Signed in as ' + (customer?.fullName || customer?.email || 'Boatswain learner') + ' · ' + role;
-      syncAuth(); await loadEnrollments(); renderCatalog(); status('Your private learning account is connected.', 'success');
+      syncAuth(); await loadEnrollments(); renderCatalog(); if (role === 'ADMIN') await loadAdminCourses(); status('Your private learning account is connected.', 'success');
     } catch (error) { status(error.message, 'error'); }
     finally { button.disabled = false; }
   });
@@ -143,6 +197,7 @@
     if (localHost) { sessionStorage.removeItem(tokenKey); sessionStorage.removeItem(roleKey); }
     $('welcome').textContent = ''; syncAuth(); renderCatalog(); $('enrollments').replaceChildren(); status('You have signed out.'); 
   });
+  $('refreshAdminCourses')?.addEventListener('click', () => loadAdminCourses());
   $('addLesson').addEventListener('click', () => {
     const title = $('lessonTitle').value.trim(), content = $('lessonContent').value.trim();
     if (title.length < 3 || content.length < 20) { status('Add a lesson title and at least 20 characters of lesson material.', 'error'); return; }
@@ -164,7 +219,7 @@
       const created = await api('/api/staff/academy/courses', { method: 'POST', body: JSON.stringify(payload) });
       await api('/api/staff/academy/courses/' + encodeURIComponent(created.course.id) + '/status', { method: 'PATCH', body: JSON.stringify({ status: 'PUBLISHED' }) });
       lessonDrafts = []; formElement.reset(); $('lessonCount').textContent = '0 lessons added'; $('lessonDrafts').replaceChildren();
-      await loadCatalog(); status('Course created and published to the catalogue.', 'success');
+      await Promise.all([loadCatalog(), loadAdminCourses()]); status('Course created and published to the catalogue.', 'success');
     } catch (error) { status(error.message, 'error'); }
   });
   syncAuth();
@@ -187,7 +242,7 @@
         syncAuth();
       }
       await loadCatalog();
-      if (token) await loadEnrollments();
+      if (token) { await loadEnrollments(); if (role === 'ADMIN') await loadAdminCourses(); }
       status('Learning catalogue connected.', 'success');
     } catch (error) { status(error.message, 'error'); }
   })();
