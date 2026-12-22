@@ -192,6 +192,7 @@ SELECT 'Farm inventory and 3D world interaction integration checks passed' AS re
 
 \i supabase/migrations/20261222225000_boatswain_farm_trade_entry_type.sql
 \i supabase/migrations/20261222230000_boatswain_customer_farm_trading.sql
+\i supabase/migrations/20261223001000_boatswain_customer_farm_trade_asset_guard.sql
 
 -- Customer buys debit the NGN wallet and reduce operational stock atomically.
 INSERT INTO public."LedgerEntry"
@@ -313,5 +314,40 @@ BEGIN
     IF SQLERRM NOT LIKE 'Care plan quantity exceeds the livestock currently owned%' THEN RAISE; END IF;
   END;
 END $farm_customer_care$;
+
+INSERT INTO public."FarmAsset" ("id","code","displayName","category","unit")
+VALUES ('farm-crop-test','MAIZE','Maize test asset','CROP','kg');
+INSERT INTO public."FarmMarketQuote"
+ ("id","assetId","unitPriceKobo","currency","sourceName","sourceReference","observedAt","indicative")
+VALUES ('farm-crop-quote','farm-crop-test',120000,'NGN','Test crop quote','TEST-CROP-001',now(),false);
+
+DO $farm_trade_category_guard$
+BEGIN
+  BEGIN
+    INSERT INTO public."FarmCustomerTrade"
+      ("id","customerId","assetId","side","quantity","unitPriceKobo","totalKobo","quoteId",
+       "idempotencyKey","inventoryMovementId","ledgerEntryId")
+    VALUES ('farm-invalid-crop-trade','farm-test-customer','farm-crop-test','BUY',1,120000,120000,
+      'farm-crop-quote','farm-invalid-crop-trade-key','farm-move-1','farm-ledger-1');
+    RAISE EXCEPTION 'Customer farm trading unexpectedly accepted a crop asset';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE 'Customer farm trading is restricted to active livestock, poultry and aquaculture assets%' THEN RAISE; END IF;
+  END;
+
+  BEGIN
+    INSERT INTO public."FarmCustomerSaleRequest"
+      ("id","customerId","assetId","quantity","quoteId","idempotencyKey")
+    VALUES ('farm-invalid-crop-sale','farm-test-customer','farm-crop-test',1,
+      'farm-crop-quote','farm-invalid-crop-sale-key');
+    RAISE EXCEPTION 'Customer farm resale unexpectedly accepted a crop asset';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE 'Customer farm trading is restricted to active livestock, poultry and aquaculture assets%' THEN RAISE; END IF;
+  END;
+
+  IF EXISTS (SELECT 1 FROM public."FarmCustomerTrade" WHERE "assetId"='farm-crop-test')
+     OR EXISTS (SELECT 1 FROM public."FarmCustomerSaleRequest" WHERE "assetId"='farm-crop-test') THEN
+    RAISE EXCEPTION 'A non-livestock asset entered customer trade history';
+  END IF;
+END $farm_trade_category_guard$;
 
 SELECT 'Customer farm trades, wallet ledger, stock ownership and four-month care checks passed' AS result;
