@@ -5,6 +5,9 @@ import { runInNewContext } from 'node:vm';
 const html = await fs.readFile(new URL('../index.html', import.meta.url), 'utf8');
 const designer = await fs.readFile(new URL('../home-designer.html', import.meta.url), 'utf8');
 const farmWorld = await fs.readFile(new URL('../farm-world.html', import.meta.url), 'utf8');
+const academyPage = await fs.readFile(new URL('../academy.html', import.meta.url), 'utf8');
+const workforcePage = await fs.readFile(new URL('../workforce.html', import.meta.url), 'utf8');
+const workforceMigration = await fs.readFile(new URL('../supabase/migrations/20261222110000_boatswain_workforce_academy.sql', import.meta.url), 'utf8');
 const walletMigration = await fs.readFile(new URL('../supabase/migrations/20261221120000_boatswain_full_ledger_wallet_balance.sql', import.meta.url), 'utf8');
 const financeMigration = await fs.readFile(new URL('../supabase/migrations/20261221130000_boatswain_finance_funding_reviews.sql', import.meta.url), 'utf8');
 const financeApi = await fs.readFile(new URL('../supabase/functions/boatswain-api/index.ts', import.meta.url), 'utf8');
@@ -27,8 +30,15 @@ assert.ok(financeMigration.includes('prevent_finance_funding_review_mutation'), 
 assert.ok(financeMigration.includes('REVOKE ALL ON public."FinanceFundingReview" FROM PUBLIC, anon, authenticated'), 'Finance review records must not be directly writable by browser clients');
 assert.ok(financeMigration.includes('get_finance_funding_summary'), 'Finance summary must be calculated server-side');
 assert.ok(!financeMigration.includes('INSERT INTO public."LedgerEntry"'), 'Finance review migration must never create wallet ledger credits');
-assert.ok(financeApi.includes('customer?.role==="FINANCE"&&(financeStaffRoute||staffEnquiryRoute)'), 'Finance role must be explicitly scoped to finance routes and the shared enquiry inbox');
+assert.ok(financeApi.includes('customer?.role==="FINANCE"&&(financeStaffRoute||staffEnquiryRoute||workforceRoute||academyStaffRoute)'), 'Finance role must be explicitly scoped to finance routes and the shared enquiry inbox');
 assert.ok(financeApi.includes('ledgerChanged:false'), 'Finance review endpoint must explicitly avoid changing wallet balances');
+assert.ok(workforceMigration.includes('WorkerAuditEvent_immutable'), 'Worker audit history must be append-only');
+assert.ok(workforceMigration.includes('ENABLE ROW LEVEL SECURITY'), 'Workforce and Academy tables must have RLS enabled');
+assert.ok(financeApi.includes('path === "/api/staff/workers"'), 'Supabase API must expose the workforce directory');
+assert.ok(financeApi.includes('path==="/api/academy/courses"'), 'Supabase API must expose the Academy catalogue');
+assert.ok(academyPage.includes('courseCatalog') && academyPage.includes('courseForm'), 'Academy portal must include catalogue and course authoring UI');
+assert.ok(workforcePage.includes('workerForm') && workforcePage.includes('timesheets'), 'Workforce portal must include worker records and timesheet UI');
+
 assert.ok(financeApi.includes('Number.isSafeInteger(requestedOffset)'), 'Finance funding pagination must reject invalid offsets');
 assert.ok(financeApi.includes('Wallet balances change only after trusted provider verification'), 'Finance review responses must explain the provider verification boundary');
 assert.ok(walletMigration.includes('get_customer_wallet_balance'), 'Wallet balance must be aggregated over the complete ledger');
