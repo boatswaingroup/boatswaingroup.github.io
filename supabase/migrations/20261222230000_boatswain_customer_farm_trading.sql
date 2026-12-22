@@ -66,6 +66,7 @@ DECLARE
   v_total numeric;
   v_balance numeric;
   v_wallet numeric;
+  v_inventory_unit_cost bigint := 0;
   v_entry_type public."LedgerEntryType" := 'FARM_TRADE';
   v_direction public."LedgerDirection";
   v_inventory_type text;
@@ -115,6 +116,8 @@ BEGIN
   IF p_side='BUY' THEN
     SELECT COALESCE(sum("quantityDelta"),0) INTO v_balance
       FROM public."FarmInventoryMovement" WHERE "assetId"=p_asset_id;
+    SELECT COALESCE("weightedAcquisitionCostKobo",0) INTO v_inventory_unit_cost
+      FROM public."FarmInventoryBalance" WHERE "assetId"=p_asset_id;
     IF v_balance < p_quantity THEN
       RAISE EXCEPTION 'Insufficient saleable operational stock; available quantity is %',v_balance;
     END IF;
@@ -141,7 +144,8 @@ BEGIN
 
   INSERT INTO public."FarmInventoryMovement"
     ("id","assetId","movementType","quantityDelta","unitCostKobo","reference","notes","recordedBy","createdAt")
-  VALUES (v_movement_id,p_asset_id,v_inventory_type,v_inventory_delta,v_unit_price,
+  VALUES (v_movement_id,p_asset_id,v_inventory_type,v_inventory_delta,
+    CASE WHEN p_side='BUY' THEN v_inventory_unit_cost ELSE v_unit_price END,
     'customer-farm-trade:'||v_trade_id,
     CASE WHEN p_side='BUY' THEN 'Customer purchase from saleable farm inventory' ELSE 'Customer livestock accepted back into farm inventory' END,
     p_customer_id,now());
@@ -311,6 +315,14 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'Farm sale request not found'; END IF;
   IF v_request."status"<>'PENDING_INSPECTION' THEN
     RAISE EXCEPTION 'Farm sale request has already been reviewed';
+  END IF;
+  IF p_decision='ACCEPT' AND NOT EXISTS (
+    SELECT 1 FROM public."FarmMarketQuote"
+    WHERE "id"=v_request."quoteId" AND "assetId"=v_request."assetId"
+      AND "currency"='NGN' AND "indicative"=false
+      AND "observedAt"<=now() AND "observedAt">=now()-interval '24 hours'
+  ) THEN
+    RAISE EXCEPTION 'The approved sale price has expired; ask the customer to submit a new request';
   END IF;
   IF p_decision='REJECT' THEN
     UPDATE public."FarmCustomerSaleRequest" SET "status"='REJECTED',
