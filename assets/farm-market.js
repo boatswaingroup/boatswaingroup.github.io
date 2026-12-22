@@ -1,133 +1,127 @@
-const marketAssets = [
-  { id:'cattle', name:'Cattle', stock:4, price:120, history:[] },
-  { id:'chickens', name:'Chickens', stock:20, price:18, history:[] },
-  { id:'horses', name:'Horses', stock:3, price:245, history:[] },
-  { id:'fish', name:'Fish', stock:100, price:4.5, history:[] }
-];
-const marketCashStart = 10000;
-let marketCash = marketCashStart;
-const marketHoldings = Object.fromEntries(marketAssets.map(asset=>[asset.id,0]));
-const marketTrades = [];
-const marketNodes = new Map();
-const money = value => `${Number(value).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})} pts`;
-const make = (tag,cls,text) => {const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;};
-
-function initFarmMarket(){
-  const root=document.getElementById('farmMarketAssets');
-  if(!root)return;
-  for(const asset of marketAssets){
-    asset.history=Array.from({length:18},(_,i)=>asset.price*(.97+i*.0018));
-    const card=make('article','market-asset');
-    card.append(make('h3','',asset.name));
-    card.append(make('div','market-stock',`Demo stock: ${asset.stock} units`));
-    const price=make('div','market-price',money(asset.price));
-    const change=make('div','market-change','0.00%');
-    const chart=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    chart.setAttribute('viewBox','0 0 180 44');chart.setAttribute('class','market-chart');chart.setAttribute('role','img');chart.setAttribute('aria-label',asset.name+' simulated price trend');
-    const line=document.createElementNS('http://www.w3.org/2000/svg','polyline');chart.append(line);
-    const order=make('div','market-order');
-    const quantity=document.createElement('input');quantity.type='number';quantity.min='1';quantity.step='1';quantity.value='1';quantity.setAttribute('aria-label',asset.name+' trade quantity');
-    const buy=make('button','market-buy','Buy');
-    const sell=make('button','market-sell','Sell');
-    buy.type='button';sell.type='button';
-    buy.addEventListener('click',()=>executeTrade(asset,'BUY',quantity.value));
-    sell.addEventListener('click',()=>executeTrade(asset,'SELL',quantity.value));
-    order.append(quantity,buy,sell);
-    card.append(price,change,chart,order);root.append(card);
-    marketNodes.set(asset.id,{card,price,change,line,stock:card.querySelector('.market-stock')});
-    updateChart(asset);
-  }
-  renderPortfolio();
-  document.getElementById('marketMessage').textContent='Choose an asset and quantity. All orders here are simulated with demo points.';
-}
-
-function updateChart(asset){
-  const nodes=marketNodes.get(asset.id);if(!nodes)return;
-  const min=Math.min(...asset.history),max=Math.max(...asset.history),span=max-min||1;
-  const points=asset.history.map((v,i)=>`${(i/(asset.history.length-1))*180},${40-((v-min)/span)*34}`).join(' ');
-  nodes.line.setAttribute('points',points);
-}
-function renderPortfolio(){
-  const cash=document.getElementById('marketCash');
-  if(cash)cash.textContent=money(marketCash);
-  const holdings=document.getElementById('marketHoldings');
-  const active=marketAssets.filter(a=>marketHoldings[a.id]>0).map(a=>`${a.name}: ${marketHoldings[a.id]}`);
-  if(holdings)holdings.textContent=active.length?active.join(' · '):'No holdings yet';
-  const tbody=document.getElementById('marketTradeHistory');
-  if(!tbody)return;
-  tbody.replaceChildren();
-  if(!marketTrades.length){const row=tbody.insertRow();const cell=row.insertCell();cell.colSpan=6;cell.className='market-empty';cell.textContent='Your demo trades will appear here.';return;}
-  for(const trade of marketTrades.slice(0,8)){
-    const row=tbody.insertRow();
-    for(const value of [trade.time,trade.asset,trade.side,trade.quantity,money(trade.price),money(trade.total)]){
-      row.insertCell().textContent=value;
+(() => {
+  const root = document.getElementById('farmMarketAssets');
+  const message = document.getElementById('marketMessage');
+  const observations = document.getElementById('farmMarketObservations');
+  const holdingsNode = document.getElementById('marketHoldings');
+  const historyNode = document.getElementById('marketTradeHistory');
+  const walletNode = document.getElementById('marketCash');
+  const money = kobo => new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',minimumFractionDigits:2}).format(Number(kobo||0)/100);
+  const el = (tag, cls, text) => { const n=document.createElement(tag); if(cls)n.className=cls; if(text!==undefined)n.textContent=text; return n; };
+  const api = () => typeof apiBase==='string' ? apiBase : '';
+  const token = () => typeof accessToken==='string' ? accessToken : '';
+  let lastFarm = null;
+  async function loadCustomerFarmMarket() {
+    if (!root) return;
+    if (!token()) {
+      observations.textContent='Sign in to view your Boatswain livestock inventory, wallet-backed trade eligibility and care plans. No demonstration balances or placeholder stock are used.';
+      root.replaceChildren();
+      if(message)message.textContent='Customer trading is available only inside an approved, signed-in customer account.';
+      return;
+    }
+    observations.textContent='Loading operational stock, approved market prices and your livestock portfolio…';
+    try {
+      const [farmResponse,walletResponse]=await Promise.all([
+        fetch(api()+'/api/me/farm',{headers:{Authorization:'Bearer '+token(),Accept:'application/json'},cache:'no-store'}),
+        fetch(api()+'/api/me/wallet',{headers:{Authorization:'Bearer '+token(),Accept:'application/json'},cache:'no-store'})
+      ]);
+      const farm=await farmResponse.json(),wallet=await walletResponse.json();
+      if(!farmResponse.ok)throw new Error(farm.error||'Farm account is unavailable');
+      if(!walletResponse.ok)throw new Error(wallet.error||'Wallet balance is unavailable');
+      lastFarm=farm;
+      if(walletNode)walletNode.textContent=money(wallet.balanceKobo);
+      if(observations)observations.textContent=farm.message||'Operational farm inventory is the source of truth. Prices must be approved before trading.';
+      root.replaceChildren();
+      const holdingLines=[];
+      for(const asset of farm.assets||[]){
+        const card=el('article','market-asset');
+        card.append(el('h3','',asset.displayName));
+        card.append(el('div','market-stock','Operational stock available: '+asset.operationalStock+' '+asset.unit));
+        card.append(el('div','market-stock','Your owned quantity: '+asset.customerOwned+' '+asset.unit));
+        const quote=asset.quote;
+        card.append(el('div','market-price',quote?money(quote.unitPriceKobo)+' / '+asset.unit:'No approved price'));
+        card.append(el('div','market-change',quote?(quote.executable?'Approved executable price · '+new Date(quote.observedAt).toLocaleString('en-NG'):'Indicative only · trading disabled'):'Trading unavailable until an approved price is recorded'));
+        const quantity=document.createElement('input');quantity.type='number';quantity.min='0.001';quantity.step='0.001';quantity.value='1';quantity.setAttribute('aria-label',asset.displayName+' trade quantity');
+        const order=el('div','market-order');
+        const buy=el('button','market-buy','Buy');buy.type='button';
+        const sell=el('button','market-sell','Sell');sell.type='button';
+        const canTrade=!!quote?.executable&&typeof currentCustomer!=='undefined'&&currentCustomer?.role==='CUSTOMER'&&currentCustomer?.accountStatus==='ACTIVE';
+        buy.disabled=!canTrade||Number(asset.operationalStock)<=0;
+        sell.disabled=!canTrade||Number(asset.customerOwned)<=0;
+        buy.title=canTrade?'Buy from received operational inventory using your NGN wallet':'Trading requires an active approved account and current approved price';
+        sell.title=canTrade?'Sell only livestock in your customer-owned portfolio':'Trading requires an active approved account and current approved price';
+        buy.addEventListener('click',()=>execute(asset,'BUY',quantity.value,buy));
+        sell.addEventListener('click',()=>execute(asset,'SELL',quantity.value,sell));
+        order.append(quantity,buy,sell);card.append(order);root.append(card);
+        if(Number(asset.customerOwned)>0)holdingLines.push(asset.displayName+': '+asset.customerOwned);
+      }
+      if(!(farm.assets||[]).length)root.append(el('p','muted','No farm assets have been published.'));
+      if(holdingsNode)holdingsNode.textContent=holdingLines.join(' · ')||'No livestock holdings yet';
+      if(historyNode){
+        historyNode.replaceChildren();
+        if(!(farm.trades||[]).length){const row=historyNode.insertRow();const cell=row.insertCell();cell.colSpan=6;cell.className='market-empty';cell.textContent='Your completed farm trades will appear here.';}
+        for(const trade of farm.trades||[]){
+          const row=historyNode.insertRow();
+          for(const value of [new Date(trade.createdAt).toLocaleString('en-NG'),trade.asset?.displayName||trade.assetId,trade.side,trade.quantity,money(trade.unitPriceKobo),money(trade.totalKobo)])row.insertCell().textContent=String(value);
+        }
+      }
+      renderCarePlans(farm);
+      if(message)message.textContent='Inventory and ownership are read from the operational ledger. A trade updates stock, ownership and your NGN wallet atomically.';
+    } catch(error) {
+      observations.textContent=error.message||'Farm inventory could not be loaded.';
+      if(message)message.textContent='No trade has been placed. Refresh after signing in or contact Boatswain support.';
+      root.replaceChildren();
     }
   }
-}
-function executeTrade(asset,side,rawQuantity){
-  const quantity=Number(rawQuantity);
-  const message=document.getElementById('marketMessage');
-  if(!Number.isSafeInteger(quantity)||quantity<1){message.textContent='Enter a whole-number quantity of at least 1.';return;}
-  const total=asset.price*quantity;
-  if(side==='BUY'){
-    if(quantity>asset.stock){message.textContent=`Only ${asset.stock} ${asset.name.toLowerCase()} units are in the demonstration stock.`;return;}
-    if(total>marketCash){message.textContent='Your paper wallet does not have enough demo points for this order.';return;}
-    marketCash-=total;asset.stock-=quantity;marketHoldings[asset.id]+=quantity;
-  }else{
-    if(quantity>marketHoldings[asset.id]){message.textContent=`Your paper portfolio holds only ${marketHoldings[asset.id]} ${asset.name.toLowerCase()} units.`;return;}
-    marketCash+=total;asset.stock+=quantity;marketHoldings[asset.id]-=quantity;
+  async function execute(asset,side,rawQuantity,button){
+    const quantity=Number(rawQuantity);
+    if(!Number.isFinite(quantity)||quantity<=0||quantity>1000000){message.textContent='Enter a valid positive quantity.';return;}
+    if(!window.confirm((side==='BUY'?'Buy ':'Sell ')+quantity+' '+asset.displayName+'? The transaction will post to your NGN wallet and inventory ledger.'))return;
+    button.disabled=true;button.textContent='Processing…';
+    try{
+      const response=await fetch(api()+'/api/me/farm/trades',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token()},body:JSON.stringify({assetId:asset.id,side,quantity,idempotencyKey:crypto.randomUUID()})});
+      const result=await response.json();if(!response.ok)throw new Error(result.error||'Trade could not be completed');
+      message.textContent=result.message||'Farm trade completed.';await loadCustomerFarmMarket();
+    }catch(error){message.textContent=error.message||'Trade failed. No order was confirmed.';button.disabled=false;button.textContent=side==='BUY'?'Buy':'Sell';}
   }
-  marketTrades.unshift({time:new Intl.DateTimeFormat('en-NG',{hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date()),asset:asset.name,side,quantity,price:asset.price,total});
-  marketMessage.textContent=`Paper ${side.toLowerCase()} filled: ${quantity} ${asset.name.toLowerCase()} at ${money(asset.price)} each.`;
-  const nodes=marketNodes.get(asset.id);nodes.stock.textContent=`Demo stock: ${asset.stock} units`;
-  renderPortfolio();
-}
-async function loadIndicativeFarmObservations(){
-  const box=document.getElementById('farmMarketObservations');
-  if(!box)return;
-  const apiBase=document.querySelector('meta[name="boatswain-api-url"]')?.content.trim().replace(/\/$/,'')||'';
-  if(!apiBase){box.textContent='Sourced market observations are unavailable in this preview. The paper market below is simulation only.';return;}
-  try{
-    const response=await fetch(apiBase+'/api/farm/market',{cache:'no-store',headers:{Accept:'application/json'}});
-    const result=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(result.error||'Market observations are temporarily unavailable');
-    const assets=Array.isArray(result.assets)?result.assets:[];
-    box.replaceChildren();
-    const heading=make('strong','', 'Administrator-recorded indicative observations');
-    const note=make('p','',result.message||'Indicative observations only; not executable prices or guaranteed buy-back offers.');
-    note.style.margin='5px 0 10px';
-    box.append(heading,note);
-    const list=make('div','steps');
-    for(const asset of assets){
-      const quote=asset.latestQuote;
-      const row=make('div','step');
-      const marker=make('b','',asset.displayName.slice(0,1));
-      const detail=document.createElement('div');
-      const title=make('strong','',asset.displayName+' · On hand: '+(asset.balance?.onHandQuantity??'0')+' '+asset.unit);
-      const source=quote
-        ?make('div','muted',Number(quote.unitPriceKobo/100).toLocaleString('en-NG',{style:'currency',currency:'NGN',minimumFractionDigits:2})+' / '+asset.unit+' · '+quote.sourceName+' · '+new Date(quote.observedAt).toLocaleString('en-NG')+' · INDICATIVE')
-        :make('div','muted','No sourced market observation recorded.');
-      detail.append(title,source);row.append(marker,detail);list.append(row);
+  function renderCarePlans(farm){
+    const old=document.getElementById('customerFarmCarePlans');if(old)old.remove();
+    const section=el('section','market-care');
+    section.id='customerFarmCarePlans';
+    section.append(el('h3','','Your four-month livestock care plans'));
+    const plans=farm.carePlans||[];
+    if(!plans.length)section.append(el('p','muted','No customer care plans have been saved. Care plans can be created only for livestock in your verified portfolio.'));
+    for(const plan of plans){
+      const item=el('div','step');
+      item.append(el('strong','',plan.title+' · '+plan.plannedQuantity+' planned · '+plan.months+' months'));
+      item.append(el('div','muted',money(plan.monthlyCostKobo)+' planned monthly budget · '+plan.startDate));
+      section.append(item);
     }
-    if(!assets.length)list.append(make('p','muted','No farm assets or market observations are published yet.'));
-    box.append(list);
-  }catch(error){
-    box.textContent='Sourced market observations are not available right now. The paper market below remains a simulation and must not be used as a trading price.';
+    const form=document.createElement('form');form.className='market-care-form';
+    const title=el('h4','','Create a four-month care budget');
+    const assetSelect=document.createElement('select');assetSelect.required=true;
+    assetSelect.add(new Option('Choose owned livestock',''));
+    for(const asset of farm.assets||[])if(Number(asset.customerOwned)>0)assetSelect.add(new Option(asset.displayName+' · owned '+asset.customerOwned,asset.id));
+    const quantity=document.createElement('input');quantity.type='number';quantity.min='0.001';quantity.step='0.001';quantity.value='1';quantity.required=true;quantity.setAttribute('aria-label','Livestock quantity for care plan');
+    const start=document.createElement('input');start.type='date';start.required=true;start.value=new Date().toISOString().slice(0,10);
+    const costs=[];
+    for(const [description,label] of [['Feed','Feed monthly cost (NGN)'],['Veterinary','Veterinary monthly cost (NGN)'],['Labour and service','Labour and service monthly cost (NGN)'],['Maintenance','Maintenance monthly cost (NGN)']]){
+      const field=document.createElement('input');field.type='number';field.min='0';field.step='0.01';field.value='0';field.setAttribute('aria-label',label);costs.push({description,field});
+    }
+    const save=el('button','btn','Save four-month care plan');save.type='submit';
+    const status=el('p','muted','Budgets are planning estimates; they do not confirm that care services have been delivered.');
+    form.append(title,assetSelect,quantity,start,...costs.map(x=>x.field),save,status);
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();save.disabled=true;status.textContent='Saving care plan…';
+      try{
+        const costItems=costs.map(x=>({description:x.description,quantity:1,unitCostKobo:Math.round(Number(x.field.value)*100)}));
+        const response=await fetch(api()+'/api/me/farm/care-plans',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token()},body:JSON.stringify({assetId:assetSelect.value,title:'Four-month livestock care plan',startDate:start.value,plannedQuantity:Number(quantity.value),costItems})});
+        const result=await response.json();if(!response.ok)throw new Error(result.error||'Care plan could not be saved');
+        status.textContent=result.message||'Care plan saved.';await loadCustomerFarmMarket();
+      }catch(error){status.textContent=error.message||'Care plan could not be saved.';save.disabled=false;}
+    });
+    section.append(form);root.parentElement?.append(section);
   }
-}
-const marketMessage=document.getElementById('marketMessage');
-initFarmMarket();
-void loadIndicativeFarmObservations();
-window.setInterval(()=>{
-  for(const asset of marketAssets){
-    const previous=asset.price;
-    asset.price=Math.max(.1,asset.price*(1+(Math.random()-.49)*.018));
-    asset.history.push(asset.price);if(asset.history.length>24)asset.history.shift();
-    const nodes=marketNodes.get(asset.id);if(!nodes)continue;
-    nodes.price.textContent=money(asset.price);
-    const percent=((asset.price-previous)/previous)*100;
-    nodes.change.textContent=`${percent>=0?'+':''}${percent.toFixed(2)}% this tick`;
-    nodes.change.style.color=percent>=0?'#18734d':'#b34b3f';
-    updateChart(asset);
-  }
-},3000);
+  window.loadCustomerFarmMarket=loadCustomerFarmMarket;
+  document.addEventListener('DOMContentLoaded',()=>{if(token())void loadCustomerFarmMarket();});
+  window.addEventListener('boatswain:session-ready',()=>void loadCustomerFarmMarket());
+})();
