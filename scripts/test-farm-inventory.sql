@@ -262,6 +262,9 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN
     IF SQLERRM NOT LIKE 'Sale request exceeds available customer-owned livestock%' THEN RAISE; END IF;
   END;
+  INSERT INTO public."FarmMarketQuote"
+    ("id","assetId","unitPriceKobo","currency","sourceName","sourceReference","observedAt","indicative")
+  VALUES ('farm-newer-chicken-quote','farm-chicken',50000,'NGN','New verified test source','TEST-SOURCE-002',now(),false);
   result := public.review_customer_farm_sale_request(
     request_id,'farm-test-admin','ACCEPT','Physical inspection passed; animal identity and condition verified'
   );
