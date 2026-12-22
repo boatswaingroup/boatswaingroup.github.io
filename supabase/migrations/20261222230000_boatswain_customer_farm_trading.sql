@@ -302,7 +302,7 @@ DECLARE
   v_trade jsonb;
   v_trade_id text;
 BEGIN
-  IF p_request_id IS NULL OR p_staff_id IS NULL OR p_decision NOT IN ('ACCEPT','REJECT')
+  IF p_request_id IS NULL OR p_staff_id IS NULL OR p_decision IS NULL OR p_decision NOT IN ('ACCEPT','REJECT')
      OR length(trim(COALESCE(p_reason,'')))<5 OR length(p_reason)>1000 THEN
     RAISE EXCEPTION 'A valid request, staff reviewer, decision and review reason are required';
   END IF;
