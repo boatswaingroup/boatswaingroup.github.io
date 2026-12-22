@@ -33,6 +33,19 @@ type AuthedRequest = Request & { user?: AuthUser };
 const asyncRoute = (fn: (req: AuthedRequest, res: Response) => Promise<unknown>) =>
   (req: Request, res: Response, next: NextFunction) => Promise.resolve(fn(req as AuthedRequest, res)).catch(next);
 
+async function withSerializableRetry<T>(operation: () => Promise<T>, attempts = 3): Promise<T> {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error) {
+      const conflict = error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034';
+      if (!conflict || attempt === attempts - 1) throw error;
+      await new Promise(resolve => setTimeout(resolve, 25 * (attempt + 1)));
+    }
+  }
+  throw new Error('Serializable transaction retry limit reached');
+}
+
 function authenticate(req: AuthedRequest, res: Response, next: NextFunction) {
   const token = req.header('authorization')?.replace(/^Bearer\s+/i, '');
   if (!token) return res.status(401).json({ error: 'Authentication required' });
@@ -655,7 +668,7 @@ app.put('/api/me/design-projects/:projectId', authenticate, requireActiveCustome
   if (!(await validateDesignLocation(parsed.data.estateId, parsed.data.plotId))) {
     return res.status(400).json({ error: 'Choose a published estate and an available plot belonging to that estate.' });
   }
-  const saved = await prisma.$transaction(async tx => {
+  const saved = await withSerializableRetry(() => prisma.$transaction(async tx => {
     const existing = await tx.designProject.findFirst({ where: { id: req.params.projectId, customerId: req.user!.id }, select: { id: true } });
     if (!existing) return null;
     const assetRefs = Array.isArray(parsed.data.document.assetRefs) ? parsed.data.document.assetRefs : [];
@@ -675,7 +688,7 @@ app.put('/api/me/design-projects/:projectId', authenticate, requireActiveCustome
       document: parsed.data.document as Prisma.InputJsonValue
     }});
     return { project, versionNumber: version.versionNumber };
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
   if (!saved) return res.status(404).json({ error: 'Design project not found' });
   return res.json(saved);
 }));
