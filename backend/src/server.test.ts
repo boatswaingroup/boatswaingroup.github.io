@@ -161,8 +161,10 @@ describe('Boatswain Property API', () => {
     }});
     walletFundingId = funding.id;
 
-    const first = await settleVerifiedWalletFunding(prisma, funding.id);
-    const second = await settleVerifiedWalletFunding(prisma, funding.id);
+    const [first, second] = await Promise.all([
+      settleVerifiedWalletFunding(prisma, funding.id),
+      settleVerifiedWalletFunding(prisma, funding.id)
+    ]);
     expect(first.id).toBe(second.id);
     expect(first.amountKobo).toBe(35000000n);
     expect(first.direction).toBe('CREDIT');
@@ -407,6 +409,14 @@ describe('Boatswain Property API', () => {
       .send({ ...body, title: 'Updated family home', document: { ...body.document, level: 'First floor', assetRefs: [{ id: uploadedAsset.body.asset.id, fileName: uploadedAsset.body.asset.fileName }] } });
     expect(updated.status).toBe(200);
     expect(updated.body.versionNumber).toBe(2);
+    const concurrentSaves = await Promise.all([
+      request(app).put(`/api/me/design-projects/${id}`).set('Authorization', `Bearer ${customerToken}`)
+        .send({ ...body, title: 'Concurrent save A', document: { ...body.document, assetRefs: [{ id: uploadedAsset.body.asset.id }] } }),
+      request(app).put(`/api/me/design-projects/${id}`).set('Authorization', `Bearer ${customerToken}`)
+        .send({ ...body, title: 'Concurrent save B', document: { ...body.document, assetRefs: [{ id: uploadedAsset.body.asset.id }] } })
+    ]);
+    expect(concurrentSaves.map(result => result.status)).toEqual([200, 200]);
+    expect(concurrentSaves.map(result => result.body.versionNumber).sort()).toEqual([3, 4]);
     const separateProject = await request(app).post('/api/me/design-projects').set('Authorization', `Bearer ${customerToken}`).send({ ...body, title: 'Separate design project' });
     const crossProjectAsset = await request(app).put(`/api/me/design-projects/${separateProject.body.project.id}`).set('Authorization', `Bearer ${customerToken}`).send({ ...body, document: { ...body.document, assetRefs: [{ id: uploadedAsset.body.asset.id }] } });
     expect(crossProjectAsset.status).toBe(400);
@@ -422,12 +432,12 @@ describe('Boatswain Property API', () => {
     expect(decimalEstimate.body.estimate.baseAmountKobo).toBe('3012500000');
     expect(decimalEstimate.body.estimate.totalEstimateKobo).toBe('3313750000');
     const loaded = await request(app).get(`/api/me/design-projects/${id}`).set('Authorization', `Bearer ${customerToken}`);
-    expect(loaded.body.project.versions).toHaveLength(2);
+    expect(loaded.body.project.versions).toHaveLength(4);
     expect(loaded.body.project.versions[0].document.floors['First floor'][1].type).toBe('stairwell');
     expect(loaded.body.project.versions[0].document.assetRefs[0].id).toBe(uploadedAsset.body.asset.id);
     expect(loaded.body.project.assets[0].checksum).toBe(uploadedAsset.body.asset.checksum);
     expect(loaded.body.project.versions[0].document.architecture.levels['First floor'].metrics.voidAreaSqm).toBe(4);
-    expect(loaded.body.project.versions[1].document.level).toBe('Ground floor');
+    expect(loaded.body.project.versions.find((version: { versionNumber: number }) => version.versionNumber === 1).document.level).toBe('Ground floor');
     expect(loaded.body.project.estimates).toHaveLength(2);
     expect(loaded.body.project.estimates.map((item: { floorAreaSqm: string }) => Number(item.floorAreaSqm)).sort((a: number, b: number) => a - b)).toEqual([120, 120.5]);
   });
