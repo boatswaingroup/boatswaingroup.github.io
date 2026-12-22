@@ -238,7 +238,7 @@ CREATE TABLE public."FarmCustomerSaleRequest" (
   "quoteId" text NOT NULL REFERENCES public."FarmMarketQuote"("id") ON DELETE RESTRICT,
   "idempotencyKey" text NOT NULL UNIQUE,
   "status" text NOT NULL DEFAULT 'PENDING_INSPECTION'
-    CHECK ("status" IN ('PENDING_INSPECTION','ACCEPTED','REJECTED')),
+    CHECK ("status" IN ('PENDING_INSPECTION','ACCEPTED','REJECTED','EXPIRED')),
   "reviewedBy" text,
   "reviewReason" text,
   "tradeId" text UNIQUE REFERENCES public."FarmCustomerTrade"("id") ON DELETE RESTRICT,
@@ -281,7 +281,8 @@ BEGIN
     WHERE "customerId"=p_customer_id AND "assetId"=p_asset_id;
   SELECT COALESCE(sum("quantity"),0) INTO v_pending
     FROM public."FarmCustomerSaleRequest"
-    WHERE "customerId"=p_customer_id AND "assetId"=p_asset_id AND "status"='PENDING_INSPECTION';
+    WHERE "customerId"=p_customer_id AND "assetId"=p_asset_id AND "status"='PENDING_INSPECTION'
+      AND "createdAt">now()-interval '24 hours';
   IF v_owned-v_pending < p_quantity THEN
     RAISE EXCEPTION 'Sale request exceeds available customer-owned livestock after pending inspections';
   END IF;
@@ -319,13 +320,18 @@ BEGIN
   IF v_request."status"<>'PENDING_INSPECTION' THEN
     RAISE EXCEPTION 'Farm sale request has already been reviewed';
   END IF;
-  IF p_decision='ACCEPT' AND NOT EXISTS (
-    SELECT 1 FROM public."FarmMarketQuote"
-    WHERE "id"=v_request."quoteId" AND "assetId"=v_request."assetId"
-      AND "currency"='NGN' AND "indicative"=false
-      AND "observedAt"<=now() AND "observedAt">=now()-interval '24 hours'
+  IF p_decision='ACCEPT' AND (
+    v_request."createdAt"<now()-interval '24 hours' OR NOT EXISTS (
+      SELECT 1 FROM public."FarmMarketQuote"
+      WHERE "id"=v_request."quoteId" AND "assetId"=v_request."assetId"
+        AND "currency"='NGN' AND "indicative"=false
+        AND "observedAt"<=now() AND "observedAt">=now()-interval '24 hours'
+    )
   ) THEN
-    RAISE EXCEPTION 'The approved sale price has expired; ask the customer to submit a new request';
+    UPDATE public."FarmCustomerSaleRequest" SET "status"='EXPIRED',
+      "reviewedBy"=p_staff_id,"reviewReason"='Price or inspection request expired; customer must submit a new request',
+      "reviewedAt"=now() WHERE "id"=v_request."id";
+    RETURN jsonb_build_object('requestId',v_request."id",'status','EXPIRED','walletCredited',false);
   END IF;
   IF p_decision='REJECT' THEN
     UPDATE public."FarmCustomerSaleRequest" SET "status"='REJECTED',
@@ -350,7 +356,7 @@ CREATE FUNCTION public.prevent_farm_sale_request_mutation()
 RETURNS trigger LANGUAGE plpgsql AS $
 BEGIN
   IF TG_OP='DELETE' THEN RAISE EXCEPTION 'Farm sale requests cannot be deleted'; END IF;
-  IF OLD."status"<>'PENDING_INSPECTION' OR NEW."status" NOT IN ('ACCEPTED','REJECTED')
+  IF OLD."status"<>'PENDING_INSPECTION' OR NEW."status" NOT IN ('ACCEPTED','REJECTED','EXPIRED')
      OR NEW."id"<>OLD."id" OR NEW."customerId"<>OLD."customerId"
      OR NEW."assetId"<>OLD."assetId" OR NEW."quantity"<>OLD."quantity"
      OR NEW."quoteId"<>OLD."quoteId" OR NEW."idempotencyKey"<>OLD."idempotencyKey"
