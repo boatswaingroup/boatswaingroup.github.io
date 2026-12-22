@@ -1,3 +1,6 @@
+-- Farm trades are non-property wallet movements, so they do not belong to a plot reservation.
+ALTER TABLE public."LedgerEntry" ALTER COLUMN "reservationId" DROP NOT NULL;
+
 CREATE TABLE public."FarmCustomerHoldingMovement" (
   "id" text PRIMARY KEY,
   "customerId" text NOT NULL REFERENCES public."Customer"("id") ON DELETE RESTRICT,
@@ -147,9 +150,9 @@ BEGIN
     p_customer_id,now());
 
   INSERT INTO public."LedgerEntry"
-    ("id","customerId","reservationId","paymentPlanId","paymentId","walletFundingId",
+    ("id","customerId","reservationId","paymentPlanId","paymentId",
      "direction","entryType","amountKobo","currency","reference","description","createdAt")
-  VALUES (v_ledger_id,p_customer_id,NULL,NULL,NULL,NULL,v_direction,v_entry_type,
+  VALUES (v_ledger_id,p_customer_id,NULL,NULL,NULL,v_direction,v_entry_type,
     v_total::bigint,'NGN','farm-trade:'||v_trade_id,
     CASE WHEN p_side='BUY' THEN 'Farm livestock purchase' ELSE 'Verified farm livestock sale proceeds' END,now());
 
