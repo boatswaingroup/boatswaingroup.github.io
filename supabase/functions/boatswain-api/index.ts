@@ -403,6 +403,82 @@ Deno.serve(async (req: Request) => {
     if (staffRoute && (!activeStaff || (customer?.role!=="ADMIN" && !(customer?.role==="FINANCE"&&(financeStaffRoute||staffEnquiryRoute)) && !(customer?.role==="SALES"&&staffEnquiryRoute)))) {
       return fail("An active authorized staff account with the required department permission is required",403,origin);
     }
+    // Farm inventory is controlled by active administrators and written as an
+    // append-only ledger. A market quote is an observation, never an executable
+    // price or proof that a customer has bought or sold livestock.
+    if (path.startsWith("/api/staff/farm/") && customer?.role !== "ADMIN") {
+      return fail("Only an active Boatswain administrator may manage farm inventory and market observations",403,origin);
+    }
+    if (req.method === "GET" && path === "/api/farm/market") {
+      const [{data:assets,error:assetError},{data:balances,error:balanceError},{data:quotes,error:quoteError}] = await Promise.all([
+        db.from("FarmAsset").select('id,code,displayName,category,unit,active').eq("active",true).order("displayName"),
+        db.from("FarmInventoryBalance").select('assetId,onHandQuantity,weightedAcquisitionCostKobo,lastMovementAt'),
+        db.from("FarmMarketQuote").select('id,assetId,unitPriceKobo,currency,sourceName,sourceReference,observedAt,recordedAt,indicative').order("observedAt",{ascending:false}).limit(500)
+      ]);
+      if(assetError)throw assetError;if(balanceError)throw balanceError;if(quoteError)throw quoteError;
+      const balanceByAsset=new Map((balances??[]).map((item:any)=>[item.assetId,item]));
+      const latestQuoteByAsset=new Map<string,any>();
+      for(const quote of quotes??[])if(!latestQuoteByAsset.has(quote.assetId))latestQuoteByAsset.set(quote.assetId,quote);
+      return response({assets:(assets??[]).map((asset:any)=>({
+        ...asset,balance:balanceByAsset.get(asset.id)??{onHandQuantity:"0",weightedAcquisitionCostKobo:null},
+        latestQuote:latestQuoteByAsset.get(asset.id)??null
+      })),priceStatus:"INDICATIVE_OBSERVATIONS_ONLY",message:"Quotes are manually recorded indicative observations. They are not live exchange prices or guaranteed buy-back offers."},200,origin);
+    }
+    if (req.method === "GET" && path === "/api/staff/farm/assets") {
+      const [{data:assets,error:assetError},{data:balances,error:balanceError},{data:quotes,error:quoteError}] = await Promise.all([
+        db.from("FarmAsset").select('*').order("displayName"),
+        db.from("FarmInventoryBalance").select('*'),
+        db.from("FarmMarketQuote").select('*').order("observedAt",{ascending:false}).limit(500)
+      ]);
+      if(assetError)throw assetError;if(balanceError)throw balanceError;if(quoteError)throw quoteError;
+      const balanceByAsset=new Map((balances??[]).map((item:any)=>[item.assetId,item]));
+      const latestQuoteByAsset=new Map<string,any>();
+      for(const quote of quotes??[])if(!latestQuoteByAsset.has(quote.assetId))latestQuoteByAsset.set(quote.assetId,quote);
+      return response({assets:(assets??[]).map((asset:any)=>({...asset,balance:balanceByAsset.get(asset.id)??null,latestQuote:latestQuoteByAsset.get(asset.id)??null}))},200,origin);
+    }
+    const farmMovementMatch=path.match(/^\\/api\\/staff\\/farm\\/assets\\/([^/]+)\\/movements$/);
+    if(req.method==="POST"&&farmMovementMatch){
+      const assetId=decodeURIComponent(farmMovementMatch[1]),body=await readJson(req);
+      const movementTypes=["OPENING","PURCHASE","SALE","LOSS","ADJUSTMENT","TRANSFER_IN","TRANSFER_OUT"];
+      const movementType=String(body?.movementType??"").toUpperCase();
+      const quantity=Number(body?.quantityDelta);
+      const unitCostKobo=Number(body?.unitCostKobo);
+      const reference=typeof body?.reference==="string"?body.reference.trim():"";
+      if(!validId(assetId)||!movementTypes.includes(movementType)||!Number.isFinite(quantity)||quantity===0||Math.abs(quantity)>1000000000||
+        !Number.isSafeInteger(unitCostKobo)||unitCostKobo<0||reference.length<4||reference.length>160){
+        return fail("Provide a valid movement type, non-zero quantity, non-negative unit cost in kobo and unique reference",400,origin);
+      }
+      const positive=["OPENING","PURCHASE","TRANSFER_IN"].includes(movementType);
+      const negative=["SALE","LOSS","TRANSFER_OUT"].includes(movementType);
+      if((positive&&quantity<=0)||(negative&&quantity>=0)){
+        return fail("Use a positive quantity for stock received and a negative quantity for stock leaving",400,origin);
+      }
+      const {data,error}=await db.from("FarmInventoryMovement").insert({
+        id:crypto.randomUUID(),assetId,orderLineId:null,movementType,quantityDelta:quantity,
+        unitCostKobo,reference,notes:typeof body.notes==="string"?body.notes.slice(0,1000):"",
+        recordedBy:customer!.id
+      }).select('id,assetId,movementType,quantityDelta,unitCostKobo,reference,notes,createdAt').single();
+      if(error){if(error.code==="23505")return fail("That movement reference has already been used",409,origin);if(error.code==="P0001")return fail(error.message,409,origin);throw error;}
+      return response({movement:data,message:"Inventory movement recorded in the append-only farm ledger."},201,origin);
+    }
+    const farmQuoteMatch=path.match(/^\\/api\\/staff\\/farm\\/assets\\/([^/]+)\\/quotes$/);
+    if(req.method==="POST"&&farmQuoteMatch){
+      const assetId=decodeURIComponent(farmQuoteMatch[1]),body=await readJson(req);
+      const unitPriceKobo=Number(body?.unitPriceKobo);
+      const sourceName=typeof body?.sourceName==="string"?body.sourceName.trim():"";
+      const observedAt=typeof body?.observedAt==="string"?new Date(body.observedAt):new Date();
+      const sourceReference=typeof body?.sourceReference==="string"?body.sourceReference.trim():"";
+      if(!validId(assetId)||!Number.isSafeInteger(unitPriceKobo)||unitPriceKobo<0||sourceName.length<2||sourceName.length>120||
+        !Number.isFinite(observedAt.getTime())||observedAt.getTime()>Date.now()+5*60_000||sourceReference.length>160){
+        return fail("Provide a valid price in kobo, source name and observation date",400,origin);
+      }
+      const {data,error}=await db.from("FarmMarketQuote").insert({
+        id:crypto.randomUUID(),assetId,unitPriceKobo,currency:"NGN",sourceName,
+        sourceReference:sourceReference||null,observedAt:observedAt.toISOString(),indicative:true,recordedBy:customer!.id
+      }).select('id,assetId,unitPriceKobo,currency,sourceName,sourceReference,observedAt,recordedAt,indicative').single();
+      if(error)throw error;
+      return response({quote:data,message:"Indicative market observation recorded. It does not create a trade or wallet credit."},201,origin);
+    }
     if(req.method==="GET"&&path==="/api/staff/finance/summary"){
       const {data,error}=await db.rpc("get_finance_funding_summary");
       if(error)throw error;
