@@ -53,7 +53,7 @@ CREATE FUNCTION public.execute_customer_farm_trade(
   p_side text,
   p_quantity numeric,
   p_idempotency_key text,
-  p_quote_id text DEFAULT NULL
+  p_quote_id text
 ) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
@@ -74,7 +74,7 @@ DECLARE
   v_holding_delta numeric(18,3);
   v_trade public."FarmCustomerTrade"%ROWTYPE;
 BEGIN
-  IF p_customer_id IS NULL OR p_asset_id IS NULL OR p_side IS NULL OR p_side NOT IN ('BUY','SELL')
+  IF p_customer_id IS NULL OR p_asset_id IS NULL OR p_quote_id IS NULL OR p_side IS NULL OR p_side NOT IN ('BUY','SELL')
      OR p_quantity IS NULL OR p_quantity <= 0 OR p_quantity > 1000000
      OR p_idempotency_key IS NULL OR length(trim(p_idempotency_key)) < 12
      OR length(p_idempotency_key) > 120 THEN
@@ -91,7 +91,7 @@ BEGIN
     WHERE "idempotencyKey"=trim(p_idempotency_key);
   IF FOUND THEN
     IF v_trade."customerId"<>p_customer_id OR v_trade."assetId"<>p_asset_id
-       OR v_trade."side"<>p_side OR v_trade."quantity"<>p_quantity THEN
+       OR v_trade."side"<>p_side OR v_trade."quantity"<>p_quantity OR v_trade."quoteId"<>p_quote_id THEN
       RAISE EXCEPTION 'Idempotency key was already used for a different trade';
     END IF;
     RETURN jsonb_build_object('tradeId',v_trade."id",'side',v_trade."side",
@@ -282,7 +282,7 @@ BEGIN
   SELECT * INTO v_request FROM public."FarmCustomerSaleRequest"
     WHERE "idempotencyKey"=trim(p_idempotency_key);
   IF FOUND THEN
-    IF v_request."customerId"<>p_customer_id OR v_request."assetId"<>p_asset_id OR v_request."quantity"<>p_quantity THEN
+    IF v_request."customerId"<>p_customer_id OR v_request."assetId"<>p_asset_id OR v_request."quantity"<>p_quantity OR v_request."quoteId"<>p_quote_id THEN
       RAISE EXCEPTION 'Idempotency key was already used for a different sale request';
     END IF;
     RETURN jsonb_build_object('requestId',v_request."id",'status',v_request."status",
