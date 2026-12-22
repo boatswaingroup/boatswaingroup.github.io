@@ -403,9 +403,230 @@ Deno.serve(async (req: Request) => {
     const activeStaff=customer?.accountStatus==="ACTIVE"&&["ADMIN","SALES","FINANCE"].includes(customer?.role);
     const financeStaffRoute=path.startsWith("/api/staff/finance/");
     const staffEnquiryRoute=path==="/api/staff/enquiries"&&req.method==="GET";
-    if (staffRoute && (!activeStaff || (customer?.role!=="ADMIN" && !(customer?.role==="FINANCE"&&(financeStaffRoute||staffEnquiryRoute)) && !(customer?.role==="SALES"&&staffEnquiryRoute)))) {
+    const workforceRoute=path.startsWith("/api/staff/workers")||path.startsWith("/api/staff/assignments")||path.startsWith("/api/staff/timesheets");
+    const academyStaffRoute=path.startsWith("/api/staff/academy/");
+    if (staffRoute && (!activeStaff || (customer?.role!=="ADMIN" && !(customer?.role==="FINANCE"&&(financeStaffRoute||staffEnquiryRoute||workforceRoute||academyStaffRoute)) && !(customer?.role==="SALES"&&(staffEnquiryRoute||workforceRoute||academyStaffRoute))))) {
       return fail("An active authorized staff account with the required department permission is required",403,origin);
     }
+    // Workforce and Academy endpoints use the service-role client only after
+    // the signed-in customer profile and active staff role have been checked.
+    const adminOnly = customer?.accountStatus === "ACTIVE" && customer?.role === "ADMIN";
+    const workerIdMatch = path.match(/^\/api\/staff\/workers\/([^/]+)$/);
+    const workerStatusMatch = path.match(/^\/api\/staff\/workers\/([^/]+)\/status$/);
+    const workerAuditMatch = path.match(/^\/api\/staff\/workers\/([^/]+)\/audit$/);
+    const workerAssignmentMatch = path.match(/^\/api\/staff\/workers\/([^/]+)\/assignments$/);
+    const workerTimesheetMatch = path.match(/^\/api\/staff\/workers\/([^/]+)\/timesheets$/);
+    if (req.method === "GET" && path === "/api/staff/workers") {
+      let query = db.from("Worker").select("*").order("department").order("fullName");
+      const department = url.searchParams.get("department");
+      const status = url.searchParams.get("status");
+      const search = (url.searchParams.get("search") ?? "").replace(/[,%()]/g, "").slice(0, 80);
+      if (department && ["CONSTRUCTION","FARM","LIVESTOCK","GREENERY","HOTELS","OFFICES","FEED_MILL","ARTISAN","OTHER"].includes(department)) query = query.eq("department", department);
+      if (status && ["ACTIVE","INACTIVE","SUSPENDED","OFFBOARDED"].includes(status)) query = query.eq("status", status);
+      if (search) query = query.or("fullName.ilike.%" + search + "%,jobTitle.ilike.%" + search + "%,site.ilike.%" + search + "%");
+      const {data:workers,error}=await query.limit(500);
+      if(error)throw error;
+      const ids=(workers??[]).map((item:any)=>item.id);
+      let assignments:any[]=[];
+      let timesheets:any[]=[];
+      if(ids.length){
+        const [{data:a,error:ae},{data:t,error:te}]=await Promise.all([
+          db.from("WorkAssignment").select("*").in("workerId",ids).in("status",["PLANNED","ACTIVE"]).order("startsAt").limit(1000),
+          db.from("Timesheet").select("workerId").in("workerId",ids).limit(2000)
+        ]);
+        if(ae)throw ae;if(te)throw te;assignments=a??[];timesheets=t??[];
+      }
+      return response({workers:(workers??[]).map((worker:any)=>{
+        const current=assignments.filter((item:any)=>item.workerId===worker.id);
+        return {...worker,assignments:current.slice(0,5),_count:{assignments:current.length,timesheets:timesheets.filter((item:any)=>item.workerId===worker.id).length}};
+      })},200,origin);
+    }
+    if(req.method==="POST"&&path==="/api/staff/workers"){
+      if(!adminOnly)return fail("Administrator access required",403,origin);
+      const body=await readJson(req);
+      const workerTypes=["EMPLOYEE","CONTRACTOR","DAILY_LABOURER"];
+      const departments=["CONSTRUCTION","FARM","LIVESTOCK","GREENERY","HOTELS","OFFICES","FEED_MILL","ARTISAN","OTHER"];
+      if(!body||typeof body.fullName!=="string"||body.fullName.trim().length<2||!workerTypes.includes(body.workerType)||!departments.includes(body.department)||typeof body.jobTitle!=="string"||body.jobTitle.trim().length<2||typeof body.site!=="string"||body.site.trim().length<2)
+        return fail("Enter a valid name, worker type, department, job title and site",400,origin);
+      if(body.email&&(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(body.email)||body.email.length>254))return fail("Enter a valid worker email address",400,origin);
+      if(body.phone&&String(body.phone).length>24)return fail("Worker phone number is too long",400,origin);
+      const id=crypto.randomUUID();
+      const row={id,fullName:body.fullName.trim(),email:body.email||null,phone:body.phone||null,workerType:body.workerType,department:body.department,jobTitle:body.jobTitle.trim(),site:body.site.trim(),supervisorName:typeof body.supervisorName==="string"?body.supervisorName.trim():null,birthday:body.birthday||null,emailOptIn:body.emailOptIn===true,whatsappOptIn:body.whatsappOptIn===true,status:"ACTIVE",createdById:customer!.id};
+      const {data:worker,error}=await db.from("Worker").insert(row).select("*").single();
+      if(error)throw error;
+      const {error:auditError}=await db.from("WorkerAuditEvent").insert({id:crypto.randomUUID(),workerId:id,actorId:customer!.id,action:"WORKER_CREATED",details:{workerType:row.workerType,department:row.department,site:row.site}});
+      if(auditError){await db.from("Worker").delete().eq("id",id);throw auditError;}
+      return response({worker},201,origin);
+    }
+    if(req.method==="PATCH"&&workerStatusMatch){
+      if(!adminOnly)return fail("Administrator access required",403,origin);
+      const body=await readJson(req),allowed=["ACTIVE","INACTIVE","SUSPENDED","OFFBOARDED"];
+      if(!body||!allowed.includes(body.status))return fail("Invalid worker status",400,origin);
+      const id=decodeURIComponent(workerStatusMatch[1]);
+      const {data:existing,error:lookupError}=await db.from("Worker").select("id,status").eq("id",id).maybeSingle();
+      if(lookupError)throw lookupError;if(!existing)return fail("Worker not found",404,origin);
+      const {data:worker,error}=await db.from("Worker").update({status:body.status,updatedAt:new Date().toISOString()}).eq("id",id).select("*").single();
+      if(error)throw error;
+      const {error:auditError}=await db.from("WorkerAuditEvent").insert({id:crypto.randomUUID(),workerId:id,actorId:customer!.id,action:"WORKER_STATUS_CHANGED",details:{from:existing.status,to:worker.status}});
+      if(auditError)throw auditError;
+      return response({worker},200,origin);
+    }
+    if(req.method==="GET"&&workerAuditMatch){
+      const id=decodeURIComponent(workerAuditMatch[1]);
+      const {data:events,error}=await db.from("WorkerAuditEvent").select("*").eq("workerId",id).order("createdAt",{ascending:false}).limit(100);
+      if(error)throw error;
+      const actorIds=[...new Set((events??[]).map((item:any)=>item.actorId))];
+      const {data:actors,error:actorError}=actorIds.length?await db.from("Customer").select('id,"fullName",role').in("id",actorIds):{data:[],error:null};
+      if(actorError)throw actorError;const actorMap=new Map((actors??[]).map((item:any)=>[item.id,item]));
+      return response({events:(events??[]).map((item:any)=>({...item,actor:actorMap.get(item.actorId)??null}))},200,origin);
+    }
+    if(req.method==="POST"&&workerAssignmentMatch){
+      if(!adminOnly)return fail("Administrator access required",403,origin);
+      const workerId=decodeURIComponent(workerAssignmentMatch[1]),body=await readJson(req);
+      if(!body||typeof body.title!=="string"||body.title.trim().length<2||typeof body.site!=="string"||body.site.trim().length<2||typeof body.startsAt!=="string"||!Number.isFinite(Date.parse(body.startsAt))||(body.endsAt&&(!Number.isFinite(Date.parse(body.endsAt))||Date.parse(body.endsAt)<Date.parse(body.startsAt))))
+        return fail("Enter a valid assignment title, site and date range",400,origin);
+      const {data:worker,error:workerError}=await db.from("Worker").select("id,status").eq("id",workerId).maybeSingle();
+      if(workerError)throw workerError;if(!worker||worker.status!=="ACTIVE")return fail("Active worker not found",404,origin);
+      const {data:assignment,error}=await db.from("WorkAssignment").insert({id:crypto.randomUUID(),workerId,title:body.title.trim(),description:typeof body.description==="string"?body.description.slice(0,3000):"",site:body.site.trim(),startsAt:body.startsAt,endsAt:body.endsAt||null,createdById:customer!.id}).select("*").single();
+      if(error)throw error;return response({assignment},201,origin);
+    }
+    if(req.method==="GET"&&path==="/api/staff/assignments"){
+      let query=db.from("WorkAssignment").select("*").order("startsAt").limit(250);
+      const status=url.searchParams.get("status");if(status&&["PLANNED","ACTIVE","COMPLETED","CANCELLED"].includes(status))query=query.eq("status",status);
+      const {data:assignments,error}=await query;if(error)throw error;
+      const workerIds=[...new Set((assignments??[]).map((item:any)=>item.workerId))];
+      const {data:workers,error:workerError}=workerIds.length?await db.from("Worker").select("id,fullName,department,jobTitle,status").in("id",workerIds):{data:[],error:null};
+      if(workerError)throw workerError;const map=new Map((workers??[]).map((item:any)=>[item.id,item]));
+      return response({assignments:(assignments??[]).map((item:any)=>({...item,worker:map.get(item.workerId)??null}))},200,origin);
+    }
+    if(req.method==="GET"&&path==="/api/staff/timesheets"){
+      let query=db.from("Timesheet").select("*").order("workDate",{ascending:false}).order("createdAt",{ascending:false}).limit(250);
+      const status=url.searchParams.get("status");if(status&&["SUBMITTED","APPROVED","REJECTED"].includes(status))query=query.eq("status",status);
+      const {data:timesheets,error}=await query;if(error)throw error;
+      const workerIds=[...new Set((timesheets??[]).map((item:any)=>item.workerId))],customerIds=[...new Set((timesheets??[]).flatMap((item:any)=>[item.submittedByCustomerId,item.reviewedByCustomerId].filter(Boolean)))],assignmentIds=[...new Set((timesheets??[]).map((item:any)=>item.assignmentId).filter(Boolean))];
+      const [{data:workers,error:we},{data:customers,error:ce},{data:assignments,error:ae}]=await Promise.all([
+        workerIds.length?db.from("Worker").select("id,fullName,department,site").in("id",workerIds):Promise.resolve({data:[],error:null}),
+        customerIds.length?db.from("Customer").select('id,"fullName"').in("id",customerIds):Promise.resolve({data:[],error:null}),
+        assignmentIds.length?db.from("WorkAssignment").select("id,title").in("id",assignmentIds):Promise.resolve({data:[],error:null})
+      ]);
+      if(we)throw we;if(ce)throw ce;if(ae)throw ae;
+      const wm=new Map((workers??[]).map((item:any)=>[item.id,item])),cm=new Map((customers??[]).map((item:any)=>[item.id,item])),am=new Map((assignments??[]).map((item:any)=>[item.id,item]));
+      return response({timesheets:(timesheets??[]).map((item:any)=>({...item,worker:wm.get(item.workerId)??null,submittedBy:cm.get(item.submittedByCustomerId)??null,reviewedBy:cm.get(item.reviewedByCustomerId)??null,assignment:am.get(item.assignmentId)??null}))},200,origin);
+    }
+    if(req.method==="POST"&&workerTimesheetMatch){
+      const workerId=decodeURIComponent(workerTimesheetMatch[1]),body=await readJson(req);
+      if(!body||typeof body.workDate!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(body.workDate)||!Number.isFinite(Number(body.hours))||Number(body.hours)<=0||Number(body.hours)>24||typeof body.workSummary!=="string"||body.workSummary.trim().length<8)
+        return fail("Enter a valid work date, hours and work summary",400,origin);
+      const {data:worker,error:workerError}=await db.from("Worker").select("id,status").eq("id",workerId).maybeSingle();
+      if(workerError)throw workerError;if(!worker||worker.status!=="ACTIVE")return fail("Active worker not found",404,origin);
+      if(body.assignmentId){const {data:assignment,error}=await db.from("WorkAssignment").select("id").eq("id",body.assignmentId).eq("workerId",workerId).maybeSingle();if(error)throw error;if(!assignment)return fail("Assignment does not belong to this worker",400,origin);}
+      const {data:timesheet,error}=await db.from("Timesheet").insert({id:crypto.randomUUID(),workerId,assignmentId:body.assignmentId||null,workDate:body.workDate,hours:Number(body.hours),workSummary:body.workSummary.trim(),status:"SUBMITTED",submittedByCustomerId:customer!.id}).select("*").single();
+      if(error)throw error;return response({timesheet},201,origin);
+    }
+    const timesheetReviewMatch=path.match(/^\/api\/staff\/timesheets\/([^/]+)\/review$/);
+    if(req.method==="PATCH"&&timesheetReviewMatch){
+      if(!adminOnly)return fail("Administrator access required",403,origin);
+      const body=await readJson(req);
+      if(!body||!["APPROVED","REJECTED"].includes(body.status)||typeof body.reason!=="string"||body.reason.trim().length<8||body.reason.length>1000)return fail("A review decision and reason are required",400,origin);
+      const id=decodeURIComponent(timesheetReviewMatch[1]);
+      const {data:existing,error:lookupError}=await db.from("Timesheet").select("*").eq("id",id).maybeSingle();
+      if(lookupError)throw lookupError;if(!existing||existing.status!=="SUBMITTED")return fail("Pending timesheet not found",404,origin);
+      if(existing.submittedByCustomerId===customer!.id)return fail("A different administrator must review this timesheet",403,origin);
+      const {data:timesheet,error}=await db.from("Timesheet").update({status:body.status,reviewReason:body.reason.trim(),reviewedByCustomerId:customer!.id,reviewedAt:new Date().toISOString(),updatedAt:new Date().toISOString()}).eq("id",id).eq("status","SUBMITTED").select("*").maybeSingle();
+      if(error)throw error;if(!timesheet)return fail("Timesheet has already been reviewed",409,origin);
+      const {error:auditError}=await db.from("WorkerAuditEvent").insert({id:crypto.randomUUID(),workerId:existing.workerId,actorId:customer!.id,action:"TIMESHEET_"+body.status,details:{timesheetId:id,reason:body.reason.trim()}});
+      if(auditError)throw auditError;return response({timesheet},200,origin);
+    }
+
+    const courseDetailMatch=path.match(/^\/api\/academy\/courses\/([^/]+)$/);
+    if(req.method==="GET"&&path==="/api/academy/courses"||req.method==="GET"&&courseDetailMatch){
+      let query=db.from("AcademyCourse").select("*").eq("status","PUBLISHED").order("durationMonths").order("title");
+      if(courseDetailMatch)query=query.eq("slug",decodeURIComponent(courseDetailMatch[1]));
+      const {data:courses,error}=await query;if(error)throw error;
+      if(courseDetailMatch&&!courses?.length)return fail("Published course not found",404,origin);
+      const ids=(courses??[]).map((item:any)=>item.id);
+      const {data:lessons,error:lessonError}=ids.length?await db.from("AcademyLesson").select("id,courseId,title,summary,content,resourceUrl,sequence").in("courseId",ids).order("sequence"):{data:[],error:null};
+      if(lessonError)throw lessonError;
+      const result=(courses??[]).map((course:any)=>({...course,lessons:(lessons??[]).filter((lesson:any)=>lesson.courseId===course.id).map((lesson:any)=>{const copy={...lesson};delete copy.courseId;return copy;})}));
+      return courseDetailMatch?response({course:result[0]},200,origin):response({courses:result.map((course:any)=>({...course,lessons:course.lessons.map((lesson:any)=>{const copy={...lesson};delete copy.content;return copy;})}))},200,origin);
+    }
+    if(req.method==="GET"&&path==="/api/staff/academy/courses"){
+      const {data:courses,error}=await db.from("AcademyCourse").select("*").order("updatedAt",{ascending:false});if(error)throw error;
+      const ids=(courses??[]).map((item:any)=>item.id);
+      const [{data:lessons,error:le},{data:enrollments,error:ee}]=await Promise.all([
+        ids.length?db.from("AcademyLesson").select("courseId").in("courseId",ids):Promise.resolve({data:[],error:null}),
+        ids.length?db.from("AcademyEnrollment").select("courseId").in("courseId",ids):Promise.resolve({data:[],error:null})
+      ]);
+      if(le)throw le;if(ee)throw ee;
+      return response({courses:(courses??[]).map((course:any)=>({...course,_count:{lessons:(lessons??[]).filter((x:any)=>x.courseId===course.id).length,enrollments:(enrollments??[]).filter((x:any)=>x.courseId===course.id).length}}))},200,origin);
+    }
+    if(req.method==="POST"&&path==="/api/staff/academy/courses"){
+      if(!adminOnly)return fail("Administrator access required",403,origin);
+      const body=await readJson(req);
+      if(!body||typeof body.slug!=="string"||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(body.slug)||typeof body.title!=="string"||body.title.trim().length<3||typeof body.description!=="string"||body.description.trim().length<20||![2,6].includes(body.durationMonths)||!Array.isArray(body.lessons)||body.lessons.length<1||body.lessons.length>100)return fail("Enter valid course details and at least one lesson",400,origin);
+      const seen=new Set<number>();
+      for(const lesson of body.lessons){if(!lesson||typeof lesson.title!=="string"||lesson.title.trim().length<3||typeof lesson.content!=="string"||lesson.content.trim().length<20||!Number.isInteger(lesson.sequence)||lesson.sequence<1||seen.has(lesson.sequence))return fail("Each lesson needs a unique sequence, title and learning content",400,origin);seen.add(lesson.sequence);}
+      const courseId=crypto.randomUUID(),now=new Date().toISOString();
+      const courseRow={id:courseId,slug:body.slug,title:body.title.trim(),description:body.description.trim(),durationMonths:body.durationMonths,credentialLabel:typeof body.credentialLabel==="string"?body.credentialLabel.slice(0,120):"Certificate of completion",accreditationNote:typeof body.accreditationNote==="string"?body.accreditationNote.slice(0,500):"Non-accredited course unless separately verified and approved.",status:"DRAFT",createdAt:now,updatedAt:now};
+      const {data:course,error:courseError}=await db.from("AcademyCourse").insert(courseRow).select("*").single();
+      if(courseError)throw courseError;
+      const lessonRows=body.lessons.map((lesson:any)=>({id:crypto.randomUUID(),courseId,title:lesson.title.trim(),summary:typeof lesson.summary==="string"?lesson.summary.slice(0,500):"",content:lesson.content.trim(),resourceUrl:typeof lesson.resourceUrl==="string"?lesson.resourceUrl:null,sequence:lesson.sequence,createdAt:now,updatedAt:now}));
+      const {data:lessons,error:lessonsError}=await db.from("AcademyLesson").insert(lessonRows).select("*");
+      if(lessonsError){await db.from("AcademyCourse").delete().eq("id",courseId);throw lessonsError;}
+      return response({course:{...course,lessons:lessons??[]}},201,origin);
+    }
+    const courseStatusMatch=path.match(/^\/api\/staff\/academy\/courses\/([^/]+)\/status$/);
+    if(req.method==="PATCH"&&courseStatusMatch){
+      if(!adminOnly)return fail("Administrator access required",403,origin);
+      const body=await readJson(req);if(!body||!["PUBLISHED","ARCHIVED","DRAFT"].includes(body.status))return fail("Invalid course status",400,origin);
+      const id=decodeURIComponent(courseStatusMatch[1]);
+      const {count,error:countError}=await db.from("AcademyLesson").select("id",{count:"exact",head:true}).eq("courseId",id);
+      if(countError)throw countError;if(body.status==="PUBLISHED"&&(count??0)<1)return fail("Add at least one lesson before publishing",400,origin);
+      const {data:course,error}=await db.from("AcademyCourse").update({status:body.status,publishedAt:body.status==="PUBLISHED"?new Date().toISOString():null,updatedAt:new Date().toISOString()}).eq("id",id).select("*").maybeSingle();
+      if(error)throw error;if(!course)return fail("Course not found",404,origin);return response({course},200,origin);
+    }
+    if(req.method==="GET"&&path==="/api/me/academy/enrollments"){
+      const {data:enrollments,error}=await db.from("AcademyEnrollment").select("*").eq("customerId",customer!.id).order("enrolledAt",{ascending:false});
+      if(error)throw error;
+      const courseIds=[...new Set((enrollments??[]).map((item:any)=>item.courseId))],enrollmentIds=(enrollments??[]).map((item:any)=>item.id);
+      const [{data:courses,error:ce},{data:lessons,error:le},{data:progress,error:pe}]=await Promise.all([
+        courseIds.length?db.from("AcademyCourse").select("*").in("id",courseIds):Promise.resolve({data:[],error:null}),
+        courseIds.length?db.from("AcademyLesson").select("*").in("courseId",courseIds).order("sequence"):Promise.resolve({data:[],error:null}),
+        enrollmentIds.length?db.from("AcademyLessonProgress").select("*").in("enrollmentId",enrollmentIds):Promise.resolve({data:[],error:null})
+      ]);
+      if(ce)throw ce;if(le)throw le;if(pe)throw pe;const courseMap=new Map((courses??[]).map((x:any)=>[x.id,x]));
+      return response({enrollments:(enrollments??[]).map((enrollment:any)=>{
+        const course:any=courseMap.get(enrollment.courseId);const courseLessons=(lessons??[]).filter((lesson:any)=>lesson.courseId===enrollment.courseId),done=(progress??[]).filter((item:any)=>item.enrollmentId===enrollment.id);
+        return {...enrollment,course:{...course,lessons:courseLessons},progress:done,completedLessons:done.length,totalLessons:courseLessons.length,progressPercent:courseLessons.length?Math.round(done.length/courseLessons.length*100):0};
+      })},200,origin);
+    }
+    if(req.method==="POST"&&path==="/api/me/academy/enrollments"){
+      const body=await readJson(req);if(!body||typeof body.courseId!=="string")return fail("A course ID is required",400,origin);
+      const {data:course,error:courseError}=await db.from("AcademyCourse").select("id").eq("id",body.courseId).eq("status","PUBLISHED").maybeSingle();
+      if(courseError)throw courseError;if(!course)return fail("Published course not found",404,origin);
+      const {data:enrollment,error}=await db.from("AcademyEnrollment").upsert({id:crypto.randomUUID(),customerId:customer!.id,courseId:course.id,status:"ACTIVE",completedAt:null,updatedAt:new Date().toISOString()},{onConflict:"customerId,courseId",ignoreDuplicates:false}).select("*").single();
+      if(error)throw error;return response({enrollment},200,origin);
+    }
+    const lessonCompleteMatch=path.match(/^\/api\/me\/academy\/enrollments\/([^/]+)\/lessons\/([^/]+)\/complete$/);
+    if(req.method==="POST"&&lessonCompleteMatch){
+      const enrollmentId=decodeURIComponent(lessonCompleteMatch[1]),lessonId=decodeURIComponent(lessonCompleteMatch[2]);
+      const {data:enrollment,error:enrollmentError}=await db.from("AcademyEnrollment").select("*").eq("id",enrollmentId).eq("customerId",customer!.id).neq("status","WITHDRAWN").maybeSingle();
+      if(enrollmentError)throw enrollmentError;if(!enrollment)return fail("Course enrolment not found",404,origin);
+      const {data:lesson,error:lessonError}=await db.from("AcademyLesson").select("id").eq("id",lessonId).eq("courseId",enrollment.courseId).maybeSingle();
+      if(lessonError)throw lessonError;if(!lesson)return fail("Lesson does not belong to this course",404,origin);
+      const {error:progressError}=await db.from("AcademyLessonProgress").upsert({id:crypto.randomUUID(),enrollmentId,lessonId,completedAt:new Date().toISOString()},{onConflict:"enrollmentId,lessonId",ignoreDuplicates:false});
+      if(progressError)throw progressError;
+      const [{count:completed,error:completedError},{count:total,error:totalError}]=await Promise.all([
+        db.from("AcademyLessonProgress").select("id",{count:"exact",head:true}).eq("enrollmentId",enrollmentId),
+        db.from("AcademyLesson").select("id",{count:"exact",head:true}).eq("courseId",enrollment.courseId)
+      ]);
+      if(completedError)throw completedError;if(totalError)throw totalError;
+      const complete=(total??0)>0&&(completed??0)>=(total??0),now=new Date().toISOString();
+      const {data:updated,error:updateError}=await db.from("AcademyEnrollment").update({status:complete?"COMPLETED":"ACTIVE",completedAt:complete?now:null,updatedAt:now}).eq("id",enrollmentId).select("*").single();
+      if(updateError)throw updateError;
+      return response({enrollment:updated,completedLessons:completed??0,totalLessons:total??0,progressPercent:total?Math.round((completed??0)/total*100):0},200,origin);
+    }
+
     // Farm inventory is controlled by active administrators and written as an
     // append-only ledger. A market quote is an observation, never an executable
     // price or proof that a customer has bought or sold livestock.
