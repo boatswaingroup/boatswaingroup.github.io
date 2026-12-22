@@ -918,16 +918,18 @@ Deno.serve(async (req: Request) => {
       const sourceName=typeof body?.sourceName==="string"?body.sourceName.trim():"";
       const observedAt=typeof body?.observedAt==="string"?new Date(body.observedAt):new Date();
       const sourceReference=typeof body?.sourceReference==="string"?body.sourceReference.trim():"";
-      if(!validId(assetId)||!Number.isSafeInteger(unitPriceKobo)||unitPriceKobo<0||sourceName.length<2||sourceName.length>120||
-        !Number.isFinite(observedAt.getTime())||observedAt.getTime()>Date.now()+5*60_000||sourceReference.length>160){
-        return fail("Provide a valid price in kobo, source name and observation date",400,origin);
+      const executable=body?.executable===true;
+      if(!validId(assetId)||!Number.isSafeInteger(unitPriceKobo)||unitPriceKobo<=0||sourceName.length<2||sourceName.length>120||
+        !Number.isFinite(observedAt.getTime())||observedAt.getTime()>Date.now()+5*60_000||
+        sourceReference.length>160||(executable&&(sourceReference.length<4||observedAt.getTime()<Date.now()-24*60*60*1000))){
+        return fail("Provide a positive price, named source and valid recent observation. Executable prices also require a supporting source reference.",400,origin);
       }
       const {data,error}=await db.from("FarmMarketQuote").insert({
         id:crypto.randomUUID(),assetId,unitPriceKobo,currency:"NGN",sourceName,
-        sourceReference:sourceReference||null,observedAt:observedAt.toISOString(),indicative:true,recordedBy:customer!.id
+        sourceReference:sourceReference||null,observedAt:observedAt.toISOString(),indicative:!executable,recordedBy:customer!.id
       }).select('id,assetId,unitPriceKobo,currency,sourceName,sourceReference,observedAt,recordedAt,indicative').single();
       if(error)throw error;
-      return response({quote:data,message:"Indicative market observation recorded. It does not create a trade or wallet credit."},201,origin);
+      return response({quote:data,message:executable?"Approved executable price recorded. Trades remain subject to stock, ownership and wallet checks.":"Indicative market observation recorded. It cannot execute a trade or create wallet credit."},201,origin);
     }
     if(req.method==="GET"&&path==="/api/staff/finance/summary"){
       const {data,error}=await db.rpc("get_finance_funding_summary");
