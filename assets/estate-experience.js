@@ -351,7 +351,7 @@ if (mount) {
       const response=await fetch(apiBase+'/api/me/farm-world/interactions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({animalReference:info.animalId,animalType:info.animalType.toUpperCase(),actionType:action.toUpperCase()})});
       const result=await response.json().catch(()=>({}));
       if(!response.ok)throw new Error(result.error||'Interaction could not be saved.');
-      if(animalStatus)animalStatus.textContent=info.animalName+' · '+(action==='feed'?'Fed':'Water provided')+' · saved to your 3D world history. This is a virtual interaction and does not change real livestock records.';
+      if(animalStatus)animalStatus.textContent=info.animalName+' · '+(actionLabels[action]||'Interacted')+' · saved to your 3D world history. This is a virtual interaction and does not change real livestock records.';
     }catch(error){
       if(animalStatus)animalStatus.textContent=info.animalName+' · interaction shown in this visit but not saved: '+error.message;
     }
