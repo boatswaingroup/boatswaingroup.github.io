@@ -94,11 +94,21 @@ describe('Boatswain Property API', () => {
     expect(submitted.body.timesheet.status).toBe('SUBMITTED');
     const selfReview = await request(app).patch('/api/staff/timesheets/' + submitted.body.timesheet.id + '/review').set('Authorization', 'Bearer ' + adminToken).send({ status: 'APPROVED', reason: 'Verified work completed' });
     expect(selfReview.status).toBe(403);
+    const reviewer = await prisma.customer.create({ data: {
+      fullName: 'Boatswain Independent Reviewer', email: suffix + '-reviewer@example.test', phone: '+2348030000002',
+      passwordHash: await bcrypt.hash(password, 12), role: CustomerRole.ADMIN
+    }});
+    const reviewerSession = await prisma.session.create({ data: { customerId: reviewer.id, expiresAt: new Date(Date.now() + 60 * 60 * 1000) } });
+    const reviewerToken = jwt.sign({ sid: reviewerSession.id }, process.env.JWT_SECRET!, { subject: reviewer.id, expiresIn: '1h', issuer: 'boatswain-property-api', audience: 'boatswain-web' });
+    const approved = await request(app).patch('/api/staff/timesheets/' + submitted.body.timesheet.id + '/review').set('Authorization', 'Bearer ' + reviewerToken).send({ status: 'APPROVED', reason: 'Verified against assignment and supervisor record' });
+    expect(approved.status).toBe(200);
+    expect(approved.body.timesheet.status).toBe('APPROVED');
     const listed = await request(app).get('/api/staff/workers?department=FARM&status=ACTIVE').set('Authorization', 'Bearer ' + adminToken);
     expect(listed.status).toBe(200);
     expect(listed.body.workers.some((worker: { id: string }) => worker.id === workforceWorkerId)).toBe(true);
     const audit = await request(app).get('/api/staff/workers/' + workforceWorkerId + '/audit').set('Authorization', 'Bearer ' + adminToken);
     expect(audit.body.events.some((event: { action: string }) => event.action === 'WORKER_CREATED')).toBe(true);
+    await expect(prisma.workerAuditEvent.update({ where: { id: audit.body.events[0].id }, data: { action: 'ALTERED' } })).rejects.toThrow();
   });
 
   it('publishes an academy course and tracks private customer lesson completion', async () => {
