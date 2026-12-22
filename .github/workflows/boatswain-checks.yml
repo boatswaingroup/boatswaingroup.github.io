@@ -153,8 +153,8 @@ jobs:
       - name: Audit public Boatswain Properties website with Selenium Chromium
         env:
           REFERENCE_URL: https://www.boatswainproperties.com
-          MAX_PAGES: 20
-          PAGE_DELAY_MS: 1200
+          MAX_PAGES: 5
+          PAGE_DELAY_MS: 500
           AUDIT_OUT: ./reference-audit
         run: python scripts/audit-reference-site.py
       - name: Upload browser audit report
