@@ -9,6 +9,7 @@ assert.match(html,/id="staffFarmMovementForm"/,'Administrator dashboard must exp
 assert.match(html,/id="staffFarmQuoteForm"/,'Administrator dashboard must expose indicative market quote controls');
 assert.match(edgeApi,/path === "\/api\/farm\/market"/,'Public farm market endpoint must exist');
 assert.match(edgeApi,/path === "\/api\/staff\/farm\/assets"/,'Administrator farm inventory endpoint must exist');
+assert.match(edgeApi,/\.in\("category",\["LIVESTOCK","POULTRY","AQUACULTURE"\]\)/,'Customer marketplace must not expose crops, feed inputs or miscellaneous assets as livestock trades');
 assert.match(edgeApi,/FarmInventoryMovement/,'Farm inventory API must write to the append-only movement ledger');
 assert.match(edgeApi,/FarmMarketQuote/,'Farm market API must store sourced observations');
 assert.match(edgeApi,/const customerMutation =/,'Supabase API must identify customer mutations that require account approval');
