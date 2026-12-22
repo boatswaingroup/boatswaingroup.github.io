@@ -78,7 +78,10 @@
   async function execute(asset,side,rawQuantity,button){
     const quantity=Number(rawQuantity);
     if(!Number.isFinite(quantity)||quantity<=0||quantity>1000000){message.textContent='Enter a valid positive quantity.';return;}
-    if(!window.confirm((side==='BUY'?'Buy ':'Sell ')+quantity+' '+asset.displayName+'? The transaction will post to your NGN wallet and inventory ledger.'))return;
+    const confirmation=side==='BUY'
+      ?'Buy '+quantity+' '+asset.displayName+' from received operational stock? Your NGN wallet will be debited if the transaction succeeds.'
+      :'Request sale of '+quantity+' '+asset.displayName+'? Boatswain staff must physically inspect and accept the livestock. No wallet credit is made until acceptance.';
+    if(!window.confirm(confirmation))return;
     button.disabled=true;button.textContent='Processing…';
     const idempotencyKey=button.dataset.idempotencyKey||(button.dataset.idempotencyKey=crypto.randomUUID());
     try{
