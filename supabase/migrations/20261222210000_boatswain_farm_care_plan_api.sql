@@ -25,7 +25,7 @@ DECLARE
   v_plan jsonb;
 BEGIN
   IF p_asset_id IS NULL OR p_title IS NULL OR length(trim(p_title)) < 3 OR length(p_title) > 160
-     OR p_start_date IS NULL OR p_months NOT IN (2,4,6,12)
+     OR p_start_date IS NULL OR p_months IS NULL OR p_months NOT IN (2,4,6,12)
      OR p_planned_quantity IS NULL OR p_planned_quantity <= 0 OR p_planned_quantity > 1000000000
      OR p_cost_items IS NULL OR jsonb_typeof(p_cost_items) <> 'array' THEN
     RAISE EXCEPTION 'Provide a valid asset, title, start date, planning period, quantity and cost items';
