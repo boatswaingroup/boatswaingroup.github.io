@@ -103,6 +103,7 @@ jobs:
         working-directory: android
         run: |
           npm run build:web
+          test -s capacitor.config.json
           test -s www/assets/estate-experience.js
           test -s www/home-designer.html
           test -s www/farm-world.html
@@ -132,7 +133,9 @@ jobs:
           test -s "$APK"
           BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
           "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
-          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -E '^(package:|sdkVersion:|targetSdkVersion:)'
+          BADGING="$("$BUILD_TOOLS/aapt" dump badging "$APK")"
+          printf '%s\n' "$BADGING" | grep -E '^(package:|sdkVersion:|targetSdkVersion:)'
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.boatswaingroup.group'"
           mkdir -p dist-apk
           cp "$APK" dist-apk/boatswain-group-debug.apk
           sha256sum dist-apk/boatswain-group-debug.apk > dist-apk/SHA256SUMS.txt

@@ -8,6 +8,7 @@ END $$;
 CREATE TABLE public."Customer" ("id" text PRIMARY KEY);
 INSERT INTO public."Customer" ("id") VALUES ('farm-test-customer');
 \i supabase/migrations/20261221140000_boatswain_farm_inventory_ledger.sql
+\i supabase/migrations/20261222123000_boatswain_farm_world_interactions.sql
 
 INSERT INTO public."FarmOrder" ("id","orderNumber","customerId","status","supplierName")
 VALUES ('farm-order-1','PO-2026-0001','farm-test-customer','RECEIVED','Verified supplier');
@@ -79,4 +80,26 @@ INSERT INTO public."FarmCareCost"
  ("id","planId","periodStart","description","quantity","unitCostKobo")
 VALUES ('farm-care-cost-1','farm-care-1',current_date,'Feed allocation',23,125000);
 
-SELECT 'Farm inventory ledger integration checks passed' AS result;
+INSERT INTO public."FarmWorldInteraction"
+ ("id","customerId","animalReference","animalType","actionType","worldArea","details")
+VALUES ('farm-world-test-1','farm-test-customer','cow-1','COW','FEED','LIVESTOCK','{"source":"estate-3d"}'::jsonb);
+DO $farmworld$
+BEGIN
+  IF (SELECT count(*) FROM public."FarmWorldInteraction"
+      WHERE "customerId"='farm-test-customer' AND "animalReference"='cow-1' AND "actionType"='FEED') <> 1 THEN
+    RAISE EXCEPTION '3D farm-world interaction history was not persisted';
+  END IF;
+  IF has_table_privilege('anon','public."FarmWorldInteraction"','SELECT')
+     OR has_table_privilege('authenticated','public."FarmWorldInteraction"','INSERT')
+     OR NOT has_table_privilege('service_role','public."FarmWorldInteraction"','INSERT') THEN
+    RAISE EXCEPTION 'Farm world interaction history is exposed to browser roles';
+  END IF;
+  BEGIN
+    UPDATE public."FarmWorldInteraction" SET "actionType"='WATER' WHERE "id"='farm-world-test-1';
+    RAISE EXCEPTION 'Farm world interaction history unexpectedly allowed mutation';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE 'Farm world interaction history is append-only%' THEN RAISE; END IF;
+  END;
+END $farmworld$;
+
+SELECT 'Farm inventory and 3D world interaction integration checks passed' AS result;

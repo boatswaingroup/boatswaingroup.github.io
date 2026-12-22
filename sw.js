@@ -1,5 +1,5 @@
 /* Boatswain Group service worker: cache the public app shell, never private/API data. */
-const CACHE_NAME = "boatswain-shell-v1";
+const CACHE_NAME = "boatswain-shell-v2";
 const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./assets/boatswain-app-icon.svg"];
 
 self.addEventListener("install", event => {
