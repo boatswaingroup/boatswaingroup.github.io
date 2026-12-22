@@ -250,6 +250,11 @@ try {
   await farmPage.reload();
   if (!(await farmPage.locator('#careSaveStatus').innerText()).includes('restored')) throw new Error('Livestock care planning draft did not restore from local storage');
   await farmPage.close();
+  const incomePage = await browser.newPage();
+  await incomePage.goto(pathToFileURL(path.resolve('property-income.html')).href);
+  if (!(await incomePage.locator('#rentalForm').count())) throw new Error('Property income rental scenario is missing');
+  if (!(await incomePage.locator('#retirementForm').count())) throw new Error('Retirement planning scenario is missing');
+  await incomePage.close();
   const constructionPage = await browser.newPage();
   await constructionPage.goto(pathToFileURL(path.resolve('construction-studio.html')).href);
   if (!(await constructionPage.locator('#boqRows').count())) throw new Error('Quantity surveying bill-of-quantities editor is missing');
