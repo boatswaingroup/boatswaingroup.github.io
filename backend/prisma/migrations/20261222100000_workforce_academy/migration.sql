@@ -150,3 +150,12 @@ CREATE TABLE "AcademyLessonProgress" (
 );
 CREATE UNIQUE INDEX "AcademyLessonProgress_enrollmentId_lessonId_key" ON "AcademyLessonProgress"("enrollmentId", "lessonId");
 CREATE INDEX "AcademyLessonProgress_enrollmentId_completedAt_idx" ON "AcademyLessonProgress"("enrollmentId", "completedAt");
+
+CREATE FUNCTION prevent_worker_audit_mutation() RETURNS trigger AS $$
+BEGIN
+  RAISE EXCEPTION 'Worker audit events are append-only';
+END;
+$$ LANGUAGE plpgsql;
+CREATE TRIGGER "WorkerAuditEvent_immutable"
+BEFORE UPDATE OR DELETE ON "WorkerAuditEvent"
+FOR EACH ROW EXECUTE FUNCTION prevent_worker_audit_mutation();
