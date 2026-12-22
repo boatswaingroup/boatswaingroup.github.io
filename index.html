@@ -237,6 +237,7 @@ button,a,input,select,textarea{touch-action:manipulation}input,select,textarea{f
 const modal=document.getElementById('accountModal'),toast=document.getElementById('toast');
 const apiBase=document.querySelector('meta[name="boatswain-api-url"]')?.content.trim().replace(/\/$/,'')||'';
 let accessToken=null,currentCustomer=null;
+window.BoatswainGetAccessToken=()=>accessToken;
 const supabaseUrl=document.querySelector('meta[name="supabase-url"]')?.content||'';
 const supabasePublishableKey=document.querySelector('meta[name="supabase-publishable-key"]')?.content||'';
 const supabaseClientPromise=import('https://esm.sh/@supabase/supabase-js@2.49.1').then(({createClient})=>{
