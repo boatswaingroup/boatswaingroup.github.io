@@ -122,7 +122,7 @@
     const title=el('h4','','Create a four-month care budget');
     const assetSelect=document.createElement('select');assetSelect.required=true;
     assetSelect.add(new Option('Choose owned livestock',''));
-    for(const asset of farm.assets||[])if(Number(asset.customerOwned)>0)assetSelect.add(new Option(asset.displayName+' · owned '+asset.customerOwned,asset.id));
+    for(const asset of farm.assets||[])if(Number(asset.customerOwned)>0&&['LIVESTOCK','POULTRY','AQUACULTURE'].includes(asset.category))assetSelect.add(new Option(asset.displayName+' · owned '+asset.customerOwned,asset.id));
     const quantity=document.createElement('input');quantity.type='number';quantity.min='0.001';quantity.step='0.001';quantity.value='1';quantity.required=true;quantity.placeholder='Quantity of livestock';quantity.setAttribute('aria-label','Livestock quantity for care plan');
     const start=document.createElement('input');start.type='date';start.required=true;start.value=new Date().toISOString().slice(0,10);start.title='Care plan start date';start.setAttribute('aria-label','Care plan start date');
     const costs=[];
