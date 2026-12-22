@@ -279,9 +279,9 @@ BEGIN
   IF (SELECT count(*) FROM public."LedgerEntry" WHERE "entryType"='FARM_TRADE') <> 2 THEN
     RAISE EXCEPTION 'Buy and accepted sell must each create one financial ledger entry';
   END IF;
-  IF has_function_privilege('anon','public.execute_customer_farm_trade(text,text,text,numeric,text)','EXECUTE')
-     OR has_function_privilege('authenticated','public.execute_customer_farm_trade(text,text,text,numeric,text)','EXECUTE')
-     OR NOT has_function_privilege('service_role','public.execute_customer_farm_trade(text,text,text,numeric,text)','EXECUTE') THEN
+  IF has_function_privilege('anon','public.execute_customer_farm_trade(text,text,text,numeric,text,text)','EXECUTE')
+     OR has_function_privilege('authenticated','public.execute_customer_farm_trade(text,text,text,numeric,text,text)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.execute_customer_farm_trade(text,text,text,numeric,text,text)','EXECUTE') THEN
     RAISE EXCEPTION 'Customer trade RPC must only be callable by the trusted service role';
   END IF;
 END $farm_trade_sell$;
