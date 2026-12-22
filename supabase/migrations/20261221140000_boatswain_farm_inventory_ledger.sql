@@ -129,7 +129,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 CREATE TRIGGER "FarmInventoryMovement_nonnegative"
 BEFORE INSERT ON public."FarmInventoryMovement"
 FOR EACH ROW EXECUTE FUNCTION public.enforce_farm_nonnegative_balance();
