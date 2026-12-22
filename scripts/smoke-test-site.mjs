@@ -250,6 +250,16 @@ try {
   await farmPage.reload();
   if (!(await farmPage.locator('#careSaveStatus').innerText()).includes('restored')) throw new Error('Livestock care planning draft did not restore from local storage');
   await farmPage.close();
+  const academyPage = await browser.newPage();
+  await academyPage.goto(pathToFileURL(path.resolve('academy.html')).href);
+  if (!(await academyPage.locator('#courseCatalog').count())) throw new Error('Academy course catalogue is missing');
+  if (!(await academyPage.locator('#courseForm').count())) throw new Error('Academy instructor course editor is missing');
+  await academyPage.close();
+  const workforcePage = await browser.newPage();
+  await workforcePage.goto(pathToFileURL(path.resolve('workforce.html')).href);
+  if (!(await workforcePage.locator('#workerForm').count())) throw new Error('Workforce directory form is missing');
+  if (!(await workforcePage.locator('#timesheets').count())) throw new Error('Workforce timesheet review queue is missing');
+  await workforcePage.close();
   console.log('Browser smoke test passed: catalogue, property detail, payment planner, customer statement, account recovery, measured room areas, stair placement and Home Designer walkthrough.');
 } finally {
   await browser.close();
