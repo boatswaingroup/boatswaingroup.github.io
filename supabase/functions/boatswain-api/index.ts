@@ -311,8 +311,12 @@ Deno.serve(async (req: Request) => {
           customerOwned:String(owned),pendingSaleQuantity:String(pending),availableToSell:String(Math.max(0,owned-pending)),
           quote:quote?{...quote,executable}:null};
       });
-      return response({assets:farmAssets,carePlans:carePlans??[],trades:trades??[],saleRequests:saleRequests??[],
-        message:"Stock is the received operational inventory ledger. Buys settle immediately from wallet funds; customer resales remain pending until physical inspection and staff acceptance. Only recent approved executable NGN quotes can be used."},200,origin);
+      const customerSaleRequests=(saleRequests??[]).map((request:any)=>({
+        ...request,status:request.status==="PENDING_INSPECTION"&&new Date(request.createdAt).getTime()<now-24*60*60*1000
+          ?"EXPIRED":request.status
+      }));
+      return response({assets:farmAssets,carePlans:carePlans??[],trades:trades??[],saleRequests:customerSaleRequests,
+        message:"Stock is the received operational inventory ledger. Buys settle immediately from wallet funds; customer resales remain pending until physical inspection and staff acceptance. Sale requests and approved prices expire after 24 hours."},200,origin);
     }
     if(req.method==="POST"&&path==="/api/me/farm/trades"){
       const body=await readJson(req),quantity=Number(body?.quantity);
