@@ -81,9 +81,11 @@
   $('exportCsv').addEventListener('click',()=>{
     const project=projectData(),totals=calculate();
     const csvCell=value=>'"'+String(value??'').replace(/"/g,'""')+'"';
-    const lines=[['Boatswain preliminary estimate'],['Project',project.projectName],['Building type',project.buildingType],['Location',project.projectLocation],['Floors',project.floorCount],['Gross floor area m2',project.grossArea],['Assumptions',project.assumptions],[],['Description','Unit','Quantity','Rate NGN','Amount NGN']];
+    const lines=[['Boatswain preliminary estimate'],['Project',project.projectName],['Building type',project.buildingType],['Location',project.projectLocation],['Floors',project.floorCount],['Gross floor area m2',project.grossArea],['Assumptions',project.assumptions],[],['Room / space','Area m2']];
+    project.rooms.forEach(room=>lines.push([room.name,room.area]));
+    lines.push([],['Description','Unit','Quantity','Rate NGN','Amount NGN']);
     project.items.forEach(item=>lines.push([item.description,item.unit,item.quantity,item.rate,item.amount]));
-    lines.push([],['Work subtotal NGN',totals.subtotal],['Contingency NGN',totals.contingency],['Professional fees NGN',totals.fees],['VAT NGN',totals.vat],['Preliminary estimate NGN',totals.total]);
+    lines.push([],['Work subtotal NGN',totals.subtotal],['Contingency NGN',totals.contingency],['Professional fees NGN',totals.fees],['VAT NGN',totals.vat],['Preliminary estimate NGN',totals.total],['Cost per gross floor area NGN/m2',project.grossArea>0?totals.total/project.grossArea:0]);
     const blob=new Blob([lines.map(row=>row.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});
     const url=URL.createObjectURL(blob),link=element('a');link.href=url;link.download='boatswain-preliminary-estimate.csv';document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
     $('saveStatus').textContent='CSV estimate exported. Verify quantities and rates before relying on the result.';
