@@ -10,7 +10,7 @@
     const publishableKey=document.querySelector('meta[name="supabase-publishable-key"]')?.content||'';
     supabasePromise=import('https://esm.sh/@supabase/supabase-js@2.49.1').then(({createClient})=>createClient(supabaseUrl,publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}));
   }
-  let workers=[], assignments=[];
+  let workers=[], assignments=[], currentTimesheets=[];
   const $=id=>document.getElementById(id);
   const status=(message,kind='')=>{$('apiStatus').textContent=message;$('apiStatus').className='status '+kind;};
   async function api(path,options={}) {
@@ -46,6 +46,7 @@
       const actions=el('div',undefined,'actions');
       const record=el('button','Record hours','secondary');record.type='button';record.addEventListener('click',()=>openTimesheet(worker));actions.append(record);
       if(role==='ADMIN'&&worker.status==='ACTIVE'){const assign=el('button','Assign work');assign.type='button';assign.addEventListener('click',()=>openAssignment(worker));actions.append(assign);}
+      if(role==='ADMIN') { const audit=el('button','View audit trail','secondary');audit.type='button';audit.addEventListener('click',()=>loadWorkerAudit(worker));actions.append(audit); }
       if(role==='ADMIN'&&worker.status!=='OFFBOARDED'){const change=el('button',worker.status==='ACTIVE'?'Suspend':'Reactivate','secondary');change.type='button';change.addEventListener('click',async()=>{try{const next=worker.status==='ACTIVE'?'SUSPENDED':'ACTIVE';await api('/api/staff/workers/'+encodeURIComponent(worker.id)+'/status',{method:'PATCH',body:JSON.stringify({status:next})});await loadWorkers();status('Worker status updated and audit recorded.','success');}catch(e){status(e.message,'error');}});actions.append(change);}
       card.append(actions);root.append(card);
     }
@@ -70,14 +71,18 @@
   }
   async function loadTimesheets(){
     const data=await api('/api/staff/timesheets?status='+encodeURIComponent($('timesheetStatus').value));
+    currentTimesheets=data.timesheets||[];
     const root=$('timesheets');root.replaceChildren();
-    if(!data.timesheets?.length){root.append(el('p','No timesheets in this queue.','muted'));return;}
+    const totalHours=currentTimesheets.reduce((sum,item)=>sum+Number(item.hours||0),0);
+    $('timesheetSummary').textContent=currentTimesheets.length+' record(s) · '+totalHours.toFixed(2)+' total hours · '+$('timesheetStatus').selectedOptions[0].textContent+'. Export creates a CSV only; it does not run payroll.';
+
+    if(!currentTimesheets.length){root.append(el('p','No timesheets in this queue.','muted'));return;}
     const table=el('table'),thead=el('thead'),hr=el('tr');
     for(const title of ['Worker','Date / hours','Work summary','Status','Review'])hr.append(el('th',title));
     thead.append(hr);table.append(thead);const body=el('tbody');
-    for(const item of data.timesheets){
+    for(const item of currentTimesheets){
       const row=el('tr');
-      row.append(el('td',item.worker.fullName+' · '+item.worker.department),el('td',new Date(item.workDate).toLocaleDateString()+' · '+Number(item.hours).toFixed(2)+'h'),el('td',item.workSummary),el('td',item.status));
+      row.append(el('td',(item.worker?.fullName||'Unknown worker')+' · '+(item.worker?.department||'')),el('td',new Date(item.workDate).toLocaleDateString()+' · '+Number(item.hours).toFixed(2)+'h'),el('td',item.workSummary),el('td',item.status));
       const cell=el('td');
       if(item.status==='SUBMITTED'&&role==='ADMIN'){
         if(item.submittedByCustomerId===userId)cell.append(el('small','Submitted by you — another administrator must review.','muted'));
@@ -96,6 +101,46 @@
       row.append(cell);body.append(row);
     }
     table.append(body);root.append(table);
+  }
+  async function loadWorkerAudit(worker){
+    try{
+      const data=await api('/api/staff/workers/'+encodeURIComponent(worker.id)+'/audit');
+      $('workerAuditTitle').textContent='Audit trail · '+worker.fullName;
+      const root=$('workerAuditEvents');root.replaceChildren();
+      if(!data.events?.length)root.append(el('p','No audit events have been recorded yet.','muted'));
+      else{
+        const table=el('table'),head=el('thead'),hr=el('tr');
+        for(const label of ['Date','Action','Actor','Details'])hr.append(el('th',label));
+        head.append(hr);table.append(head);const body=el('tbody');
+        for(const event of data.events){
+          const row=el('tr');
+          row.append(el('td',new Date(event.createdAt).toLocaleString()),el('td',event.action),el('td',event.actor?.fullName||'Staff account'));
+          const details=event.details&&typeof event.details==='object'?JSON.stringify(event.details):String(event.details||'');
+          row.append(el('td',details));body.append(row);
+        }
+        table.append(body);const wrap=el('div',undefined,'table-wrap');wrap.append(table);root.append(wrap);
+      }
+      $('workerAuditPanel').classList.remove('hidden');$('workerAuditPanel').scrollIntoView({behavior:'smooth',block:'center'});
+    }catch(error){status(error.message,'error');}
+  }
+  function exportTimesheetsCsv(){
+    if(!currentTimesheets.length){status('There are no timesheet records in the selected queue to export.','error');return;}
+    const headers=['Worker','Department','Site','Work date','Hours','Assignment','Work summary','Status','Review reason','Submitted by','Reviewed by'];
+    const safeCell=(value)=>{
+      let text=String(value??'').replace(/[\\r\\n]+/g,' ').trim();
+      if(/^[=+@\\-]/.test(text))text="'"+text;
+      return '"'+text.replace(/"/g,'""')+'"';
+    };
+    const rows=currentTimesheets.map(item=>[
+      item.worker?.fullName,item.worker?.department,item.worker?.site,item.workDate,Number(item.hours).toFixed(2),
+      item.assignment?.title,item.workSummary,item.status,item.reviewReason,item.submittedBy?.fullName,item.reviewedBy?.fullName
+    ]);
+    const csv=[headers,...rows].map(row=>row.map(safeCell).join(',')).join('\\r\\n');
+    const blob=new Blob(['\\uFEFF',csv],{type:'text/csv;charset=utf-8'});
+    const url=URL.createObjectURL(blob),link=document.createElement('a');
+    link.href=url;link.download='boatswain-timesheets-'+$('timesheetStatus').value.toLowerCase()+'-'+new Date().toISOString().slice(0,10)+'.csv';
+    document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+    status('Timesheet CSV exported. Reconcile approved hours through the separate authorised payroll process.','success');
   }
   $('loginForm').addEventListener('submit',async event=>{
     event.preventDefault();const button=$('loginForm').querySelector('button');button.disabled=true;
@@ -148,6 +193,8 @@
     try{await api('/api/staff/workers/'+encodeURIComponent(workerId)+'/timesheets',{method:'POST',body:JSON.stringify(data)});form.reset();$('timesheetPanel').classList.add('hidden');await loadTimesheets();status('Timesheet submitted for independent approval.','success');}
     catch(e){status(e.message,'error');}
   });
+  $('exportTimesheets').addEventListener('click',exportTimesheetsCsv);
+  $('closeWorkerAudit').addEventListener('click',()=>$('workerAuditPanel').classList.add('hidden'));
   $('departmentFilter').addEventListener('change',()=>loadWorkers().catch(e=>status(e.message,'error')));
   $('search').addEventListener('change',()=>loadWorkers().catch(e=>status(e.message,'error')));
   $('timesheetStatus').addEventListener('change',()=>loadTimesheets().catch(e=>status(e.message,'error')));
