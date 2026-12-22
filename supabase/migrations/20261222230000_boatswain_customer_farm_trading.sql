@@ -74,7 +74,7 @@ DECLARE
   v_holding_delta numeric(18,3);
   v_trade public."FarmCustomerTrade"%ROWTYPE;
 BEGIN
-  IF p_customer_id IS NULL OR p_asset_id IS NULL OR p_side NOT IN ('BUY','SELL')
+  IF p_customer_id IS NULL OR p_asset_id IS NULL OR p_side IS NULL OR p_side NOT IN ('BUY','SELL')
      OR p_quantity IS NULL OR p_quantity <= 0 OR p_quantity > 1000000
      OR p_idempotency_key IS NULL OR length(trim(p_idempotency_key)) < 12
      OR length(p_idempotency_key) > 120 THEN
