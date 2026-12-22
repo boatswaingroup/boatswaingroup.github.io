@@ -206,6 +206,23 @@ Deno.serve(async (req: Request) => {
       if (!customer) return fail("Customer profile is still being prepared. Please try again shortly.", 403, origin);
     }
 
+    // Account approval is enforced server-side for all customer actions that
+    // create or mutate reservations, cloud designs, stored assets or enrolments.
+    const customerMutation =
+      (req.method === "POST" && (
+        /^\/api\/plots\/[^/]+\/reservations$/.test(path) ||
+        path === "/api/me/design-projects" ||
+        /^\/api\/me\/design-projects\/[^/]+\/assets$/.test(path) ||
+        /^\/api\/me\/design-projects\/[^/]+\/estimates$/.test(path) ||
+        path === "/api/me/academy/enrollments" ||
+        /^\/api\/me\/academy\/enrollments\/[^/]+\/lessons\/[^/]+\/complete$/.test(path)
+      )) ||
+      (req.method === "PUT" && /^\/api\/me\/design-projects\/[^/]+$/.test(path)) ||
+      (req.method === "DELETE" && /^\/api\/me\/design-projects\/[^/]+\/assets\/[^/]+$/.test(path));
+    if (customerMutation && (customer?.role !== "CUSTOMER" || customer?.accountStatus !== "ACTIVE")) {
+      return fail("Your Boatswain customer account must be approved and active before you can reserve plots, save cloud designs, or enrol in courses.", 403, origin);
+    }
+
     if (req.method === "GET" && path === "/api/me") {
       return response({ customer }, 200, origin);
     }
