@@ -143,4 +143,32 @@ BEGIN
   END IF;
 END $farm_receive$;
 
+\i supabase/migrations/20261222210000_boatswain_farm_care_plan_api.sql
+
+DO $farm_care$
+DECLARE plan jsonb; plan_id text; monthly_total bigint; cost_count integer;
+BEGIN
+  plan := public.create_farm_care_plan(
+    'farm-cattle','Four-month cattle care schedule',current_date,4,4,
+    'Feed, veterinary, labour and maintenance planning','farm-test-admin',
+    '[{"description":"Feed","quantity":4,"unitCostKobo":150000},{"description":"Veterinary","quantity":4,"unitCostKobo":25000},{"description":"Labour and service","quantity":1,"unitCostKobo":50000}]'::jsonb
+  );
+  plan_id := plan->>'id';
+  monthly_total := (plan->>'monthlyCostKobo')::bigint;
+  IF monthly_total <> 750000 THEN RAISE EXCEPTION 'Monthly care budget is incorrect: %',monthly_total; END IF;
+  SELECT count(*) INTO cost_count FROM public."FarmCareCost" WHERE "planId"=plan_id;
+  IF cost_count <> 12 THEN RAISE EXCEPTION 'Four months x three itemized lines expected 12 planned costs, got %',cost_count; END IF;
+  IF (SELECT count(DISTINCT "periodStart") FROM public."FarmCareCost" WHERE "planId"=plan_id) <> 4 THEN
+    RAISE EXCEPTION 'Care costs must be scheduled across four distinct monthly periods';
+  END IF;
+  IF (SELECT count(*) FROM public."FarmCareCost" WHERE "planId"=plan_id AND "actualCostKobo" IS NOT NULL) <> 0 THEN
+    RAISE EXCEPTION 'Planned costs must not be represented as actual service expenses';
+  END IF;
+  IF has_function_privilege('anon','public.create_farm_care_plan(text,text,date,integer,numeric,text,text,jsonb)','EXECUTE')
+     OR has_function_privilege('authenticated','public.create_farm_care_plan(text,text,date,integer,numeric,text,text,jsonb)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.create_farm_care_plan(text,text,date,integer,numeric,text,text,jsonb)','EXECUTE') THEN
+    RAISE EXCEPTION 'Care plan RPC must only be executable by service role';
+  END IF;
+END $farm_care$;
+
 SELECT 'Farm inventory and 3D world interaction integration checks passed' AS result;
