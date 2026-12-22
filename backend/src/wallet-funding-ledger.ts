@@ -33,6 +33,9 @@ export async function settleVerifiedWalletFunding(
     if (funding.virtualAccount.customerId !== funding.customerId) {
       throw new Error('Funding customer does not own the receiving virtual account');
     }
+    if (funding.virtualAccount.status !== 'ACTIVE') {
+      throw new Error('Receiving virtual account is not active');
+    }
     if (funding.amountKobo <= 0n) throw new Error('Funding amount must be positive');
     if (funding.currency !== 'NGN' || funding.virtualAccount.currency !== 'NGN') {
       throw new Error('Only NGN wallet funding is supported');
