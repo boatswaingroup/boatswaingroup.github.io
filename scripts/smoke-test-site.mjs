@@ -98,6 +98,25 @@ try {
       return originalQuerySelector.call(this, selector);
     };
   });
+  await dashboardPage.route('https://esm.sh/@supabase/supabase-js@2.49.1*', route => route.fulfill({
+    status: 200,
+    contentType: 'application/javascript',
+    body: `export function createClient(){
+      const session={access_token:'mock-session-token'};
+      return {auth:{
+        onAuthStateChange(callback){
+          if(location.hash.includes('type=recovery')) queueMicrotask(()=>callback('PASSWORD_RECOVERY',session));
+          return {data:{subscription:{unsubscribe(){}}}};
+        },
+        getSession:async()=>({data:{session:null},error:null}),
+        signInWithPassword:async()=>({data:{session,user:{id:'customer-1'}},error:null}),
+        signUp:async()=>({data:{session:null,user:{id:'customer-1'}},error:null}),
+        resetPasswordForEmail:async()=>({data:{},error:null}),
+        updateUser:async()=>({data:{user:{id:'customer-1'}},error:null}),
+        signOut:async()=>({error:null})
+      }};
+    }`
+  }));
   await dashboardPage.route('https://boatswain-api.test/**', async route => {
     const url = new URL(route.request().url());
     const method = route.request().method();
@@ -147,7 +166,7 @@ try {
   await dashboardPage.locator('#passwordResetRequestForm [name="email"]').fill('customer@example.test');
   await dashboardPage.locator('#passwordResetRequestForm button[type="submit"]').click();
   await dashboardPage.waitForFunction(() => document.getElementById('authMessage')?.textContent.includes('If an account with that email exists'));
-  await dashboardPage.goto(pathToFileURL(path.resolve('index.html')).href + '#passwordResetToken=' + 'a'.repeat(64));
+  await dashboardPage.goto(pathToFileURL(path.resolve('index.html')).href + '#access_token=mock-reset-token&type=recovery');
   if (!(await dashboardPage.locator('#passwordResetConfirmForm').isVisible())) throw new Error('Reset-link URL did not open the new-credential form');
   await dashboardPage.locator('#resetNewPassword').fill('sample-value-123456');
   await dashboardPage.locator('#resetConfirmPassword').fill('sample-value-123456');
