@@ -796,8 +796,9 @@ Deno.serve(async (req: Request) => {
     // Farm inventory is controlled by active administrators and written as an
     // append-only ledger. A market quote is an observation, never an executable
     // price or proof that a customer has bought or sold livestock.
-    if (path.startsWith("/api/staff/farm/") && customer?.role !== "ADMIN") {
-      return fail("Only an active Boatswain administrator may manage farm inventory and market observations",403,origin);
+    if (path.startsWith("/api/staff/farm/") &&
+        (customer?.role !== "ADMIN" || customer?.accountStatus !== "ACTIVE")) {
+      return fail("Only an active Boatswain administrator may manage farm inventory, inspect sale requests and approve market prices",403,origin);
     }
     if (req.method === "GET" && path === "/api/farm/market") {
       const [{data:assets,error:assetError},{data:balances,error:balanceError},{data:quotes,error:quoteError}] = await Promise.all([
