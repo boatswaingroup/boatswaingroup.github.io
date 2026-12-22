@@ -2,7 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Boatswain Group">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="./assets/boatswain-app-icon.svg">
+<link rel="apple-touch-icon" href="https://www.boatswainproperties.com/media/boatlogo.png">
 <meta name="theme-color" content="#102a24">
 <meta name="description" content="Boatswain Group — property, agriculture and enterprise opportunities.">
 <meta name="boatswain-api-url" content="https://vpjqwkmnwdlbbibkzdip.supabase.co/functions/v1/boatswain-api">
@@ -60,6 +67,8 @@
 
 .farm-market{background:#f6f4ed}.market-shell{border:1px solid #dce4dc;border-radius:22px;background:#fff;padding:24px;box-shadow:var(--shadow)}.market-top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.market-wallet{background:#102a24;color:white;border-radius:14px;padding:14px 18px;min-width:190px}.market-wallet small{display:block;color:#c9d8ce;font-size:11px;text-transform:uppercase;letter-spacing:.12em}.market-wallet strong{font-size:24px}.market-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:20px}.market-asset{border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}.market-asset h3{margin:0 0 4px;font-size:18px}.market-asset .market-price{font-size:24px;font-weight:850;margin:10px 0 2px}.market-asset .market-change{font-size:12px;font-weight:750}.market-asset .market-stock{font-size:12px;color:var(--muted)}.market-chart{width:100%;height:44px;margin:8px 0}.market-chart polyline{fill:none;stroke:#28745b;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}.market-order{display:flex;gap:7px;margin-top:10px}.market-order input{width:64px;min-width:0;border:1px solid var(--line);border-radius:9px;padding:8px}.market-order button{flex:1;border:0;border-radius:9px;padding:8px 9px;font-weight:750;cursor:pointer}.market-buy{background:#dceee2;color:#15563b}.market-sell{background:#f8e5df;color:#8a3e31}.market-foot{font-size:12px;color:var(--muted);margin:16px 0 0}.market-ledger{width:100%;border-collapse:collapse;margin-top:20px;font-size:13px}.market-ledger th,.market-ledger td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}.market-ledger th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.08em}.market-empty{color:var(--muted);padding:16px 8px}@media(max-width:900px){.market-grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:520px){.market-shell{padding:15px}.market-grid{grid-template-columns:1fr}.market-asset{display:grid;grid-template-columns:1fr auto;gap:0 10px}.market-asset h3,.market-asset .market-stock,.market-asset .market-chart{grid-column:1}.market-asset .market-price,.market-asset .market-change{grid-column:2;text-align:right}.market-order{grid-column:1/-1}}
 
+@supports(padding:env(safe-area-inset-top)){body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}.boatswain-guide{bottom:calc(14px + env(safe-area-inset-bottom))}.toast{bottom:calc(20px + env(safe-area-inset-bottom))}.nav{top:env(safe-area-inset-top)}}
+button,a,input,select,textarea{touch-action:manipulation}input,select,textarea{font-size:16px}
 </style>
 </head>
 <body>
@@ -787,4 +796,13 @@ document.getElementById('year').textContent=new Date().getFullYear();
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
 <script type="module" src="assets/estate-experience.js"></script>
 <script src="assets/farm-market.js" defer></script>
+<script>
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(error => {
+      console.warn("Boatswain offline support could not be enabled:", error);
+    });
+  });
+}
+</script>
 </body></html>
