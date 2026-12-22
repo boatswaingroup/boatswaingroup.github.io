@@ -190,6 +190,7 @@ END $farm_care$;
 
 SELECT 'Farm inventory and 3D world interaction integration checks passed' AS result;
 
+\i supabase/migrations/20261222225000_boatswain_farm_trade_entry_type.sql
 \i supabase/migrations/20261222230000_boatswain_customer_farm_trading.sql
 
 -- Customer buys debit the NGN wallet and reduce operational stock atomically.
