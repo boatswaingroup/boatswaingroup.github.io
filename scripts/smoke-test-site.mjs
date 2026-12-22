@@ -81,8 +81,14 @@ try {
   const phoneOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   if (phoneOverflow) throw new Error('Landing page has horizontal overflow at an iPhone viewport');
   await page.setViewportSize({ width: 320, height: 740 });
-  const compactOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
-  if (compactOverflow) throw new Error('Landing page has horizontal overflow at a compact phone viewport');
+  const compactOverflow = await page.evaluate(() => {
+    const offenders = [...document.querySelectorAll('body *')].map(el => {
+      const rect = el.getBoundingClientRect();
+      return { tag: el.tagName, id: el.id, className: typeof el.className === 'string' ? el.className.slice(0, 90) : '', left: Math.round(rect.left), right: Math.round(rect.right), width: Math.round(rect.width), scrollWidth: el.scrollWidth, clientWidth: el.clientWidth };
+    }).filter(item => item.right > window.innerWidth + 1 || item.left < -1 || item.scrollWidth > item.clientWidth + 2).slice(0, 12);
+    return { overflow: document.documentElement.scrollWidth > window.innerWidth + 1, offenders };
+  });
+  if (compactOverflow.overflow) throw new Error('Landing page has horizontal overflow at a compact phone viewport: ' + JSON.stringify(compactOverflow.offenders));
   await page.setViewportSize({ width: 390, height: 844 });
   if (!(await page.locator('#menuToggle').isVisible())) throw new Error('Mobile navigation toggle is not visible');
   await page.locator('#menuToggle').click();
