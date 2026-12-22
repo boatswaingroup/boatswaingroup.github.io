@@ -11,7 +11,9 @@ export async function settleVerifiedWalletFunding(
   db: PrismaClient,
   walletFundingId: string
 ) {
-  return db.$transaction(async (tx: Prisma.TransactionClient) => {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await db.$transaction(async (tx: Prisma.TransactionClient) => {
     const funding = await tx.walletFunding.findUnique({
       where: { id: walletFundingId },
       include: { virtualAccount: true }
@@ -65,5 +67,12 @@ export async function settleVerifiedWalletFunding(
         description: 'Verified bank transfer wallet funding'
       }
     });
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (error) {
+      const conflict = error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034';
+      if (!conflict || attempt === 2) throw error;
+      await new Promise(resolve => setTimeout(resolve, 25 * (attempt + 1)));
+    }
+  }
+  throw new Error('Wallet funding settlement retry limit reached');
 }
