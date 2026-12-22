@@ -227,14 +227,15 @@ button,a,input,select,textarea{touch-action:manipulation}input,select,textarea{f
 <button class="btn full" type="submit">Record inventory movement</button></form>
 <p class="muted" id="staffFarmMovementMessage" role="status" aria-live="polite"></p>
 <div class="divider"></div><h3>Record market observation</h3>
-<p class="muted">Quotes are indicative observations from a named source. They are not guaranteed selling prices, live exchange rates or wallet credits.</p>
+<p class="muted">Keep quotes indicative unless a staff member has checked the source and entered its supporting reference. Only explicitly approved, recent NGN prices can execute customer trades.</p>
 <form id="staffFarmQuoteForm" class="formgrid">
 <select class="field" name="assetId" required><option value="">Choose farm asset</option></select>
 <input class="field" name="unitPriceNaira" type="number" min="0" step="0.01" placeholder="Observed unit price (₦)" required>
 <input class="field" name="sourceName" minlength="2" maxlength="120" placeholder="Market / source name" required>
 <input class="field" name="observedAt" type="datetime-local">
-<input class="field full" name="sourceReference" maxlength="160" placeholder="Source URL, receipt or reference (optional)">
-<button class="btn full" type="submit">Save indicative quote</button></form>
+<input class="field full" name="sourceReference" maxlength="160" placeholder="Source URL, receipt or reference (required for executable price)">
+<label class="field full"><input type="checkbox" name="executable"> I have verified this source and approve this price for customer trading.</label>
+<button class="btn full" type="submit">Save market price</button></form>
 <p class="muted" id="staffFarmQuoteMessage" role="status" aria-live="polite"></p>
 <div class="divider"></div><h3>Four-month livestock care plans</h3>
 <p class="muted">Save itemized monthly budgets for each farm asset. Planned amounts are estimates, not completed services or customer wallet deductions.</p>
@@ -570,7 +571,9 @@ document.getElementById('staffFarmQuoteForm')?.addEventListener('submit',async e
   const unitPriceKobo=Math.round(unitPriceNaira*100);if(!Number.isSafeInteger(unitPriceKobo)){message.textContent='Price is outside the supported amount range.';return;}
   button.disabled=true;message.textContent='Saving indicative observation…';
   try{
-    const response=await fetch(apiBase+'/api/staff/farm/assets/'+encodeURIComponent(data.assetId)+'/quotes',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+accessToken},body:JSON.stringify({unitPriceKobo,sourceName:data.sourceName,sourceReference:data.sourceReference,observedAt:data.observedAt?new Date(data.observedAt).toISOString():new Date().toISOString()})});
+    const executable=data.executable==='on';
+  if(executable&&data.sourceReference?.trim().length<4){message.textContent='An approved executable price needs a supporting source reference.';button.disabled=false;return;}
+  const response=await fetch(apiBase+'/api/staff/farm/assets/'+encodeURIComponent(data.assetId)+'/quotes',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+accessToken},body:JSON.stringify({unitPriceKobo,sourceName:data.sourceName,sourceReference:data.sourceReference,executable,observedAt:data.observedAt?new Date(data.observedAt).toISOString():new Date().toISOString()})});
     const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||'Market observation was not saved.');
     message.textContent=result.message||'Indicative observation saved.';form.reset();await loadStaffFarmAssets();
   }catch(error){message.textContent=error.message||'Market observation failed.';}
