@@ -6,7 +6,12 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'home-designer.html'
+      - 'farm-world.html'
       - 'assets/**'
+      - 'docs/**'
+      - 'vendor/**'
+      - 'scripts/build-android-web.mjs'
       - 'android/**'
       - '.github/workflows/boatswain-android-apk.yml'
 
@@ -77,6 +82,9 @@ jobs:
         run: |
           npm run build:web
           test -s www/assets/estate-experience.js
+          test -s www/home-designer.html
+          test -s www/farm-world.html
+          test -s www/docs/COMPREHENSIVE_PLATFORM_SCOPE.md
           npx cap add android
           npx cap sync android
 
