@@ -1,8 +1,15 @@
 (() => {
   const localHost = ['localhost', '127.0.0.1'].includes(location.hostname);
-  const API = localHost ? 'http://localhost:5000' : '';
+  const API = localHost ? 'http://localhost:5000' : (document.querySelector('meta[name="boatswain-api-url"]')?.content || '').trim();
+  const cloudEnabled = !localHost && !!API;
   const keys = { token:'boatswain-local-portal-token', role:'boatswain-local-portal-role', user:'boatswain-local-portal-user', name:'boatswain-local-portal-name' };
-  let token=sessionStorage.getItem(keys.token)||'', role=sessionStorage.getItem(keys.role)||'', userId=sessionStorage.getItem(keys.user)||'', userName=sessionStorage.getItem(keys.name)||'';
+  let token=localHost?(sessionStorage.getItem(keys.token)||''):'', role=localHost?(sessionStorage.getItem(keys.role)||''):'', userId=localHost?(sessionStorage.getItem(keys.user)||''):'', userName=localHost?(sessionStorage.getItem(keys.name)||''):'';
+  let supabasePromise=null;
+  if(cloudEnabled){
+    const supabaseUrl=document.querySelector('meta[name="supabase-url"]')?.content||'';
+    const publishableKey=document.querySelector('meta[name="supabase-publishable-key"]')?.content||'';
+    supabasePromise=import('https://esm.sh/@supabase/supabase-js@2.49.1').then(({createClient})=>createClient(supabaseUrl,publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}));
+  }
   let workers=[], assignments=[];
   const $=id=>document.getElementById(id);
   const status=(message,kind='')=>{$('apiStatus').textContent=message;$('apiStatus').className='status '+kind;};
@@ -93,16 +100,33 @@
   $('loginForm').addEventListener('submit',async event=>{
     event.preventDefault();const button=$('loginForm').querySelector('button');button.disabled=true;
     try{
-      const data=await api('/api/auth/login',{method:'POST',body:JSON.stringify(formObject(event.currentTarget))});
-      token=data.accessToken;role=data.customer?.role||'';userId=data.customer?.id||'';userName=data.customer?.fullName||'Staff';
-      sessionStorage.setItem(keys.token,token);sessionStorage.setItem(keys.role,role);sessionStorage.setItem(keys.user,userId);sessionStorage.setItem(keys.name,userName);
-      if(!['ADMIN','SALES','FINANCE'].includes(role)){token='';sessionStorage.removeItem(keys.token);throw new Error('This portal is restricted to authorised Boatswain staff.');}
+      let customer;
+      if(localHost){
+        const data=await api('/api/auth/login',{method:'POST',body:JSON.stringify(formObject(event.currentTarget))});
+        token=data.accessToken;customer=data.customer;
+        sessionStorage.setItem(keys.token,token);
+      }else if(cloudEnabled){
+        const client=await supabasePromise;
+        const {data,error}=await client.auth.signInWithPassword({email:String(event.currentTarget.elements.email.value),password:String(event.currentTarget.elements.password.value)});
+        if(error)throw error;
+        token=data.session?.access_token||'';
+        if(!token)throw new Error('Supabase did not return a signed-in session.');
+        customer=(await api('/api/me')).customer;
+      }else throw new Error('The workforce account service is not configured.');
+      role=customer?.role||'';userId=customer?.id||'';userName=customer?.fullName||'Staff';
+      if(localHost){sessionStorage.setItem(keys.role,role);sessionStorage.setItem(keys.user,userId);sessionStorage.setItem(keys.name,userName);}
+      if(!['ADMIN','SALES','FINANCE'].includes(role)){token='';if(localHost)sessionStorage.removeItem(keys.token);throw new Error('This portal is restricted to authorised Boatswain staff.');}
       syncAuth();await Promise.all([loadWorkers(),loadTimesheets()]);status('Staff workspace loaded. All protected actions are checked by the server.','success');
     }catch(e){status(e.message,'error');}finally{button.disabled=false;}
   });
   $('logout').addEventListener('click',async()=>{
-    try{if(token)await api('/api/auth/logout',{method:'POST',body:'{}'});}catch{}
-    token='';role='';userId='';userName='';Object.values(keys).forEach(k=>sessionStorage.removeItem(k));syncAuth();$('workers').replaceChildren();$('timesheets').replaceChildren();status('Staff session signed out.');
+    try{
+      if(cloudEnabled){const client=await supabasePromise;await client.auth.signOut();}
+      else if(token)await api('/api/auth/logout',{method:'POST',body:'{}'});
+    }catch{}
+    token='';role='';userId='';userName='';
+    if(localHost)Object.values(keys).forEach(k=>sessionStorage.removeItem(k));
+    syncAuth();$('workers').replaceChildren();$('timesheets').replaceChildren();status('Staff session signed out.');
   });
   $('workerForm').addEventListener('submit',async event=>{
     event.preventDefault();const data=formObject(event.currentTarget);
@@ -128,6 +152,19 @@
   $('search').addEventListener('change',()=>loadWorkers().catch(e=>status(e.message,'error')));
   $('timesheetStatus').addEventListener('change',()=>loadTimesheets().catch(e=>status(e.message,'error')));
   syncAuth();
-  if(!API)status('Workforce service is not deployed to this public website yet. Local full-stack mode is available at localhost when npm run dev is running.','error');
-  else if(token){Promise.all([loadWorkers(),loadTimesheets()]).then(()=>status('Existing staff session restored.','success')).catch(e=>status(e.message,'error'));}
+  if(!API)status('Workforce service is not configured on this website. Run npm run dev for the local full-stack portal.','error');
+  else (async()=>{
+    try{
+      if(cloudEnabled){
+        const client=await supabasePromise;const {data}=await client.auth.getSession();
+        if(data.session?.access_token){token=data.session.access_token;const profile=(await api('/api/me')).customer;role=profile?.role||'';userId=profile?.id||'';userName=profile?.fullName||'Staff';syncAuth();}
+      }else if(token){
+        const profile=(await api('/api/me')).customer;role=profile?.role||role;userId=profile?.id||userId;userName=profile?.fullName||userName;syncAuth();
+      }
+      if(token){
+        if(!['ADMIN','SALES','FINANCE'].includes(role))throw new Error('This portal is restricted to authorised Boatswain staff.');
+        await Promise.all([loadWorkers(),loadTimesheets()]);status('Existing staff session restored.','success');
+      }
+    }catch(e){status(e.message,'error');}
+  })();
 })();
