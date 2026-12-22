@@ -32,6 +32,7 @@ jobs:
           node-version: 22
       - name: Generate backend and Android lockfiles
         run: |
+          rm -f backend/package-lock.json android/package-lock.json
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund --prefix backend
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund --prefix android
       - name: Verify clean installs against generated lockfiles
