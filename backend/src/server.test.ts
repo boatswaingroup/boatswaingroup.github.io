@@ -14,6 +14,8 @@ let estateId = '';
 let plotId = '';
 let adminToken = '';
 let managedEstateId = '';
+let workforceWorkerId = '';
+let academyCourseId = '';
 
 async function register(email: string) {
   const response = await request(app).post('/api/auth/register').send({
@@ -43,6 +45,18 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  if (academyCourseId) {
+    await prisma.academyLessonProgress.deleteMany({ where: { enrollment: { courseId: academyCourseId } } });
+    await prisma.academyEnrollment.deleteMany({ where: { courseId: academyCourseId } });
+    await prisma.academyLesson.deleteMany({ where: { courseId: academyCourseId } });
+    await prisma.academyCourse.deleteMany({ where: { id: academyCourseId } });
+  }
+  if (workforceWorkerId) {
+    await prisma.timesheet.deleteMany({ where: { workerId: workforceWorkerId } });
+    await prisma.workAssignment.deleteMany({ where: { workerId: workforceWorkerId } });
+    await prisma.workerAuditEvent.deleteMany({ where: { workerId: workforceWorkerId } });
+    await prisma.worker.deleteMany({ where: { id: workforceWorkerId } });
+  }
   await prisma.installment.deleteMany({ where: { paymentPlan: { reservation: { plotId } } } });
   await prisma.paymentPlan.deleteMany({ where: { reservation: { plotId } } });
   await prisma.reservation.deleteMany({ where: { OR: [{ plotId }, { plot: { estateId } }, { plot: { estateId: managedEstateId } }] } });
@@ -56,6 +70,67 @@ afterAll(async () => {
 });
 
 describe('Boatswain Property API', () => {
+  it('enforces staff-only workforce access and records worker, assignment and timesheet audit', async () => {
+    expect((await request(app).get('/api/staff/workers').set('Authorization', 'Bearer ' + customerToken)).status).toBe(403);
+    const created = await request(app).post('/api/staff/workers').set('Authorization', 'Bearer ' + adminToken).send({
+      fullName: 'Test Farm Worker', email: 'farm-worker@example.test', phone: '+2348030000099',
+      workerType: 'DAILY_LABOURER', department: 'FARM', jobTitle: 'Field Assistant',
+      site: 'Ibadan Farm', emailOptIn: false, whatsappOptIn: false
+    });
+    expect(created.status).toBe(201);
+    workforceWorkerId = created.body.worker.id;
+    const assignment = await request(app).post('/api/staff/workers/' + workforceWorkerId + '/assignments').set('Authorization', 'Bearer ' + adminToken).send({
+      title: 'Prepare nursery beds', description: 'Prepare and label seedling beds',
+      site: 'Ibadan Farm', startsAt: new Date(Date.now() + 86400000).toISOString()
+    });
+    expect(assignment.status).toBe(201);
+    const submitted = await request(app).post('/api/staff/workers/' + workforceWorkerId + '/timesheets').set('Authorization', 'Bearer ' + adminToken).send({
+      assignmentId: assignment.body.assignment.id, workDate: new Date().toISOString().slice(0,10),
+      hours: 7.5, workSummary: 'Prepared and watered nursery seedling beds.'
+    });
+    expect(submitted.status).toBe(201);
+    expect(submitted.body.timesheet.status).toBe('SUBMITTED');
+    const selfReview = await request(app).patch('/api/staff/timesheets/' + submitted.body.timesheet.id + '/review').set('Authorization', 'Bearer ' + adminToken).send({ status: 'APPROVED', reason: 'Verified work completed' });
+    expect(selfReview.status).toBe(403);
+    const listed = await request(app).get('/api/staff/workers?department=FARM&status=ACTIVE').set('Authorization', 'Bearer ' + adminToken);
+    expect(listed.status).toBe(200);
+    expect(listed.body.workers.some((worker: { id: string }) => worker.id === workforceWorkerId)).toBe(true);
+    const audit = await request(app).get('/api/staff/workers/' + workforceWorkerId + '/audit').set('Authorization', 'Bearer ' + adminToken);
+    expect(audit.body.events.some((event: { action: string }) => event.action === 'WORKER_CREATED')).toBe(true);
+  });
+
+  it('publishes an academy course and tracks private customer lesson completion', async () => {
+    const forbidden = await request(app).post('/api/staff/academy/courses').set('Authorization', 'Bearer ' + customerToken).send({});
+    expect(forbidden.status).toBe(403);
+    const created = await request(app).post('/api/staff/academy/courses').set('Authorization', 'Bearer ' + adminToken).send({
+      slug: suffix + '-farm-foundations', title: 'Farm Operations Foundations',
+      description: 'Practical introduction to crop production, soil care, livestock routines and safe farm operations.',
+      durationMonths: 2, lessons: [
+        { title: 'Farm safety and site induction', summary: 'Safety basics', content: 'Understand personal protective equipment, hazard reporting, hygiene and safe movement around farm sites.', sequence: 1 },
+        { title: 'Soil and crop preparation', summary: 'Field preparation', content: 'Learn soil preparation, seed selection, planting schedules, irrigation basics and field record keeping.', sequence: 2 }
+      ]
+    });
+    expect(created.status).toBe(201);
+    academyCourseId = created.body.course.id;
+    expect((await request(app).get('/api/academy/courses')).body.courses.some((course: { id: string }) => course.id === academyCourseId)).toBe(false);
+    const published = await request(app).patch('/api/staff/academy/courses/' + academyCourseId + '/status').set('Authorization', 'Bearer ' + adminToken).send({ status: 'PUBLISHED' });
+    expect(published.status).toBe(200);
+    const catalog = await request(app).get('/api/academy/courses');
+    expect(catalog.body.courses.some((course: { id: string; durationMonths: number }) => course.id === academyCourseId && course.durationMonths === 2)).toBe(true);
+    const enrolled = await request(app).post('/api/me/academy/enrollments').set('Authorization', 'Bearer ' + customerToken).send({ courseId: academyCourseId });
+    expect(enrolled.status).toBe(200);
+    const lessons = created.body.course.lessons;
+    const first = await request(app).post('/api/me/academy/enrollments/' + enrolled.body.enrollment.id + '/lessons/' + lessons[0].id + '/complete').set('Authorization', 'Bearer ' + customerToken).send({});
+    expect(first.status).toBe(200);
+    expect(first.body.progressPercent).toBe(50);
+    const second = await request(app).post('/api/me/academy/enrollments/' + enrolled.body.enrollment.id + '/lessons/' + lessons[1].id + '/complete').set('Authorization', 'Bearer ' + customerToken).send({});
+    expect(second.status).toBe(200);
+    expect(second.body.progressPercent).toBe(100);
+    expect(second.body.enrollment.status).toBe('COMPLETED');
+    const privateEnrollments = await request(app).get('/api/me/academy/enrollments').set('Authorization', 'Bearer ' + secondCustomerToken);
+    expect(privateEnrollments.body.enrollments).toHaveLength(0);
+  });
+
   it('reports liveness and database readiness', async () => {
     expect((await request(app).get('/health')).status).toBe(200);
     expect((await request(app).get('/ready')).status).toBe(200);
