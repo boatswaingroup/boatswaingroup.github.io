@@ -566,13 +566,14 @@ Deno.serve(async (req: Request) => {
       if(asset.storagePath) await db.storage.from(bucket).remove([asset.storagePath]);
       return response({deleted:true},200,origin);
     }
-    const staffRoute = path.startsWith("/api/staff/");
+    const staffRoute = path === "/api/staff" || path.startsWith("/api/staff/");
+    const farmStaffRoute=path.startsWith("/api/staff/farm/");
     const activeStaff=customer?.accountStatus==="ACTIVE"&&["ADMIN","SALES","FINANCE"].includes(customer?.role);
     const financeStaffRoute=path.startsWith("/api/staff/finance/");
     const staffEnquiryRoute=path==="/api/staff/enquiries"&&req.method==="GET";
     const workforceRoute=path.startsWith("/api/staff/workers")||path.startsWith("/api/staff/assignments")||path.startsWith("/api/staff/timesheets");
     const academyStaffRoute=path.startsWith("/api/staff/academy/");
-    if (staffRoute && (!activeStaff || (customer?.role!=="ADMIN" && !(customer?.role==="FINANCE"&&(financeStaffRoute||staffEnquiryRoute||workforceRoute||academyStaffRoute)) && !(customer?.role==="SALES"&&staffEnquiryRoute)))) {
+    if (staffRoute && (!activeStaff || (farmStaffRoute && customer?.role!=="ADMIN") || (customer?.role!=="ADMIN" && !(customer?.role==="FINANCE"&&(financeStaffRoute||staffEnquiryRoute||workforceRoute||academyStaffRoute)) && !(customer?.role==="SALES"&&staffEnquiryRoute)))) {
       return fail("An active authorized staff account with the required department permission is required",403,origin);
     }
     // Workforce and Academy endpoints use the service-role client only after
