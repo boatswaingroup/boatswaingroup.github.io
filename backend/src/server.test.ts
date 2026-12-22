@@ -21,6 +21,8 @@ let workforceWorkerId = '';
 let academyCourseId = '';
 let virtualAccountId = '';
 let walletFundingId = '';
+let pendingVirtualAccountId = '';
+let pendingWalletFundingId = '';
 
 async function register(email: string) {
   const response = await request(app).post('/api/auth/register').send({
@@ -76,6 +78,8 @@ afterAll(async () => {
     await prisma.$executeRawUnsafe('ALTER TABLE "WorkerAuditEvent" ENABLE TRIGGER "WorkerAuditEvent_immutable"');
     await prisma.worker.deleteMany({ where: { id: workforceWorkerId } });
   }
+  if (pendingWalletFundingId) await prisma.walletFunding.deleteMany({ where: { id: pendingWalletFundingId } });
+  if (pendingVirtualAccountId) await prisma.virtualAccount.deleteMany({ where: { id: pendingVirtualAccountId } });
   if (walletFundingId) {
     await prisma.ledgerEntry.deleteMany({ where: { walletFundingId } });
     await prisma.walletFunding.deleteMany({ where: { id: walletFundingId } });
@@ -123,14 +127,18 @@ describe('Boatswain Property API', () => {
       accountName: 'Boatswain Test Customer', bankName: 'Test Bank', accountNumber: `8${Date.now().toString().slice(-9)}`,
       currency: 'NGN', status: 'PENDING'
     }});
+    pendingVirtualAccountId = pendingAccount.id;
     const pendingFunding = await prisma.walletFunding.create({ data: {
       customerId: customer.id, virtualAccountId: pendingAccount.id, provider: 'test-provider',
       providerTransactionId: `pending-tx-${suffix}`, amountKobo: 100n, currency: 'NGN', status: 'RECEIVED'
     }});
+    pendingWalletFundingId = pendingFunding.id;
     await expect(settleVerifiedWalletFunding(prisma, pendingFunding.id))
       .rejects.toThrow('Receiving virtual account is not active');
     await prisma.walletFunding.delete({ where: { id: pendingFunding.id } });
+    pendingWalletFundingId = '';
     await prisma.virtualAccount.delete({ where: { id: pendingAccount.id } });
+    pendingVirtualAccountId = '';
 
     const account = await prisma.virtualAccount.create({ data: {
       customerId: customer.id, provider: 'test-provider', providerAccountRef: `ref-${suffix}`,
