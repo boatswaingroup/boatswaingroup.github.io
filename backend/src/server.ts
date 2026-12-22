@@ -654,6 +654,273 @@ app.post('/api/me/design-projects/:projectId/estimates', authenticate, asyncRout
   }, notice: 'Indicative planning estimate only; not a contractor quotation or approved Boatswain price.' });
 }));
 
+
+const workerCreateSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(254).optional().or(z.literal('')),
+  phone: z.string().trim().min(7).max(24).optional().or(z.literal('')),
+  workerType: z.enum(['EMPLOYEE', 'CONTRACTOR', 'DAILY_LABOURER']),
+  department: z.enum(['CONSTRUCTION', 'FARM', 'LIVESTOCK', 'GREENERY', 'HOTELS', 'OFFICES', 'FEED_MILL', 'ARTISAN', 'OTHER']),
+  jobTitle: z.string().trim().min(2).max(120),
+  site: z.string().trim().min(2).max(160),
+  supervisorName: z.string().trim().max(120).optional(),
+  birthday: z.string().date().optional(),
+  emailOptIn: z.boolean().default(false),
+  whatsappOptIn: z.boolean().default(false)
+});
+const workerStatusSchema = z.object({ status: z.enum(['ACTIVE', 'INACTIVE', 'SUSPENDED', 'OFFBOARDED']) });
+const assignmentCreateSchema = z.object({
+  title: z.string().trim().min(2).max(160),
+  description: z.string().trim().max(3000).optional(),
+  site: z.string().trim().min(2).max(160),
+  startsAt: z.string().datetime(),
+  endsAt: z.string().datetime().optional()
+}).superRefine((value, ctx) => {
+  if (value.endsAt && new Date(value.endsAt) < new Date(value.startsAt)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['endsAt'], message: 'Assignment end must be after its start' });
+});
+const timesheetCreateSchema = z.object({
+  assignmentId: z.string().optional(),
+  workDate: z.string().date(),
+  hours: z.number().positive().max(24),
+  workSummary: z.string().trim().min(8).max(2000)
+});
+const timesheetReviewSchema = z.object({
+  status: z.enum(['APPROVED', 'REJECTED']),
+  reason: z.string().trim().min(8).max(1000)
+});
+const academyCourseCreateSchema = z.object({
+  slug: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100),
+  title: z.string().trim().min(3).max(180),
+  description: z.string().trim().min(20).max(5000),
+  durationMonths: z.union([z.literal(2), z.literal(6)]),
+  credentialLabel: z.string().trim().min(3).max(120).default('Certificate of completion'),
+  accreditationNote: z.string().trim().min(8).max(500).default('Non-accredited course unless separately verified and approved.'),
+  lessons: z.array(z.object({
+    title: z.string().trim().min(3).max(180),
+    summary: z.string().trim().max(500).optional(),
+    content: z.string().trim().min(20).max(20000),
+    resourceUrl: z.string().url().max(2000).optional(),
+    sequence: z.number().int().positive()
+  })).min(1).max(100)
+}).superRefine((value, ctx) => {
+  const sequences = value.lessons.map(lesson => lesson.sequence);
+  if (new Set(sequences).size !== sequences.length) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['lessons'], message: 'Lesson sequence numbers must be unique' });
+});
+const academyPublishSchema = z.object({ status: z.enum(['PUBLISHED', 'ARCHIVED', 'DRAFT']) });
+
+// Workforce directory: all reads are staff-only; worker creation, status changes,
+// assignment creation and timesheet approval are administrator-controlled.
+app.get('/api/staff/workers', authenticate, requireStaff, asyncRoute(async (req, res) => {
+  const department = typeof req.query.department === 'string' ? req.query.department : undefined;
+  const status = typeof req.query.status === 'string' ? req.query.status : undefined;
+  const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 100) : '';
+  const where: Prisma.WorkerWhereInput = {
+    ...(department && ['CONSTRUCTION','FARM','LIVESTOCK','GREENERY','HOTELS','OFFICES','FEED_MILL','ARTISAN','OTHER'].includes(department) ? { department: department as Prisma.EnumWorkerDepartmentFilter['equals'] } : {}),
+    ...(status && ['ACTIVE','INACTIVE','SUSPENDED','OFFBOARDED'].includes(status) ? { status: status as Prisma.EnumWorkerStatusFilter['equals'] } : {}),
+    ...(search ? { OR: [{ fullName: { contains: search, mode: 'insensitive' } }, { jobTitle: { contains: search, mode: 'insensitive' } }, { site: { contains: search, mode: 'insensitive' } }] } : {})
+  };
+  const workers = await prisma.worker.findMany({ where, orderBy: [{ department: 'asc' }, { fullName: 'asc' }], include: {
+    _count: { select: { assignments: true, timesheets: true } },
+    assignments: { where: { status: { in: ['PLANNED', 'ACTIVE'] } }, orderBy: { startsAt: 'asc' }, take: 5 }
+  }});
+  return res.json({ workers });
+}));
+
+app.post('/api/staff/workers', authenticate, requireAdmin, asyncRoute(async (req, res) => {
+  const parsed = workerCreateSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid worker details', details: parsed.error.flatten() });
+  const data = parsed.data;
+  const worker = await prisma.$transaction(async tx => {
+    const created = await tx.worker.create({ data: {
+      ...data, email: data.email || null, phone: data.phone || null,
+      birthday: data.birthday ? new Date(data.birthday + 'T00:00:00.000Z') : null,
+      createdById: req.user!.id
+    }});
+    await tx.workerAuditEvent.create({ data: {
+      workerId: created.id, actorId: req.user!.id, action: 'WORKER_CREATED',
+      details: { workerType: data.workerType, department: data.department, site: data.site } as Prisma.InputJsonValue
+    }});
+    return created;
+  });
+  return res.status(201).json({ worker });
+}));
+
+app.patch('/api/staff/workers/:workerId/status', authenticate, requireAdmin, asyncRoute(async (req, res) => {
+  const parsed = workerStatusSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid worker status', details: parsed.error.flatten() });
+  const worker = await prisma.$transaction(async tx => {
+    const existing = await tx.worker.findUnique({ where: { id: req.params.workerId } });
+    if (!existing) return null;
+    const updated = await tx.worker.update({ where: { id: existing.id }, data: { status: parsed.data.status } });
+    await tx.workerAuditEvent.create({ data: { workerId: existing.id, actorId: req.user!.id, action: 'WORKER_STATUS_CHANGED', details: { from: existing.status, to: updated.status } as Prisma.InputJsonValue } });
+    return updated;
+  });
+  if (!worker) return res.status(404).json({ error: 'Worker not found' });
+  return res.json({ worker });
+}));
+
+app.get('/api/staff/workers/:workerId/audit', authenticate, requireStaff, asyncRoute(async (req, res) => {
+  const worker = await prisma.worker.findUnique({ where: { id: req.params.workerId }, select: { id: true } });
+  if (!worker) return res.status(404).json({ error: 'Worker not found' });
+  const events = await prisma.workerAuditEvent.findMany({ where: { workerId: worker.id }, orderBy: { createdAt: 'desc' }, take: 100, include: { actor: { select: { fullName: true, role: true } } } });
+  return res.json({ events });
+}));
+
+app.post('/api/staff/workers/:workerId/assignments', authenticate, requireAdmin, asyncRoute(async (req, res) => {
+  const parsed = assignmentCreateSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid assignment details', details: parsed.error.flatten() });
+  const worker = await prisma.worker.findUnique({ where: { id: req.params.workerId } });
+  if (!worker || worker.status !== 'ACTIVE') return res.status(404).json({ error: 'Active worker not found' });
+  const assignment = await prisma.workAssignment.create({ data: {
+    workerId: worker.id, title: parsed.data.title, description: parsed.data.description ?? '',
+    site: parsed.data.site, startsAt: new Date(parsed.data.startsAt),
+    endsAt: parsed.data.endsAt ? new Date(parsed.data.endsAt) : null,
+    createdById: req.user!.id
+  }});
+  return res.status(201).json({ assignment });
+}));
+
+app.get('/api/staff/assignments', authenticate, requireStaff, asyncRoute(async (req, res) => {
+  const status = typeof req.query.status === 'string' && ['PLANNED','ACTIVE','COMPLETED','CANCELLED'].includes(req.query.status) ? req.query.status : undefined;
+  const assignments = await prisma.workAssignment.findMany({
+    where: status ? { status: status as Prisma.EnumAssignmentStatusFilter['equals'] } : {},
+    orderBy: { startsAt: 'asc' }, take: 250,
+    include: { worker: { select: { id: true, fullName: true, department: true, jobTitle: true, status: true } } }
+  });
+  return res.json({ assignments });
+}));
+
+app.post('/api/staff/workers/:workerId/timesheets', authenticate, requireStaff, asyncRoute(async (req, res) => {
+  const parsed = timesheetCreateSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid timesheet details', details: parsed.error.flatten() });
+  const worker = await prisma.worker.findUnique({ where: { id: req.params.workerId } });
+  if (!worker || worker.status !== 'ACTIVE') return res.status(404).json({ error: 'Active worker not found' });
+  if (parsed.data.assignmentId) {
+    const assignment = await prisma.workAssignment.findFirst({ where: { id: parsed.data.assignmentId, workerId: worker.id } });
+    if (!assignment) return res.status(400).json({ error: 'Assignment does not belong to this worker' });
+  }
+  const timesheet = await prisma.timesheet.create({ data: {
+    workerId: worker.id, assignmentId: parsed.data.assignmentId ?? null,
+    workDate: new Date(parsed.data.workDate + 'T00:00:00.000Z'),
+    hours: parsed.data.hours, workSummary: parsed.data.workSummary, submittedByCustomerId: req.user!.id
+  }});
+  return res.status(201).json({ timesheet });
+}));
+
+app.patch('/api/staff/timesheets/:timesheetId/review', authenticate, requireAdmin, asyncRoute(async (req, res) => {
+  const parsed = timesheetReviewSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'A decision and review reason are required', details: parsed.error.flatten() });
+  const timesheet = await prisma.$transaction(async tx => {
+    const existing = await tx.timesheet.findUnique({ where: { id: req.params.timesheetId } });
+    if (!existing || existing.status !== 'SUBMITTED') return null;
+    if (existing.submittedByCustomerId === req.user!.id) throw Object.assign(new Error('A different administrator must review this timesheet'), { statusCode: 403 });
+    const updated = await tx.timesheet.update({ where: { id: existing.id }, data: {
+      status: parsed.data.status, reviewReason: parsed.data.reason,
+      reviewedByCustomerId: req.user!.id, reviewedAt: new Date()
+    }});
+    await tx.workerAuditEvent.create({ data: { workerId: existing.workerId, actorId: req.user!.id, action: 'TIMESHEET_' + parsed.data.status, details: { timesheetId: existing.id, reason: parsed.data.reason } as Prisma.InputJsonValue } });
+    return updated;
+  });
+  if (!timesheet) return res.status(404).json({ error: 'Pending timesheet not found' });
+  return res.json({ timesheet });
+}));
+
+// Academy LMS: published catalog is public; enrolments and progress are private
+// to the signed-in customer. Only administrators author and publish courses.
+app.get('/api/academy/courses', asyncRoute(async (_req, res) => {
+  const courses = await prisma.academyCourse.findMany({
+    where: { status: 'PUBLISHED' }, orderBy: [{ durationMonths: 'asc' }, { title: 'asc' }],
+    include: { lessons: { orderBy: { sequence: 'asc' }, select: { id: true, title: true, summary: true, sequence: true, resourceUrl: true } }, _count: { select: { enrollments: true } } }
+  });
+  return res.json({ courses });
+}));
+
+app.get('/api/academy/courses/:slug', asyncRoute(async (req, res) => {
+  const course = await prisma.academyCourse.findFirst({ where: { slug: req.params.slug, status: 'PUBLISHED' }, include: { lessons: { orderBy: { sequence: 'asc' }, select: { id: true, title: true, summary: true, content: true, resourceUrl: true, sequence: true } } } });
+  if (!course) return res.status(404).json({ error: 'Published course not found' });
+  return res.json({ course });
+}));
+
+app.get('/api/staff/academy/courses', authenticate, requireStaff, asyncRoute(async (_req, res) => {
+  const courses = await prisma.academyCourse.findMany({ orderBy: { updatedAt: 'desc' }, include: { _count: { select: { lessons: true, enrollments: true } } } });
+  return res.json({ courses });
+}));
+
+app.post('/api/staff/academy/courses', authenticate, requireAdmin, asyncRoute(async (req, res) => {
+  const parsed = academyCourseCreateSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid course details', details: parsed.error.flatten() });
+  try {
+    const course = await prisma.academyCourse.create({ data: {
+      slug: parsed.data.slug, title: parsed.data.title, description: parsed.data.description,
+      durationMonths: parsed.data.durationMonths, credentialLabel: parsed.data.credentialLabel,
+      accreditationNote: parsed.data.accreditationNote,
+      lessons: { create: parsed.data.lessons.map(lesson => ({ ...lesson, summary: lesson.summary ?? '' })) }
+    }, include: { lessons: { orderBy: { sequence: 'asc' } } } });
+    return res.status(201).json({ course });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return res.status(409).json({ error: 'Course slug already exists' });
+    throw error;
+  }
+}));
+
+app.patch('/api/staff/academy/courses/:courseId/status', authenticate, requireAdmin, asyncRoute(async (req, res) => {
+  const parsed = academyPublishSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Invalid course status', details: parsed.error.flatten() });
+  const course = await prisma.academyCourse.findUnique({ where: { id: req.params.courseId }, include: { _count: { select: { lessons: true } } } });
+  if (!course) return res.status(404).json({ error: 'Course not found' });
+  if (parsed.data.status === 'PUBLISHED' && course._count.lessons === 0) return res.status(400).json({ error: 'Add at least one lesson before publishing' });
+  const updated = await prisma.academyCourse.update({ where: { id: course.id }, data: {
+    status: parsed.data.status, publishedAt: parsed.data.status === 'PUBLISHED' ? (course.publishedAt ?? new Date()) : null
+  }});
+  return res.json({ course: updated });
+}));
+
+app.get('/api/me/academy/enrollments', authenticate, asyncRoute(async (req, res) => {
+  const enrollments = await prisma.academyEnrollment.findMany({
+    where: { customerId: req.user!.id }, orderBy: { enrolledAt: 'desc' },
+    include: { course: { include: { lessons: { orderBy: { sequence: 'asc' }, select: { id: true, title: true, summary: true, sequence: true } } } }, progress: true }
+  });
+  return res.json({ enrollments: enrollments.map(enrollment => ({
+    ...enrollment, completedLessons: enrollment.progress.length,
+    totalLessons: enrollment.course.lessons.length,
+    progressPercent: enrollment.course.lessons.length ? Math.round(enrollment.progress.length / enrollment.course.lessons.length * 100) : 0
+  })) });
+}));
+
+app.post('/api/me/academy/enrollments', authenticate, asyncRoute(async (req, res) => {
+  const parsed = z.object({ courseId: z.string().min(1) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'A course ID is required' });
+  const course = await prisma.academyCourse.findFirst({ where: { id: parsed.data.courseId, status: 'PUBLISHED' } });
+  if (!course) return res.status(404).json({ error: 'Published course not found' });
+  const enrollment = await prisma.academyEnrollment.upsert({
+    where: { customerId_courseId: { customerId: req.user!.id, courseId: course.id } },
+    create: { customerId: req.user!.id, courseId: course.id },
+    update: { status: 'ACTIVE', completedAt: null },
+    include: { course: { select: { id: true, title: true, durationMonths: true, credentialLabel: true, accreditationNote: true } } }
+  });
+  return res.status(200).json({ enrollment });
+}));
+
+app.post('/api/me/academy/enrollments/:enrollmentId/lessons/:lessonId/complete', authenticate, asyncRoute(async (req, res) => {
+  const enrollment = await prisma.academyEnrollment.findFirst({ where: { id: req.params.enrollmentId, customerId: req.user!.id, status: { not: 'WITHDRAWN' } }, include: { course: { include: { lessons: { select: { id: true } } } } } });
+  if (!enrollment) return res.status(404).json({ error: 'Course enrolment not found' });
+  if (!enrollment.course.lessons.some(lesson => lesson.id === req.params.lessonId)) return res.status(404).json({ error: 'Lesson does not belong to this course' });
+  await prisma.academyLessonProgress.upsert({
+    where: { enrollmentId_lessonId: { enrollmentId: enrollment.id, lessonId: req.params.lessonId } },
+    create: { enrollmentId: enrollment.id, lessonId: req.params.lessonId },
+    update: { completedAt: new Date() }
+  });
+  const [completedLessons, totalLessons] = await Promise.all([
+    prisma.academyLessonProgress.count({ where: { enrollmentId: enrollment.id } }),
+    prisma.academyLesson.count({ where: { courseId: enrollment.courseId } })
+  ]);
+  const completed = totalLessons > 0 && completedLessons >= totalLessons;
+  const updated = await prisma.academyEnrollment.update({ where: { id: enrollment.id }, data: {
+    status: completed ? 'COMPLETED' : 'ACTIVE', completedAt: completed ? new Date() : null
+  }});
+  return res.json({ enrollment: updated, completedLessons, totalLessons, progressPercent: totalLessons ? Math.round(completedLessons / totalLessons * 100) : 0 });
+}));
+
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
   console.error('API request failed', error);
   const statusCode = error && typeof error === 'object' && 'statusCode' in error && typeof error.statusCode === 'number' ? error.statusCode : error && typeof error === 'object' && 'status' in error && typeof error.status === 'number' ? error.status : 500;
