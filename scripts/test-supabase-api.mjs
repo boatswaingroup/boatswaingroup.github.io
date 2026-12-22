@@ -2,6 +2,16 @@ import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
 
 const html=await fs.readFile(new URL('../index.html',import.meta.url),'utf8');
+const edgeApi=await fs.readFile(new URL('../supabase/functions/boatswain-api/index.ts',import.meta.url),'utf8');
+const farmMigration=await fs.readFile(new URL('../supabase/migrations/20261221140000_boatswain_farm_inventory_ledger.sql',import.meta.url),'utf8');
+assert.match(html,/id="staffFarmMovementForm"/,'Administrator dashboard must expose farm inventory movement controls');
+assert.match(html,/id="staffFarmQuoteForm"/,'Administrator dashboard must expose indicative market quote controls');
+assert.match(edgeApi,/path === "\/api\/farm\/market"/,'Public farm market endpoint must exist');
+assert.match(edgeApi,/path === "\/api\/staff\/farm\/assets"/,'Administrator farm inventory endpoint must exist');
+assert.match(edgeApi,/FarmInventoryMovement/,'Farm inventory API must write to the append-only movement ledger');
+assert.match(edgeApi,/FarmMarketQuote/,'Farm market API must store sourced observations');
+assert.match(farmMigration,/CREATE VIEW public\."FarmInventoryBalance"/,'Farm inventory balance view must be present');
+assert.match(farmMigration,/FarmInventoryMovement_nonnegative/,'Farm inventory must reject negative stock');
 const readMeta=name=>html.match(new RegExp('<meta name="'+name+'" content="([^"]+)"'))?.[1];
 const supabaseUrl=readMeta('supabase-url');
 const publishableKey=readMeta('supabase-publishable-key');
