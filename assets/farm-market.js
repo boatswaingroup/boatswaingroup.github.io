@@ -78,9 +78,16 @@
   async function execute(asset,side,rawQuantity,button){
     const quantity=Number(rawQuantity);
     if(!Number.isFinite(quantity)||quantity<=0||quantity>1000000){message.textContent='Enter a valid positive quantity.';return;}
+    const available=Number(side==='BUY'?asset.operationalStock:(asset.availableToSell??asset.customerOwned))||0;
+    if(quantity>available){message.textContent=side==='BUY'
+      ?'Only '+available+' '+asset.unit+' are currently available in received operational stock.'
+      :'You can request sale of no more than '+available+' '+asset.unit+' from your available customer-owned livestock.';return;}
+    const unitPrice=Number(asset.quote?.unitPriceKobo)||0;
+    const total=quantity*unitPrice;
+    const priceText=unitPrice?' At the displayed approved quote of '+money(unitPrice)+' per '+asset.unit+', the total is '+money(total)+'.':'';
     const confirmation=side==='BUY'
-      ?'Buy '+quantity+' '+asset.displayName+' from received operational stock? Your NGN wallet will be debited if the transaction succeeds.'
-      :'Request sale of '+quantity+' '+asset.displayName+'? Boatswain staff must physically inspect and accept the livestock. No wallet credit is made until acceptance.';
+      ?'Buy '+quantity+' '+asset.displayName+' from received operational stock?'+priceText+' Your NGN wallet will be debited if the transaction succeeds.'
+      :'Request sale of '+quantity+' '+asset.displayName+'?'+priceText+' Boatswain staff must physically inspect and accept the livestock. No wallet credit is made until acceptance.';
     if(!window.confirm(confirmation))return;
     button.disabled=true;button.textContent='Processing…';
     const idempotencyKey=button.dataset.idempotencyKey||(button.dataset.idempotencyKey=crypto.randomUUID());
