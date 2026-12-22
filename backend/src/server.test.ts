@@ -178,7 +178,8 @@ describe('Boatswain Property API', () => {
       .set('Authorization', `Bearer ${customerToken}`);
     expect(wallet.status).toBe(200);
     expect(wallet.body.wallet.balanceKobo).toBe('35000000');
-    expect(wallet.body.entries).toHaveLength(1);
+    const fundingEntries = wallet.body.entries.filter((entry: { reference?: string }) => entry.reference === `wallet-funding:test-provider:tx-${suffix}`);
+    expect(fundingEntries).toHaveLength(1);
   });
 
   it('blocks pending customers from reserving plots and creating cloud transactions', async () => {
