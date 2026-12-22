@@ -295,6 +295,9 @@ Deno.serve(async (req: Request) => {
       if(holdingError)throw holdingError;if(careError)throw careError;if(tradeError)throw tradeError;if(saleRequestError)throw saleRequestError;
       const balanceByAsset=new Map((balances??[]).map((item:any)=>[item.assetId,item]));
       const holdingByAsset=new Map((holdings??[]).map((item:any)=>[item.assetId,item]));
+      const pendingSaleByAsset=new Map<string,number>();
+      for(const request of saleRequests??[])if(request.status==="PENDING_INSPECTION")
+        pendingSaleByAsset.set(request.assetId,(pendingSaleByAsset.get(request.assetId)??0)+Number(request.quantity));
       const latestQuoteByAsset=new Map<string,any>();
       for(const quote of quotes??[])if(!latestQuoteByAsset.has(quote.assetId))latestQuoteByAsset.set(quote.assetId,quote);
       const now=Date.now();
@@ -302,8 +305,10 @@ Deno.serve(async (req: Request) => {
         const quote=latestQuoteByAsset.get(asset.id)??null;
         const executable=!!quote&&!quote.indicative&&new Date(quote.observedAt).getTime()<=now&&
           new Date(quote.observedAt).getTime()>=now-24*60*60*1000&&Number(quote.unitPriceKobo)>0;
+        const owned=Number(holdingByAsset.get(asset.id)?.quantity??0);
+        const pending=pendingSaleByAsset.get(asset.id)??0;
         return {...asset,operationalStock:balanceByAsset.get(asset.id)?.onHandQuantity??"0",
-          customerOwned:holdingByAsset.get(asset.id)?.quantity??"0",
+          customerOwned:String(owned),pendingSaleQuantity:String(pending),availableToSell:String(Math.max(0,owned-pending)),
           quote:quote?{...quote,executable}:null};
       });
       return response({assets:farmAssets,carePlans:carePlans??[],trades:trades??[],saleRequests:saleRequests??[],
