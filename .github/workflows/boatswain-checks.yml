@@ -47,6 +47,7 @@ jobs:
           test -s android/www/farm-world.html
           node --check assets/estate-experience.js
           node --check assets/farm-market.js
+          node --check assets/livestock-care-planner.js
           node scripts/test-site.mjs
           node scripts/test-supabase-api.mjs
       - name: Set up Deno for Supabase Edge Function checks
