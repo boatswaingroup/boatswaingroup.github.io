@@ -5,7 +5,16 @@ import path from 'node:path';
 const browser = await chromium.launch({ headless: true });
 try {
   const page = await browser.newPage();
-  await page.addInitScript(() => { window.open = (url) => { window.__boatswainOpenedUrl = String(url); return null; }; });
+  await page.addInitScript(() => {
+    window.open = (url) => { window.__boatswainOpenedUrl = String(url); return null; };
+    // Exercise the intentional no-API fallback even though the production HTML
+    // is configured with the Supabase project URL.
+    const originalQuerySelector = Document.prototype.querySelector;
+    Document.prototype.querySelector = function (selector) {
+      if (selector === 'meta[name="boatswain-api-url"]') return { content: '' };
+      return originalQuerySelector.call(this, selector);
+    };
+  });
   await page.goto(pathToFileURL(path.resolve('index.html')).href);
   await page.waitForLoadState('domcontentloaded');
   if (!(await page.locator('#estate-experience').count())) throw new Error('Interactive estate experience landing section is missing');
