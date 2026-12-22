@@ -436,7 +436,7 @@ Deno.serve(async (req: Request) => {
       for(const quote of quotes??[])if(!latestQuoteByAsset.has(quote.assetId))latestQuoteByAsset.set(quote.assetId,quote);
       return response({assets:(assets??[]).map((asset:any)=>({...asset,balance:balanceByAsset.get(asset.id)??null,latestQuote:latestQuoteByAsset.get(asset.id)??null}))},200,origin);
     }
-    const farmMovementMatch=path.match(/^\\/api\\/staff\\/farm\\/assets\\/([^/]+)\\/movements$/);
+    const farmMovementMatch=path.match(/^\/api\/staff\/farm\/assets\/([^/]+)\/movements$/);
     if(req.method==="POST"&&farmMovementMatch){
       const assetId=decodeURIComponent(farmMovementMatch[1]),body=await readJson(req);
       const movementTypes=["OPENING","PURCHASE","SALE","LOSS","ADJUSTMENT","TRANSFER_IN","TRANSFER_OUT"];
@@ -461,7 +461,7 @@ Deno.serve(async (req: Request) => {
       if(error){if(error.code==="23505")return fail("That movement reference has already been used",409,origin);if(error.code==="P0001")return fail(error.message,409,origin);throw error;}
       return response({movement:data,message:"Inventory movement recorded in the append-only farm ledger."},201,origin);
     }
-    const farmQuoteMatch=path.match(/^\\/api\\/staff\\/farm\\/assets\\/([^/]+)\\/quotes$/);
+    const farmQuoteMatch=path.match(/^\/api\/staff\/farm\/assets\/([^/]+)\/quotes$/);
     if(req.method==="POST"&&farmQuoteMatch){
       const assetId=decodeURIComponent(farmQuoteMatch[1]),body=await readJson(req);
       const unitPriceKobo=Number(body?.unitPriceKobo);
