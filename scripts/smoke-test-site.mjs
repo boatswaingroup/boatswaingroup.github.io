@@ -105,6 +105,7 @@ try {
       const session={access_token:'mock-session-token'};
       return {auth:{
         onAuthStateChange(callback){
+          window.__boatswainEmitRecovery = () => callback('PASSWORD_RECOVERY',session);
           if(location.hash.includes('type=recovery')) queueMicrotask(()=>callback('PASSWORD_RECOVERY',session));
           return {data:{subscription:{unsubscribe(){}}}};
         },
@@ -166,8 +167,11 @@ try {
   await dashboardPage.locator('#passwordResetRequestForm [name="email"]').fill('customer@example.test');
   await dashboardPage.locator('#passwordResetRequestForm button[type="submit"]').click();
   await dashboardPage.waitForFunction(() => document.getElementById('authMessage')?.textContent.includes('If an account exists for that email'));
-  await dashboardPage.goto(pathToFileURL(path.resolve('index.html')).href + '#access_token=mock-reset-token&type=recovery');
-  if (!(await dashboardPage.locator('#passwordResetConfirmForm').isVisible())) throw new Error('Reset-link URL did not open the new-credential form');
+  await dashboardPage.goto(pathToFileURL(path.resolve('index.html')).href);
+  await dashboardPage.waitForFunction(() => typeof window.__boatswainEmitRecovery === 'function');
+  await dashboardPage.evaluate(() => window.__boatswainEmitRecovery());
+  await dashboardPage.locator('#passwordResetConfirmForm').waitFor({ state: 'visible' });
+  if (!(await dashboardPage.locator('#passwordResetConfirmForm').isVisible())) throw new Error('Supabase recovery event did not open the new-credential form');
   await dashboardPage.locator('#resetNewPassword').fill('sample-value-123456');
   await dashboardPage.locator('#resetConfirmPassword').fill('sample-value-123456');
   await dashboardPage.locator('#passwordResetConfirmForm button[type="submit"]').click();
