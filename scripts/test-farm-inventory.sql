@@ -102,4 +102,73 @@ BEGIN
   END;
 END $farmworld$;
 
+
+\i supabase/migrations/20261222180000_boatswain_farm_order_fulfilment.sql
+
+-- Order creation and partial receiving update the append-only inventory ledger atomically.
+DO $farm_order$
+BEGIN
+  PERFORM public.create_farm_order(
+    'PO-2026-TEST-RECEIVE','farm-test-customer','Receiving test supplier','SUP-REF-01',
+    'Order created by the migration regression test','farm-test-admin',
+    '[{"assetId":"farm-cattle","description":"Test cattle batch","orderedQuantity":4,"unitCostKobo":12500000}]'::jsonb
+  );
+END $farm_order$;
+
+DO $farm_receive$
+DECLARE line_id text; qty numeric; order_status text;
+BEGIN
+  SELECT "status" INTO order_status FROM public."FarmOrder" WHERE "orderNumber"='PO-2026-TEST-RECEIVE';
+  IF order_status <> 'PLACED' THEN RAISE EXCEPTION 'New farm order must be placed before receiving: %',order_status; END IF;
+  SELECT "id" INTO line_id FROM public."FarmOrderLine"
+  WHERE "orderId"=(SELECT "id" FROM public."FarmOrder" WHERE "orderNumber"='PO-2026-TEST-RECEIVE');
+  PERFORM public.receive_farm_order_line(line_id,2,'receive-ref-001','farm-test-admin');
+  SELECT "status" INTO order_status FROM public."FarmOrder" WHERE "orderNumber"='PO-2026-TEST-RECEIVE';
+  IF order_status <> 'PARTIALLY_RECEIVED' THEN RAISE EXCEPTION 'Partial receipt status is incorrect: %',order_status; END IF;
+  SELECT "onHandQuantity" INTO qty FROM public."FarmInventoryBalance" WHERE "code"='CATTLE';
+  IF qty <> 2 THEN RAISE EXCEPTION 'Partial receipt did not update inventory balance: %',qty; END IF;
+  PERFORM public.receive_farm_order_line(line_id,2,'receive-ref-002','farm-test-admin');
+  SELECT "status" INTO order_status FROM public."FarmOrder" WHERE "orderNumber"='PO-2026-TEST-RECEIVE';
+  IF order_status <> 'RECEIVED' THEN RAISE EXCEPTION 'Complete receipt status is incorrect: %',order_status; END IF;
+  SELECT "onHandQuantity" INTO qty FROM public."FarmInventoryBalance" WHERE "code"='CATTLE';
+  IF qty <> 4 THEN RAISE EXCEPTION 'Complete receipt did not update inventory balance: %',qty; END IF;
+  BEGIN
+    PERFORM public.receive_farm_order_line(line_id,1,'receive-ref-003','farm-test-admin');
+    RAISE EXCEPTION 'Over-receiving an order line unexpectedly succeeded';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE 'Received quantity exceeds the outstanding order quantity%' THEN RAISE; END IF;
+  END;
+  IF (SELECT count(*) FROM public."FarmInventoryMovement" WHERE "reference" IN ('receive-ref-001','receive-ref-002')) <> 2 THEN
+    RAISE EXCEPTION 'Each receipt must create exactly one immutable stock movement';
+  END IF;
+END $farm_receive$;
+
+\i supabase/migrations/20261222210000_boatswain_farm_care_plan_api.sql
+
+DO $farm_care$
+DECLARE plan jsonb; plan_id text; monthly_total bigint; cost_count integer;
+BEGIN
+  plan := public.create_farm_care_plan(
+    'farm-cattle','Four-month cattle care schedule',current_date,4,4,
+    'Feed, veterinary, labour and maintenance planning','farm-test-admin',
+    '[{"description":"Feed","quantity":4,"unitCostKobo":150000},{"description":"Veterinary","quantity":4,"unitCostKobo":25000},{"description":"Labour and service","quantity":1,"unitCostKobo":50000}]'::jsonb
+  );
+  plan_id := plan->>'id';
+  monthly_total := (plan->>'monthlyCostKobo')::bigint;
+  IF monthly_total <> 750000 THEN RAISE EXCEPTION 'Monthly care budget is incorrect: %',monthly_total; END IF;
+  SELECT count(*) INTO cost_count FROM public."FarmCareCost" WHERE "planId"=plan_id;
+  IF cost_count <> 12 THEN RAISE EXCEPTION 'Four months x three itemized lines expected 12 planned costs, got %',cost_count; END IF;
+  IF (SELECT count(DISTINCT "periodStart") FROM public."FarmCareCost" WHERE "planId"=plan_id) <> 4 THEN
+    RAISE EXCEPTION 'Care costs must be scheduled across four distinct monthly periods';
+  END IF;
+  IF (SELECT count(*) FROM public."FarmCareCost" WHERE "planId"=plan_id AND "actualCostKobo" IS NOT NULL) <> 0 THEN
+    RAISE EXCEPTION 'Planned costs must not be represented as actual service expenses';
+  END IF;
+  IF has_function_privilege('anon','public.create_farm_care_plan(text,text,date,integer,numeric,text,text,jsonb)','EXECUTE')
+     OR has_function_privilege('authenticated','public.create_farm_care_plan(text,text,date,integer,numeric,text,text,jsonb)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.create_farm_care_plan(text,text,date,integer,numeric,text,text,jsonb)','EXECUTE') THEN
+    RAISE EXCEPTION 'Care plan RPC must only be executable by service role';
+  END IF;
+END $farm_care$;
+
 SELECT 'Farm inventory and 3D world interaction integration checks passed' AS result;
