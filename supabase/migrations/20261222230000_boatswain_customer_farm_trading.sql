@@ -263,7 +263,7 @@ CREATE INDEX "FarmCustomerSaleRequest_customer_asset_status_idx"
   ON public."FarmCustomerSaleRequest"("customerId","assetId","status");
 
 CREATE FUNCTION public.request_customer_farm_sale(
-  p_customer_id text,p_asset_id text,p_quantity numeric,p_idempotency_key text
+  p_customer_id text,p_asset_id text,p_quantity numeric,p_idempotency_key text,p_quote_id text
 ) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
@@ -273,7 +273,7 @@ DECLARE
   v_request public."FarmCustomerSaleRequest"%ROWTYPE;
   v_id text := gen_random_uuid()::text;
 BEGIN
-  IF p_customer_id IS NULL OR p_asset_id IS NULL OR p_quantity IS NULL OR p_quantity<=0
+  IF p_customer_id IS NULL OR p_asset_id IS NULL OR p_quote_id IS NULL OR p_quantity IS NULL OR p_quantity<=0
      OR p_quantity>1000000 OR p_idempotency_key IS NULL OR length(trim(p_idempotency_key))<12
      OR length(p_idempotency_key)>120 THEN
     RAISE EXCEPTION 'A customer, asset, positive sale quantity and idempotency key are required';
@@ -299,9 +299,9 @@ BEGIN
     RAISE EXCEPTION 'Sale request exceeds available customer-owned livestock after pending inspections';
   END IF;
   SELECT * INTO v_quote FROM public."FarmMarketQuote"
-    WHERE "assetId"=p_asset_id AND "currency"='NGN' AND "indicative"=false
-      AND "observedAt"<=now() AND "observedAt">=now()-interval '24 hours'
-    ORDER BY "observedAt" DESC,"recordedAt" DESC LIMIT 1;
+    WHERE "id"=p_quote_id AND "assetId"=p_asset_id AND "currency"='NGN'
+      AND "indicative"=false AND "observedAt"<=now()
+      AND "observedAt">=now()-interval '24 hours';
   IF NOT FOUND THEN RAISE EXCEPTION 'No approved executable NGN price is available for this livestock'; END IF;
   INSERT INTO public."FarmCustomerSaleRequest"
     ("id","customerId","assetId","quantity","quoteId","idempotencyKey","status","createdAt")
@@ -384,7 +384,7 @@ FOR EACH ROW EXECUTE FUNCTION public.prevent_farm_sale_request_mutation();
 
 REVOKE ALL ON public."FarmCustomerSaleRequest" FROM PUBLIC,anon,authenticated;
 GRANT SELECT,INSERT,UPDATE ON public."FarmCustomerSaleRequest" TO service_role;
-REVOKE ALL ON FUNCTION public.request_customer_farm_sale(text,text,numeric,text) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.request_customer_farm_sale(text,text,numeric,text,text) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.review_customer_farm_sale_request(text,text,text,text) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.request_customer_farm_sale(text,text,numeric,text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.request_customer_farm_sale(text,text,numeric,text,text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.review_customer_farm_sale_request(text,text,text,text) TO service_role;
