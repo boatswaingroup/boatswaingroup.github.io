@@ -280,7 +280,7 @@ app.post('/api/auth/logout-all', authenticate, asyncRoute(async (req, res) => {
 }));
 
 app.get('/api/me', authenticate, asyncRoute(async (req, res) => {
-  const customer = await prisma.customer.findUnique({ where: { id: req.user!.id }, select: { id: true, fullName: true, email: true, phone: true, role: true, createdAt: true } });
+  const customer = await prisma.customer.findUnique({ where: { id: req.user!.id }, select: { id: true, fullName: true, email: true, phone: true, role: true, accountStatus: true, createdAt: true } });
   if (!customer) return res.status(404).json({ error: 'Customer account not found' });
   return res.json({ customer });
 }));
