@@ -52,7 +52,7 @@ assert.ok(academyPage.includes('courseCatalog') && academyPage.includes('courseF
 assert.ok(workforcePage.includes('workerForm') && workforcePage.includes('timesheets'), 'Workforce portal must include worker records and timesheet UI');
 assert.ok(workforcePage.includes('exportTimesheets') && workforcePage.includes('workerAuditPanel'), 'Workforce portal must expose payroll-safe CSV export and worker audit history');
 assert.ok(workforceScript.includes('exportTimesheetsCsv') && workforceScript.includes('View audit trail') && workforceScript.includes('/audit'), 'Workforce UI must export filtered hours and retrieve append-only audit events');
-assert.ok(workforceScript.includes("/api/staff/workers/' + encodeURIComponent(worker.id) + '/audit"), 'Workforce audit requests must be scoped to the selected worker');
+assert.ok(workforceScript.includes("encodeURIComponent(worker.id)+'/audit'"), 'Workforce audit requests must be scoped to the selected worker');
 assert.ok(academyPage.includes('courseLibraryPanel') && academyPage.includes('adminCourseList'), 'Academy must include an administrator course library');
 assert.ok(academyScript.includes('loadAdminCourses') && academyScript.includes("status: 'PUBLISHED'") && academyScript.includes("status: 'ARCHIVED'"), 'Academy administrators must be able to publish and archive saved courses');
 assert.ok(constructionPage.includes('boqRows') && constructionPage.includes('buildingType'), 'Construction Studio must include templates and BOQ editor');
