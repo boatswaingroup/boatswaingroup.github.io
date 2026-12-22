@@ -175,3 +175,48 @@ GRANT SELECT ON public."FarmCustomerHoldingBalance" TO service_role;
 GRANT SELECT,INSERT ON public."FarmCustomerHoldingMovement",public."FarmCustomerTrade" TO service_role;
 REVOKE ALL ON FUNCTION public.execute_customer_farm_trade(text,text,text,numeric,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.execute_customer_farm_trade(text,text,text,numeric,text) TO service_role;
+
+-- Attach customer care plans to actual customer-owned livestock quantities.
+ALTER TABLE public."FarmCarePlan"
+  ADD COLUMN "customerId" text REFERENCES public."Customer"("id") ON DELETE RESTRICT;
+CREATE INDEX "FarmCarePlan_customer_created_idx"
+  ON public."FarmCarePlan"("customerId","createdAt" DESC);
+
+CREATE FUNCTION public.create_customer_farm_care_plan(
+  p_customer_id text,
+  p_asset_id text,
+  p_title text,
+  p_start_date date,
+  p_planned_quantity numeric,
+  p_notes text,
+  p_cost_items jsonb
+) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  v_owned numeric(18,3);
+  v_plan jsonb;
+  v_plan_id text;
+BEGIN
+  IF p_customer_id IS NULL OR p_asset_id IS NULL OR p_start_date IS NULL
+     OR p_planned_quantity IS NULL OR p_planned_quantity <= 0 THEN
+    RAISE EXCEPTION 'A customer, owned livestock asset, start date and positive quantity are required';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('farm-wallet:'||p_customer_id,0));
+  SELECT COALESCE(sum("quantityDelta"),0) INTO v_owned
+    FROM public."FarmCustomerHoldingMovement"
+    WHERE "customerId"=p_customer_id AND "assetId"=p_asset_id;
+  IF v_owned < p_planned_quantity THEN
+    RAISE EXCEPTION 'Care plan quantity exceeds the livestock currently owned by this customer';
+  END IF;
+  v_plan := public.create_farm_care_plan(
+    p_asset_id,p_title,p_start_date,4,p_planned_quantity,p_notes,p_customer_id,p_cost_items
+  );
+  v_plan_id := v_plan->>'id';
+  UPDATE public."FarmCarePlan" SET "customerId"=p_customer_id WHERE "id"=v_plan_id;
+  RETURN v_plan || jsonb_build_object('customerId',p_customer_id);
+END;
+$$;
+REVOKE ALL ON FUNCTION public.create_customer_farm_care_plan(text,text,text,date,numeric,text,jsonb)
+  FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.create_customer_farm_care_plan(text,text,text,date,numeric,text,jsonb)
+  TO service_role;
