@@ -127,7 +127,7 @@
     if(!currentTimesheets.length){status('There are no timesheet records in the selected queue to export.','error');return;}
     const headers=['Worker','Department','Site','Work date','Hours','Assignment','Work summary','Status','Review reason','Submitted by','Reviewed by'];
     const safeCell=(value)=>{
-      let text=String(value??'').replace(/[\\r\\n]+/g,' ').trim();
+      let text=String(value??'').replace(/[\r\n]+/g,' ').trim();
       if(/^[=+@\\-]/.test(text))text="'"+text;
       return '"'+text.replace(/"/g,'""')+'"';
     };
@@ -135,8 +135,8 @@
       item.worker?.fullName,item.worker?.department,item.worker?.site,item.workDate,Number(item.hours).toFixed(2),
       item.assignment?.title,item.workSummary,item.status,item.reviewReason,item.submittedBy?.fullName,item.reviewedBy?.fullName
     ]);
-    const csv=[headers,...rows].map(row=>row.map(safeCell).join(',')).join('\\r\\n');
-    const blob=new Blob(['\\uFEFF',csv],{type:'text/csv;charset=utf-8'});
+    const csv=[headers,...rows].map(row=>row.map(safeCell).join(',')).join('\r\n');
+    const blob=new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'});
     const url=URL.createObjectURL(blob),link=document.createElement('a');
     link.href=url;link.download='boatswain-timesheets-'+$('timesheetStatus').value.toLowerCase()+'-'+new Date().toISOString().slice(0,10)+'.csv';
     document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
