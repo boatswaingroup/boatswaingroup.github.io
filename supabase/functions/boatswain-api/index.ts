@@ -908,7 +908,13 @@ Deno.serve(async (req: Request) => {
         p_request_id:requestId,p_staff_id:customer!.id,p_decision:decision,p_reason:reason
       });
       if(error)return fail("Sale request review failed. Confirm it is still pending and that the customer still owns the livestock.",409,origin);
-      return response({review:data,message:decision==="ACCEPT"?"Livestock accepted. Operational stock and customer NGN wallet ledger were updated.":"Sale request rejected. No wallet credit or inventory movement was posted."},200,origin);
+      const reviewStatus=data?.status;
+      const message=reviewStatus==="ACCEPTED"
+        ?"Livestock accepted after inspection. Operational stock and customer NGN wallet ledger were updated."
+        :reviewStatus==="EXPIRED"
+          ?"The sale request or approved price expired. No stock or wallet entry was created; the customer must submit a new request."
+          :"Sale request rejected. No wallet credit or inventory movement was posted.";
+      return response({review:data,message},200,origin);
     }
     if (req.method === "GET" && path === "/api/staff/farm/assets") {
       const [{data:assets,error:assetError},{data:balances,error:balanceError},{data:quotes,error:quoteError}] = await Promise.all([
