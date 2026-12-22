@@ -250,6 +250,11 @@ try {
   await farmPage.reload();
   if (!(await farmPage.locator('#careSaveStatus').innerText()).includes('restored')) throw new Error('Livestock care planning draft did not restore from local storage');
   await farmPage.close();
+  const constructionPage = await browser.newPage();
+  await constructionPage.goto(pathToFileURL(path.resolve('construction-studio.html')).href);
+  if (!(await constructionPage.locator('#boqRows').count())) throw new Error('Quantity surveying bill-of-quantities editor is missing');
+  if (!(await constructionPage.locator('#buildingType').count())) throw new Error('Construction building templates are missing');
+  await constructionPage.close();
   const academyPage = await browser.newPage();
   await academyPage.goto(pathToFileURL(path.resolve('academy.html')).href);
   if (!(await academyPage.locator('#courseCatalog').count())) throw new Error('Academy course catalogue is missing');
