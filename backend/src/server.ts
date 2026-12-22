@@ -715,8 +715,8 @@ app.get('/api/staff/workers', authenticate, requireStaff, asyncRoute(async (req,
   const status = typeof req.query.status === 'string' ? req.query.status : undefined;
   const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 100) : '';
   const where: Prisma.WorkerWhereInput = {
-    ...(department && ['CONSTRUCTION','FARM','LIVESTOCK','GREENERY','HOTELS','OFFICES','FEED_MILL','ARTISAN','OTHER'].includes(department) ? { department: department as Prisma.EnumWorkerDepartmentFilter['equals'] } : {}),
-    ...(status && ['ACTIVE','INACTIVE','SUSPENDED','OFFBOARDED'].includes(status) ? { status: status as Prisma.EnumWorkerStatusFilter['equals'] } : {}),
+    ...(department && ['CONSTRUCTION','FARM','LIVESTOCK','GREENERY','HOTELS','OFFICES','FEED_MILL','ARTISAN','OTHER'].includes(department) ? { department: department as 'CONSTRUCTION' | 'FARM' | 'LIVESTOCK' | 'GREENERY' | 'HOTELS' | 'OFFICES' | 'FEED_MILL' | 'ARTISAN' | 'OTHER' } : {}),
+    ...(status && ['ACTIVE','INACTIVE','SUSPENDED','OFFBOARDED'].includes(status) ? { status: status as 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'OFFBOARDED' } : {}),
     ...(search ? { OR: [{ fullName: { contains: search, mode: 'insensitive' } }, { jobTitle: { contains: search, mode: 'insensitive' } }, { site: { contains: search, mode: 'insensitive' } }] } : {})
   };
   const workers = await prisma.worker.findMany({ where, orderBy: [{ department: 'asc' }, { fullName: 'asc' }], include: {
@@ -783,7 +783,7 @@ app.post('/api/staff/workers/:workerId/assignments', authenticate, requireAdmin,
 app.get('/api/staff/assignments', authenticate, requireStaff, asyncRoute(async (req, res) => {
   const status = typeof req.query.status === 'string' && ['PLANNED','ACTIVE','COMPLETED','CANCELLED'].includes(req.query.status) ? req.query.status : undefined;
   const assignments = await prisma.workAssignment.findMany({
-    where: status ? { status: status as Prisma.EnumAssignmentStatusFilter['equals'] } : {},
+    where: status ? { status: status as 'PLANNED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED' } : {},
     orderBy: { startsAt: 'asc' }, take: 250,
     include: { worker: { select: { id: true, fullName: true, department: true, jobTitle: true, status: true } } }
   });
