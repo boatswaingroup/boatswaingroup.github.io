@@ -8,6 +8,10 @@ import { app, prisma, setPasswordResetEmailSenderForTests } from './server.js';
 import { settleVerifiedWalletFunding } from './wallet-funding-ledger.js';
 
 const suffix = `test-${Date.now()}`;
+function testAccountNumber(label: string) {
+  const hash = createHash('sha256').update(`${suffix}-${label}`).digest('hex').slice(0, 16);
+  return (1000000000n + BigInt(`0x${hash}`) % 9000000000n).toString();
+}
 const password = 'Correct-Horse-Battery-42!';
 let customerToken = '';
 let secondCustomerToken = '';
@@ -81,7 +85,12 @@ afterAll(async () => {
   if (pendingWalletFundingId) await prisma.walletFunding.deleteMany({ where: { id: pendingWalletFundingId } });
   if (pendingVirtualAccountId) await prisma.virtualAccount.deleteMany({ where: { id: pendingVirtualAccountId } });
   if (walletFundingId) {
-    await prisma.ledgerEntry.deleteMany({ where: { walletFundingId } });
+    await prisma.$executeRawUnsafe('ALTER TABLE "LedgerEntry" DISABLE TRIGGER "LedgerEntry_immutable_update"');
+    try {
+      await prisma.ledgerEntry.deleteMany({ where: { walletFundingId } });
+    } finally {
+      await prisma.$executeRawUnsafe('ALTER TABLE "LedgerEntry" ENABLE TRIGGER "LedgerEntry_immutable_update"');
+    }
     await prisma.walletFunding.deleteMany({ where: { id: walletFundingId } });
   }
   if (virtualAccountId) await prisma.virtualAccount.deleteMany({ where: { id: virtualAccountId } });
@@ -124,7 +133,7 @@ describe('Boatswain Property API', () => {
     });
     const pendingAccount = await prisma.virtualAccount.create({ data: {
       customerId: customer.id, provider: 'test-provider', providerAccountRef: `pending-ref-${suffix}`,
-      accountName: 'Boatswain Test Customer', bankName: 'Test Bank', accountNumber: `8${Date.now().toString().slice(-9)}`,
+      accountName: 'Boatswain Test Customer', bankName: 'Test Bank', accountNumber: testAccountNumber('pending'),
       currency: 'NGN', status: 'PENDING'
     }});
     pendingVirtualAccountId = pendingAccount.id;
@@ -142,7 +151,7 @@ describe('Boatswain Property API', () => {
 
     const account = await prisma.virtualAccount.create({ data: {
       customerId: customer.id, provider: 'test-provider', providerAccountRef: `ref-${suffix}`,
-      accountName: 'Boatswain Test Customer', bankName: 'Test Bank', accountNumber: `9${Date.now().toString().slice(-9)}`,
+      accountName: 'Boatswain Test Customer', bankName: 'Test Bank', accountNumber: testAccountNumber('active'),
       currency: 'NGN', status: 'ACTIVE'
     }});
     virtualAccountId = account.id;
