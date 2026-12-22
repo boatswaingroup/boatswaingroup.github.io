@@ -604,7 +604,11 @@ Deno.serve(async (req: Request) => {
       const body=await readJson(req);if(!body||typeof body.courseId!=="string")return fail("A course ID is required",400,origin);
       const {data:course,error:courseError}=await db.from("AcademyCourse").select("id").eq("id",body.courseId).eq("status","PUBLISHED").maybeSingle();
       if(courseError)throw courseError;if(!course)return fail("Published course not found",404,origin);
-      const {data:enrollment,error}=await db.from("AcademyEnrollment").upsert({id:crypto.randomUUID(),customerId:customer!.id,courseId:course.id,status:"ACTIVE",completedAt:null,updatedAt:new Date().toISOString()},{onConflict:"customerId,courseId",ignoreDuplicates:false}).select("*").single();
+      const {data:existing,error:existingError}=await db.from("AcademyEnrollment").select("*").eq("customerId",customer!.id).eq("courseId",course.id).maybeSingle();
+      if(existingError)throw existingError;
+      const {data:enrollment,error}=existing
+        ?await db.from("AcademyEnrollment").update({status:"ACTIVE",completedAt:null,updatedAt:new Date().toISOString()}).eq("id",existing.id).select("*").single()
+        :await db.from("AcademyEnrollment").insert({id:crypto.randomUUID(),customerId:customer!.id,courseId:course.id,status:"ACTIVE"}).select("*").single();
       if(error)throw error;return response({enrollment},200,origin);
     }
     const lessonCompleteMatch=path.match(/^\/api\/me\/academy\/enrollments\/([^/]+)\/lessons\/([^/]+)\/complete$/);
