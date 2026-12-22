@@ -80,11 +80,13 @@
     if(!Number.isFinite(quantity)||quantity<=0||quantity>1000000){message.textContent='Enter a valid positive quantity.';return;}
     if(!window.confirm((side==='BUY'?'Buy ':'Sell ')+quantity+' '+asset.displayName+'? The transaction will post to your NGN wallet and inventory ledger.'))return;
     button.disabled=true;button.textContent='Processing…';
+    const idempotencyKey=button.dataset.idempotencyKey||(button.dataset.idempotencyKey=crypto.randomUUID());
     try{
-      const response=await fetch(api()+'/api/me/farm/trades',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token()},body:JSON.stringify({assetId:asset.id,side,quantity,idempotencyKey:crypto.randomUUID()})});
-      const result=await response.json();if(!response.ok)throw new Error(result.error||'Trade could not be completed');
+      const response=await fetch(api()+'/api/me/farm/trades',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token()},body:JSON.stringify({assetId:asset.id,side,quantity,idempotencyKey})});
+      const result=await response.json();if(!response.ok){delete button.dataset.idempotencyKey;throw new Error(result.error||'Trade could not be completed');}
+      delete button.dataset.idempotencyKey;
       message.textContent=result.message||'Farm transaction submitted.';await loadCustomerFarmMarket();
-    }catch(error){message.textContent=error.message||'Trade failed. No order was confirmed.';button.disabled=false;button.textContent=side==='BUY'?'Buy':'Sell';}
+    }catch(error){message.textContent=error.message||'Trade failed. If the connection was interrupted, retry the same order to safely reuse its idempotency key.';button.disabled=false;button.textContent=side==='BUY'?'Buy':'Request sale';}
   }
   function renderSaleRequests(requests){
     const old=document.getElementById('customerFarmSaleRequests');if(old)old.remove();
