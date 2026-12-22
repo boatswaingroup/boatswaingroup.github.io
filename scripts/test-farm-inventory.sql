@@ -205,7 +205,7 @@ DO $farm_trade_buy$
 DECLARE result jsonb; qty numeric; wallet numeric; owned numeric;
 BEGIN
   result := public.execute_customer_farm_trade(
-    'farm-test-customer','farm-chicken','BUY',3,'farm-customer-buy-key-001'
+    'farm-test-customer','farm-chicken','BUY',3,'farm-customer-buy-key-001','farm-approved-chicken-quote'
   );
   IF result->>'alreadyProcessed' <> 'false' THEN RAISE EXCEPTION 'First customer buy was not newly processed'; END IF;
   SELECT "onHandQuantity" INTO qty FROM public."FarmInventoryBalance" WHERE "code"='CHICKEN';
@@ -217,7 +217,7 @@ BEGIN
     INTO wallet FROM public."LedgerEntry" WHERE "customerId"='farm-test-customer';
   IF wallet <> 970000 THEN RAISE EXCEPTION 'Customer purchase wallet debit is incorrect: %',wallet; END IF;
   result := public.execute_customer_farm_trade(
-    'farm-test-customer','farm-chicken','BUY',3,'farm-customer-buy-key-001'
+    'farm-test-customer','farm-chicken','BUY',3,'farm-customer-buy-key-001','farm-approved-chicken-quote'
   );
   IF result->>'alreadyProcessed' <> 'true' THEN RAISE EXCEPTION 'Duplicate customer trade was not idempotent'; END IF;
   IF (SELECT count(*) FROM public."FarmCustomerTrade" WHERE "customerId"='farm-test-customer') <> 1 THEN
@@ -225,7 +225,7 @@ BEGIN
   END IF;
   BEGIN
     PERFORM public.execute_customer_farm_trade(
-      'farm-test-customer','farm-chicken','BUY',999,'farm-customer-buy-key-002'
+      'farm-test-customer','farm-chicken','BUY',999,'farm-customer-buy-key-002','farm-approved-chicken-quote'
     );
     RAISE EXCEPTION 'Customer purchase exceeded available operational inventory';
   EXCEPTION WHEN OTHERS THEN
@@ -233,7 +233,7 @@ BEGIN
   END;
   BEGIN
     PERFORM public.execute_customer_farm_trade(
-      'farm-test-customer','farm-chicken','SELL',4,'farm-customer-sell-key-001'
+      'farm-test-customer','farm-chicken','SELL',4,'farm-customer-sell-key-001','farm-approved-chicken-quote'
     );
     RAISE EXCEPTION 'Customer sold livestock not owned';
   EXCEPTION WHEN OTHERS THEN
@@ -245,7 +245,7 @@ DO $farm_trade_sell$
 DECLARE result jsonb; qty numeric; wallet numeric; owned numeric; request_id text;
 BEGIN
   result := public.request_customer_farm_sale(
-    'farm-test-customer','farm-chicken',2,'farm-customer-sell-key-002'
+    'farm-test-customer','farm-chicken',2,'farm-customer-sell-key-002','farm-approved-chicken-quote'
   );
   request_id := result->>'requestId';
   IF result->>'status'<>'PENDING_INSPECTION' THEN RAISE EXCEPTION 'Customer resale must start pending inspection'; END IF;
@@ -256,7 +256,7 @@ BEGIN
   IF wallet <> 970000 THEN RAISE EXCEPTION 'Pending customer sale must not credit wallet: %',wallet; END IF;
   BEGIN
     PERFORM public.request_customer_farm_sale(
-      'farm-test-customer','farm-chicken',2,'farm-customer-sell-key-003'
+      'farm-test-customer','farm-chicken',2,'farm-customer-sell-key-003','farm-approved-chicken-quote'
     );
     RAISE EXCEPTION 'Pending requests reserved more livestock than the customer owns';
   EXCEPTION WHEN OTHERS THEN
