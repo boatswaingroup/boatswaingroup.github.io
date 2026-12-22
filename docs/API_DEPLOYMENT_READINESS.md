@@ -30,6 +30,7 @@
 ### Authenticated customer
 
 - `GET /api/me` — safe customer profile.
+- The profile response includes the authoritative account status. Pending customers can sign in to review their status and browse the public catalogue, but server-side guards reject plot holds, cloud design writes/uploads/deletes/estimates, and Academy enrolment/progress changes until the customer is ACTIVE. The local Node/Prisma API applies the same policy and has regression tests for pending-account denial.
 - `GET /api/me/reservations` — the signed-in customer's reservations.
 - `GET /api/me/payment-plans` — payment plans and related ledger entries.
 - `GET /api/me/wallet` — NGN balance aggregated across the complete immutable ledger; returns the latest 100 entries and indicates whether older entries remain.
