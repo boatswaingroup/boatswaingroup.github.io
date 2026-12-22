@@ -37,6 +37,7 @@
         card.append(el('h3','',asset.displayName));
         card.append(el('div','market-stock','Operational stock available: '+asset.operationalStock+' '+asset.unit));
         card.append(el('div','market-stock','Your owned quantity: '+asset.customerOwned+' '+asset.unit));
+        card.append(el('div','market-stock','Available to request sale: '+(asset.availableToSell??asset.customerOwned)+' '+asset.unit));
         const quote=asset.quote;
         card.append(el('div','market-price',quote?money(quote.unitPriceKobo)+' / '+asset.unit:'No approved price'));
         card.append(el('div','market-change',quote?(quote.executable?'Approved executable price · '+new Date(quote.observedAt).toLocaleString('en-NG'):'Indicative only · trading disabled'):'Trading unavailable until an approved price is recorded'));
@@ -46,9 +47,10 @@
         const sell=el('button','market-sell','Sell');sell.type='button';
         const canTrade=!!quote?.executable&&typeof currentCustomer!=='undefined'&&currentCustomer?.role==='CUSTOMER'&&currentCustomer?.accountStatus==='ACTIVE';
         buy.disabled=!canTrade||Number(asset.operationalStock)<=0;
-        sell.disabled=!canTrade||Number(asset.customerOwned)<=0;
+        sell.disabled=!canTrade||Number(asset.availableToSell??asset.customerOwned)<=0;
+        sell.textContent='Request sale';
         buy.title=canTrade?'Buy from received operational inventory using your NGN wallet':'Trading requires an active approved account and current approved price';
-        sell.title=canTrade?'Sell only livestock in your customer-owned portfolio':'Trading requires an active approved account and current approved price';
+        sell.title=canTrade?'Request a sale; staff must physically inspect and accept livestock before wallet credit':'Trading requires an active approved account and current approved price';
         buy.addEventListener('click',()=>execute(asset,'BUY',quantity.value,buy));
         sell.addEventListener('click',()=>execute(asset,'SELL',quantity.value,sell));
         order.append(quantity,buy,sell);card.append(order);root.append(card);
@@ -65,7 +67,8 @@
         }
       }
       renderCarePlans(farm);
-      if(message)message.textContent='Inventory and ownership are read from the operational ledger. A trade updates stock, ownership and your NGN wallet atomically.';
+      renderSaleRequests(farm.saleRequests||[]);
+      if(message)message.textContent='Purchases update stock, ownership and your NGN wallet atomically. Resale requests reserve your available holding but do not credit your wallet until physical inspection and staff acceptance.';
     } catch(error) {
       observations.textContent=error.message||'Farm inventory could not be loaded.';
       if(message)message.textContent='No trade has been placed. Refresh after signing in or contact Boatswain support.';
@@ -80,8 +83,22 @@
     try{
       const response=await fetch(api()+'/api/me/farm/trades',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token()},body:JSON.stringify({assetId:asset.id,side,quantity,idempotencyKey:crypto.randomUUID()})});
       const result=await response.json();if(!response.ok)throw new Error(result.error||'Trade could not be completed');
-      message.textContent=result.message||'Farm trade completed.';await loadCustomerFarmMarket();
+      message.textContent=result.message||'Farm transaction submitted.';await loadCustomerFarmMarket();
     }catch(error){message.textContent=error.message||'Trade failed. No order was confirmed.';button.disabled=false;button.textContent=side==='BUY'?'Buy':'Sell';}
+  }
+  function renderSaleRequests(requests){
+    const old=document.getElementById('customerFarmSaleRequests');if(old)old.remove();
+    const section=el('section','market-care');section.id='customerFarmSaleRequests';
+    section.append(el('h3','','Your livestock sale requests'));
+    if(!requests.length)section.append(el('p','muted','You have no sale requests awaiting inspection.'));
+    for(const request of requests){
+      const asset=(lastFarm?.assets||[]).find(item=>item.id===request.assetId);
+      const row=el('div','step');
+      row.append(el('strong','',(asset?.displayName||request.assetId)+' · '+request.quantity+' · '+request.status.replaceAll('_',' ')));
+      row.append(el('div','muted',new Date(request.createdAt).toLocaleString('en-NG')+(request.reviewReason?' · '+request.reviewReason:'')));
+      section.append(row);
+    }
+    root.parentElement?.append(section);
   }
   function renderCarePlans(farm){
     const old=document.getElementById('customerFarmCarePlans');if(old)old.remove();
