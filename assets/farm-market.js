@@ -114,8 +114,33 @@
     if(!plans.length)section.append(el('p','muted','No customer care plans have been saved. Care plans can be created only for livestock in your verified portfolio.'));
     for(const plan of plans){
       const item=el('div','step');
-      item.append(el('strong','',plan.title+' · '+plan.plannedQuantity+' planned · '+plan.months+' months'));
-      item.append(el('div','muted',money(plan.monthlyCostKobo)+' planned monthly budget · '+plan.startDate));
+      const months=Number(plan.months)||4;
+      const monthly=Number(plan.monthlyCostKobo)||0;
+      item.append(el('strong','',plan.title+' · '+plan.plannedQuantity+' animals · '+months+' months'));
+      item.append(el('div','muted',money(monthly)+' planned monthly budget · '+money(monthly*months)+' total planned budget · starts '+plan.startDate));
+      const costs=Array.isArray(plan.costs)?plan.costs:[];
+      const periods=new Map();
+      for(const cost of costs){
+        const key=cost.periodStart||plan.startDate;
+        if(!periods.has(key))periods.set(key,[]);
+        periods.get(key).push(cost);
+      }
+      let monthIndex=0;
+      for(const [periodStart,lines] of periods){
+        monthIndex++;
+        const month=el('div','market-care-period');
+        const dateLabel=new Date(periodStart+'T00:00:00').toLocaleDateString('en-NG',{month:'long',year:'numeric'});
+        month.append(el('strong','','Month '+monthIndex+' · '+dateLabel));
+        for(const cost of lines){
+          const quantity=Number(cost.quantity)||0,unitCost=Number(cost.unitCostKobo)||0;
+          const detail=cost.description+': '+quantity+' × '+money(unitCost)+' = '+money(quantity*unitCost);
+          const actual=cost.actualCostKobo===null||cost.actualCostKobo===undefined?'':' · Actual recorded: '+money(cost.actualCostKobo);
+          month.append(el('div','muted',detail+actual));
+          if(cost.serviceReference)month.append(el('div','muted','Service reference: '+cost.serviceReference));
+        }
+        item.append(month);
+      }
+      if(!periods.size)item.append(el('div','muted','The monthly care schedule has not been populated.'));
       section.append(item);
     }
     const form=document.createElement('form');form.className='market-care-form';
