@@ -41,6 +41,11 @@ input,select,textarea{width:100%;border:1px solid #ccd8cd;border-radius:9px;padd
 <div class="full"><button type="button" class="secondary" id="addLesson">Add lesson to course</button> <span id="lessonCount" class="muted">0 lessons added</span><ol id="lessonDrafts"></ol></div>
 <button class="full" type="submit">Create and publish course</button>
 </form></div>
+<div id="courseLibraryPanel" class="panel admin hidden" style="margin-top:18px">
+ <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><div class="eyebrow">Course administration</div><h2>Course library & publication</h2></div><button id="refreshAdminCourses" class="secondary" type="button">Refresh courses</button></div>
+ <p class="muted">Review draft, published and archived courses. Publishing makes the course available to learners; archiving removes it from new enrolments while preserving existing learner records.</p>
+ <div id="adminCourseList" aria-live="polite"><p class="muted">Load the course library after administrator sign-in.</p></div>
+</div>
 </section>
 <aside class="panel"><div class="eyebrow">Learner account</div><h2 id="authTitle">Sign in to continue</h2><p class="muted">Use your Boatswain customer account created in the local application environment. Your learning record is private to your account.</p>
 <form id="loginForm" class="form"><label>Email<input type="email" name="email" autocomplete="username" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required minlength="12"></label><button type="submit">Sign in</button></form>
