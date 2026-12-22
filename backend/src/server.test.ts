@@ -13,6 +13,7 @@ let secondCustomerToken = '';
 let estateId = '';
 let plotId = '';
 let adminToken = '';
+let salesToken = '';
 let managedEstateId = '';
 let workforceWorkerId = '';
 let academyCourseId = '';
@@ -42,6 +43,12 @@ beforeAll(async () => {
   }});
   const adminSession = await prisma.session.create({ data: { customerId: admin.id, expiresAt: new Date(Date.now() + 60 * 60 * 1000) } });
   adminToken = jwt.sign({ sid: adminSession.id }, process.env.JWT_SECRET!, { subject: admin.id, expiresIn: '1h', issuer: 'boatswain-property-api', audience: 'boatswain-web' });
+  const sales = await prisma.customer.create({ data: {
+    fullName: 'Boatswain Sales Staff', email: `${suffix}-sales@example.test`, phone: '+2348030000003',
+    passwordHash: await bcrypt.hash(password, 12), role: CustomerRole.SALES, accountStatus: 'ACTIVE'
+  }});
+  const salesSession = await prisma.session.create({ data: { customerId: sales.id, expiresAt: new Date(Date.now() + 60 * 60 * 1000) } });
+  salesToken = jwt.sign({ sid: salesSession.id }, process.env.JWT_SECRET!, { subject: sales.id, expiresIn: '1h', issuer: 'boatswain-property-api', audience: 'boatswain-web' });
 });
 
 afterAll(async () => {
@@ -74,6 +81,7 @@ afterAll(async () => {
 describe('Boatswain Property API', () => {
   it('enforces staff-only workforce access and records worker, assignment and timesheet audit', async () => {
     expect((await request(app).get('/api/staff/workers').set('Authorization', 'Bearer ' + customerToken)).status).toBe(403);
+    expect((await request(app).get('/api/staff/workers').set('Authorization', 'Bearer ' + salesToken)).status).toBe(403);
     const created = await request(app).post('/api/staff/workers').set('Authorization', 'Bearer ' + adminToken).send({
       fullName: 'Test Farm Worker', email: 'farm-worker@example.test', phone: '+2348030000099',
       workerType: 'DAILY_LABOURER', department: 'FARM', jobTitle: 'Field Assistant',
