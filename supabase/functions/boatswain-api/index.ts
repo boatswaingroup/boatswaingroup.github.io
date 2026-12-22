@@ -296,11 +296,11 @@ Deno.serve(async (req: Request) => {
       const balanceByAsset=new Map((balances??[]).map((item:any)=>[item.assetId,item]));
       const holdingByAsset=new Map((holdings??[]).map((item:any)=>[item.assetId,item]));
       const pendingSaleByAsset=new Map<string,number>();
-      for(const request of saleRequests??[])if(request.status==="PENDING_INSPECTION")
+      const now=Date.now();
+      for(const request of saleRequests??[])if(request.status==="PENDING_INSPECTION"&&new Date(request.createdAt).getTime()>now-24*60*60*1000)
         pendingSaleByAsset.set(request.assetId,(pendingSaleByAsset.get(request.assetId)??0)+Number(request.quantity));
       const latestQuoteByAsset=new Map<string,any>();
       for(const quote of quotes??[])if(!latestQuoteByAsset.has(quote.assetId))latestQuoteByAsset.set(quote.assetId,quote);
-      const now=Date.now();
       const farmAssets=(assets??[]).map((asset:any)=>{
         const quote=latestQuoteByAsset.get(asset.id)??null;
         const executable=!!quote&&!quote.indicative&&new Date(quote.observedAt).getTime()<=now&&
@@ -889,7 +889,7 @@ Deno.serve(async (req: Request) => {
     }
     if(req.method==="GET"&&path==="/api/staff/farm/sale-requests"){
       const status=url.searchParams.get("status")||"PENDING_INSPECTION";
-      if(!["PENDING_INSPECTION","ACCEPTED","REJECTED"].includes(status))return fail("Invalid sale request status",400,origin);
+      if(!["PENDING_INSPECTION","ACCEPTED","REJECTED","EXPIRED"].includes(status))return fail("Invalid sale request status",400,origin);
       const {data,error}=await db.from("FarmCustomerSaleRequest")
         .select('id,customerId,assetId,quantity,status,quoteId,createdAt,reviewedAt,reviewReason,customer:Customer(fullName,email),asset:FarmAsset(displayName,unit)')
         .eq("status",status).order("createdAt",{ascending:true}).limit(200);
