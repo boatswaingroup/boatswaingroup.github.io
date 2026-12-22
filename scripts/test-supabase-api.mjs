@@ -13,6 +13,8 @@ assert.match(edgeApi,/FarmInventoryMovement/,'Farm inventory API must write to t
 assert.match(edgeApi,/FarmMarketQuote/,'Farm market API must store sourced observations');
 assert.match(edgeApi,/const customerMutation =/,'Supabase API must identify customer mutations that require account approval');
 assert.match(edgeApi,/customer\?\.role !== "CUSTOMER" \|\| customer\?\.accountStatus !== "ACTIVE"/,'Supabase API must reject customer mutations for pending, suspended, rejected and non-customer accounts');
+assert.match(edgeApi,/const staffRoute = path === "\/api\/staff" \|\| path\.startsWith\("\/api\/staff\/"\)/,'Every staff API route must be covered by a server-side authorization gate');
+assert.match(edgeApi,/staffRoute && \(customer\?\.role !== "ADMIN" \|\| customer\?\.accountStatus !== "ACTIVE"\)/,'Staff operations must reject non-admin and inactive accounts even when they have a valid session');
 assert.ok(edgeApi.includes('reservations$'), 'Supabase API approval gate must cover plot reservations');
 assert.match(farmMigration,/CREATE VIEW public\."FarmInventoryBalance"/,'Farm inventory balance view must be present');
 assert.match(farmMigration,/FarmInventoryMovement_nonnegative/,'Farm inventory must reject negative stock');
@@ -50,7 +52,7 @@ assert.equal(catalogue.status,200,'Public estate catalogue endpoint must be read
 const catalogueBody=await catalogue.json();
 assert.ok(Array.isArray(catalogueBody.estates),'Public estate catalogue must return an estates array');
 
-for(const path of ['/api/me','/api/me/reservations','/api/me/payment-plans','/api/me/wallet','/api/me/virtual-account','/api/me/design-projects','/api/me/farm-world/interactions','/api/staff/estates','/api/staff/customers','/api/staff/finance/summary','/api/staff/finance/fundings','/api/staff/finance/fundings/test-funding-id/reviews']){
+for(const path of ['/api/me','/api/me/reservations','/api/me/payment-plans','/api/me/wallet','/api/me/virtual-account','/api/me/design-projects','/api/me/farm-world/interactions','/api/staff/estates','/api/staff/customers','/api/staff/finance/summary','/api/staff/finance/fundings','/api/staff/finance/fundings/test-funding-id/reviews','/api/staff/farm/assets','/api/staff/farm/orders','/api/staff/farm/sale-requests']){
   const protectedResponse=await request(path);
   assert.equal(protectedResponse.status,401, path+' must reject unauthenticated access');
 }
@@ -58,6 +60,8 @@ const farmInteractionWrite=await request('/api/me/farm-world/interactions',{meth
 assert.equal(farmInteractionWrite.status,401,'Farm world interaction writes must reject unauthenticated access');
 const financeReviewWrite=await request('/api/staff/finance/fundings/test-funding-id/reviews',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({disposition:'MATCHED',reason:'unauthenticated test'})});
 assert.equal(financeReviewWrite.status,401,'Finance review writes must reject unauthenticated access');
+const farmSaleReviewWrite=await request('/api/staff/farm/sale-requests/test-sale-request/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({decision:'ACCEPT',reason:'unauthenticated test'})});
+assert.equal(farmSaleReviewWrite.status,401,'Farm resale inspection must reject unauthenticated access');
 const authSettingsResponse=await fetch(supabaseUrl+'/auth/v1/settings',{headers:{apikey:publishableKey}});
 assert.equal(authSettingsResponse.status,200,'Supabase Auth public settings must be reachable');
 const authSettings=await authSettingsResponse.json();
