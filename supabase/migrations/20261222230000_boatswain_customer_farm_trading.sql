@@ -1,7 +1,3 @@
--- Customer farm trades are allowed only against physically received operational stock.
--- Each completed trade, stock movement, ownership movement and wallet ledger entry commits atomically.
-ALTER TYPE public."LedgerEntryType" ADD VALUE IF NOT EXISTS 'FARM_TRADE';
-
 CREATE TABLE public."FarmCustomerHoldingMovement" (
   "id" text PRIMARY KEY,
   "customerId" text NOT NULL REFERENCES public."Customer"("id") ON DELETE RESTRICT,
