@@ -12,6 +12,7 @@ assert.match(edgeApi,/FarmInventoryMovement/,'Farm inventory API must write to t
 assert.match(edgeApi,/FarmMarketQuote/,'Farm market API must store sourced observations');
 assert.match(edgeApi,/const customerMutation =/,'Supabase API must identify customer mutations that require account approval');
 assert.match(edgeApi,/customer\?\.role !== "CUSTOMER" \|\| customer\?\.accountStatus !== "ACTIVE"/,'Supabase API must reject customer mutations for pending, suspended, rejected and non-customer accounts');
+assert.ok(edgeApi.includes('reservations$'), 'Supabase API approval gate must cover plot reservations');
 assert.ok(edgeApi.includes('^\\/api\\/plots\\/[^/]+\\/reservations
 assert.match(farmMigration,/CREATE VIEW public\."FarmInventoryBalance"/,'Farm inventory balance view must be present');
 assert.match(farmMigration,/FarmInventoryMovement_nonnegative/,'Farm inventory must reject negative stock');
@@ -61,7 +62,6 @@ assert.equal(publicEstate.status,200,'Published estate rows must be publicly rea
 const customerTable=await fetch(supabaseUrl+'/rest/v1/Customer?select=id',{headers:{apikey:publishableKey,Origin:origin}});
 assert.equal(customerTable.status,401,'Anonymous clients must not read customer records');
 console.log('Supabase production API smoke checks passed: health, catalogue, CORS, auth gates and customer-table denial.');
-),'Supabase API approval gate must cover plot reservations');
 assert.match(farmMigration,/CREATE VIEW public\."FarmInventoryBalance"/,'Farm inventory balance view must be present');
 assert.match(farmMigration,/FarmInventoryMovement_nonnegative/,'Farm inventory must reject negative stock');
 const readMeta=name=>html.match(new RegExp('<meta name="'+name+'" content="([^"]+)"'))?.[1];
