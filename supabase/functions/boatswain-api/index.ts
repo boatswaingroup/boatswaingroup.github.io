@@ -727,6 +727,33 @@ Deno.serve(async (req: Request) => {
         latestQuote:latestQuoteByAsset.get(asset.id)??null
       })),priceStatus:"INDICATIVE_OBSERVATIONS_ONLY",message:"Quotes are manually recorded indicative observations. They are not live exchange prices or guaranteed buy-back offers."},200,origin);
     }
+    if(req.method==="GET"&&path==="/api/staff/farm/care-plans"){
+      const {data,error}=await db.from("FarmCarePlan").select('id,assetId,title,startDate,months,plannedQuantity,monthlyCostKobo,currency,notes,createdBy,createdAt,costs:FarmCareCost(id,periodStart,description,quantity,unitCostKobo,actualCostKobo,serviceReference,recordedAt)').order("createdAt",{ascending:false}).limit(200);
+      if(error)throw error;
+      return response({plans:data??[],message:"Care plan values are estimates. Actual service delivery and costs must be recorded separately."},200,origin);
+    }
+    if(req.method==="POST"&&path==="/api/staff/farm/care-plans"){
+      const body=await readJson(req),months=Number(body?.months),quantity=Number(body?.plannedQuantity);
+      if(!body||typeof body.assetId!=="string"||!validId(body.assetId)||typeof body.title!=="string"||body.title.trim().length<3||body.title.length>160||
+        typeof body.startDate!=="string"||!/^\\d{4}-\\d{2}-\\d{2}$/.test(body.startDate)||![2,4,6,12].includes(months)||
+        !Number.isFinite(quantity)||quantity<=0||quantity>1000000000||!Array.isArray(body.costItems)||body.costItems.length<1||body.costItems.length>50)
+        return fail("Provide a valid farm asset, title, start date, 2/4/6/12-month period, planned quantity and 1–50 cost lines",400,origin);
+      const costItems=[];
+      for(const item of body.costItems){
+        const lineQuantity=Number(item?.quantity),unitCost=Number(item?.unitCostKobo);
+        if(!item||typeof item.description!=="string"||item.description.trim().length<2||item.description.length>160||
+          !Number.isFinite(lineQuantity)||lineQuantity<=0||lineQuantity>1000000000||!Number.isSafeInteger(unitCost)||unitCost<0)
+          return fail("Each care cost needs a description, positive quantity and non-negative unit cost in kobo",400,origin);
+        costItems.push({description:item.description.trim(),quantity:lineQuantity,unitCostKobo:unitCost});
+      }
+      const {data,error}=await db.rpc("create_farm_care_plan",{
+        p_asset_id:body.assetId,p_title:body.title.trim(),p_start_date:body.startDate,p_months:months,
+        p_planned_quantity:quantity,p_notes:typeof body.notes==="string"?body.notes.slice(0,2000):"",
+        p_created_by:customer!.id,p_cost_items:costItems
+      });
+      if(error)return fail(error.message??"Unable to create farm care plan",400,origin);
+      return response({plan:data,message:"Itemized care schedule saved. Each month has planned costs; record actual service and costs separately."},201,origin);
+    }
     if (req.method === "GET" && path === "/api/staff/farm/orders") {
       const status=url.searchParams.get("status");
       const allowed=["DRAFT","PLACED","PARTIALLY_RECEIVED","RECEIVED","CANCELLED"];
