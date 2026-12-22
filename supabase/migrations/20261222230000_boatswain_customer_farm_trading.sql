@@ -204,6 +204,11 @@ BEGIN
     RAISE EXCEPTION 'A customer, owned livestock asset, start date and positive quantity are required';
   END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('farm-wallet:'||p_customer_id,0));
+  IF NOT EXISTS (SELECT 1 FROM public."FarmAsset"
+    WHERE "id"=p_asset_id AND "active"=true
+      AND "category" IN ('LIVESTOCK','POULTRY','AQUACULTURE')) THEN
+    RAISE EXCEPTION 'Customer care plans are available only for active livestock and aquaculture assets';
+  END IF;
   SELECT COALESCE(sum("quantityDelta"),0) INTO v_owned
     FROM public."FarmCustomerHoldingMovement"
     WHERE "customerId"=p_customer_id AND "assetId"=p_asset_id;
