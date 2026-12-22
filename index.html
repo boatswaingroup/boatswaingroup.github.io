@@ -230,7 +230,7 @@ button,a,input,select,textarea{touch-action:manipulation}input,select,textarea{f
 <p class="muted">Keep quotes indicative unless a staff member has checked the source and entered its supporting reference. Only explicitly approved, recent NGN prices can execute customer trades.</p>
 <form id="staffFarmQuoteForm" class="formgrid">
 <select class="field" name="assetId" required><option value="">Choose farm asset</option></select>
-<input class="field" name="unitPriceNaira" type="number" min="0" step="0.01" placeholder="Observed unit price (₦)" required>
+<input class="field" name="unitPriceNaira" type="number" min="0.01" step="0.01" placeholder="Observed unit price (₦)" required>
 <input class="field" name="sourceName" minlength="2" maxlength="120" placeholder="Market / source name" required>
 <input class="field" name="observedAt" type="datetime-local">
 <input class="field full" name="sourceReference" maxlength="160" placeholder="Source URL, receipt or reference (required for executable price)">
@@ -571,7 +571,7 @@ document.getElementById('staffFarmMovementForm')?.addEventListener('submit',asyn
 document.getElementById('staffFarmQuoteForm')?.addEventListener('submit',async event=>{
   event.preventDefault();const form=event.currentTarget,button=form.querySelector('button[type="submit"]'),message=document.getElementById('staffFarmQuoteMessage');
   const data=Object.fromEntries(new FormData(form));const unitPriceNaira=Number(data.unitPriceNaira);
-  if(!Number.isFinite(unitPriceNaira)||unitPriceNaira<0||!data.sourceName?.trim()){message.textContent='Enter a valid price and named source.';return;}
+  if(!Number.isFinite(unitPriceNaira)||unitPriceNaira<=0||!data.sourceName?.trim()){message.textContent='Enter a valid price and named source.';return;}
   const unitPriceKobo=Math.round(unitPriceNaira*100);if(!Number.isSafeInteger(unitPriceKobo)){message.textContent='Price is outside the supported amount range.';return;}
   button.disabled=true;message.textContent='Saving indicative observation…';
   try{
