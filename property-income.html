@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#173d2b"><title>Boatswain Property Income & Retirement Planner</title>
+<style>
+:root{--green:#173d2b;--deep:#102c20;--gold:#c9a35b;--paper:#f5f7f3;--ink:#1e2b23;--muted:#64736a;--line:#dce4dc;--white:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.55 Inter,system-ui,sans-serif}.wrap{width:min(1120px,calc(100% - 36px));margin:auto}
+header{background:var(--green);color:#fff;padding:17px 0}.nav{display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{font-weight:900;letter-spacing:.12em}.brand small{display:block;color:#cbd9ce;font-size:10px}.nav a{color:white;text-decoration:none;margin-left:14px;font-size:13px}
+.hero{background:linear-gradient(115deg,#173d2b,#285d40);color:white;padding:48px 0}.eyebrow{color:var(--gold);font-size:11px;font-weight:850;letter-spacing:.15em;text-transform:uppercase}h1{font-size:clamp(30px,5vw,48px);line-height:1.05;margin:12px 0}.hero p{max-width:780px;color:#d8e5dc}
+main{padding:28px 0 70px}.notice{background:#fff8e8;border:1px solid #ead8ad;border-radius:12px;padding:14px 16px;color:#594b2b;margin-bottom:18px;font-size:13px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.panel{background:white;border:1px solid var(--line);border-radius:15px;padding:20px;box-shadow:0 8px 28px #193b2510}.panel h2{font-size:20px;margin:0 0 12px}.muted{color:var(--muted)}.form{display:grid;grid-template-columns:1fr 1fr;gap:11px}label{display:grid;gap:5px;font-size:12px;font-weight:800}input,select{width:100%;padding:10px 11px;border:1px solid #ccd8cd;border-radius:8px;background:white;color:var(--ink);font:inherit}.full{grid-column:1/-1}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}.metric{background:#f1f5f0;border-radius:10px;padding:13px}.metric small{display:block;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.08em}.metric strong{display:block;color:var(--green);font-size:19px;overflow-wrap:anywhere}
+button{border:0;border-radius:8px;background:var(--green);color:white;padding:10px 14px;font:inherit;font-weight:750;cursor:pointer}.secondary{background:#e9eee9;color:var(--green);border:1px solid var(--line)}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.status{font-size:12px;color:var(--muted);margin-top:12px}.footer{background:var(--deep);color:#cbd9ce;padding:22px 0;font-size:12px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}.form{grid-template-columns:1fr}.metrics{grid-template-columns:1fr}.nav a{margin-left:6px}}
+@media print{header,.hero,.actions,.footer{display:none!important}body{background:white}.wrap{width:100%}.grid{grid-template-columns:1fr}.panel{box-shadow:none}}
+</style></head>
+<body><header><div class="wrap nav"><div class="brand">BOATSWAIN<small>GROUP · PROPERTY INCOME</small></div><nav><a href="./index.html">Home</a><a href="./construction-studio.html">Construction Studio</a><a href="./academy.html">Academy</a></nav></div></header>
+<section class="hero"><div class="wrap"><div class="eyebrow">Property activity · Retirement planning</div><h1>Property Income & Retirement Planner</h1><p>Explore short-stay rental cash-flow scenarios and long-term savings assumptions with your own figures. Save scenarios privately on this device and compare assumptions before making commitments.</p></div></section>
+<main class="wrap">
+<div class="notice"><strong>Planning only — not a promise of returns.</strong> Rental occupancy, nightly rates, platform payouts, costs, taxes, financing and investment returns can change. No income is earned before a real guest booking and the relevant platform or operator settles funds. This tool does not book property, hold customer money, guarantee pre-arrival payouts or recommend an investment.</div>
+<div class="grid">
+<section class="panel"><div class="eyebrow">Short-stay / Airbnb scenario</div><h2>Rental operating forecast</h2><form id="rentalForm" class="form">
+<label class="full">Property / package name<input id="propertyName" maxlength="120" value="My short-stay property"></label>
+<label>Nightly rate (₦)<input id="nightlyRate" type="number" min="0" step="100" value="0"></label>
+<label>Available nights / month<input id="availableNights" type="number" min="0" max="31" value="30"></label>
+<label>Expected occupancy (%)<input id="occupancy" type="number" min="0" max="100" step=".5" value="50"></label>
+<label>Average stay (nights)<input id="averageStay" type="number" min="1" max="31" step=".5" value="2"></label>
+<label>Platform fee (%)<input id="platformFee" type="number" min="0" max="100" step=".1" value="0"></label>
+<label>Management fee (%)<input id="managementFee" type="number" min="0" max="100" step=".1" value="0"></label>
+<label>Maintenance reserve (%)<input id="maintenanceRate" type="number" min="0" max="100" step=".1" value="5"></label>
+<label>Cleaning cost / stay (₦)<input id="cleaningCost" type="number" min="0" step="100" value="0"></label>
+<label>Utilities / month (₦)<input id="utilities" type="number" min="0" step="100" value="0"></label>
+<label>Insurance, taxes & other / month (₦)<input id="otherCosts" type="number" min="0" step="100" value="0"></label>
+<label>Monthly finance payment (₦)<input id="financePayment" type="number" min="0" step="100" value="0"></label>
+<label>Initial cash invested (₦)<input id="initialInvestment" type="number" min="0" step="1000" value="0"></label>
+</form>
+<div class="metrics"><div class="metric"><small>Estimated gross bookings</small><strong id="rentalGross">₦0</strong></div><div class="metric"><small>Net before finance</small><strong id="rentalNet">₦0</strong></div><div class="metric"><small>Net after finance</small><strong id="rentalAfterFinance">₦0</strong></div></div>
+<p class="status" id="rentalBreakEven">Enter your own rental and operating assumptions to calculate break-even occupancy.</p>
+<p class="status" id="rentalPayback">Payback estimate appears only when the scenario has positive net cash flow.</p>
+</section>
+<section class="panel"><div class="eyebrow">Retirement savings scenario</div><h2>Contribution and goal forecast</h2><form id="retirementForm" class="form">
+<label class="full">Plan / package name<input id="retirementName" maxlength="120" value="My retirement savings plan"></label>
+<label>Starting balance (₦)<input id="startingBalance" type="number" min="0" step="1000" value="0"></label>
+<label>Monthly contribution (₦)<input id="monthlyContribution" type="number" min="0" step="100" value="0"></label>
+<label>Target amount (₦)<input id="targetAmount" type="number" min="0" step="1000" value="0"></label>
+<label>Planning period (years)<input id="years" type="number" min="1" max="60" step="1" value="20"></label>
+<label>Assumed annual return (%)<input id="annualReturn" type="number" min="0" max="30" step=".1" value="0"></label>
+<label>Annual inflation assumption (%)<input id="inflation" type="number" min="0" max="30" step=".1" value="0"></label>
+</form>
+<div class="metrics"><div class="metric"><small>Total contributions</small><strong id="totalContributions">₦0</strong></div><div class="metric"><small>Illustrative future value</small><strong id="futureValue">₦0</strong></div><div class="metric"><small>Target gap / surplus</small><strong id="targetGap">₦0</strong></div></div>
+<p class="status" id="retirementRealValue">Enter a return and inflation assumption to view the illustrative future value in today's naira.</p>
+<p class="status">Returns are hypothetical inputs, not guaranteed or sourced market forecasts. This is not a pension account, investment product or regulated financial service.</p>
+</section></div>
+<div class="actions"><button id="saveScenario" type="button">Save both scenarios on this device</button><button id="exportScenario" class="secondary" type="button">Export scenario CSV</button><button id="printScenario" class="secondary" type="button">Print / save as PDF</button><button id="resetScenario" class="secondary" type="button">Reset scenarios</button></div>
+<p id="saveStatus" class="status" role="status" aria-live="polite">All values are local estimates. Nothing is sent to Boatswain or a booking platform.</p>
+</main><footer class="footer"><div class="wrap">Boatswain Group · Property income and retirement scenarios are user-entered planning calculations only. Obtain independent tax, legal, pension, property and financial advice before making commitments.</div></footer>
+<script src="./assets/property-income-planner.js" defer></script></body></html>

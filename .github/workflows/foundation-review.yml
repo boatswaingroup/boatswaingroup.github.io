@@ -23,7 +23,7 @@ jobs:
       NODE_ENV: test
     steps:
       - name: Check out the Boatswain branch and copied foundation
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.sha || github.ref }}
       - name: Verify imported source files exist
@@ -33,7 +33,7 @@ jobs:
           test -f foundation/Winning-game/eventsss123/eventsss-main/apps/web/package.json
           test -f foundation/Winning-game/eventsss123/eventsss-main/apps/api/package.json
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm

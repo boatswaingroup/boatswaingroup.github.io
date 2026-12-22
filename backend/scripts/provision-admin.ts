@@ -32,8 +32,8 @@ async function main() {
 
   const passwordHash = await bcrypt.hash(password, 12);
   const admin = await prisma.customer.create({
-    data: { fullName, email, phone, passwordHash, role: CustomerRole.ADMIN },
-    select: { id: true, fullName: true, email: true, role: true, createdAt: true }
+    data: { fullName, email, phone, passwordHash, role: CustomerRole.ADMIN, accountStatus: 'ACTIVE' },
+    select: { id: true, fullName: true, email: true, role: true, accountStatus: true, createdAt: true }
   });
 
   process.stdout.write('Administrator created: ' + admin.email + ' (id: ' + admin.id + ')\n');

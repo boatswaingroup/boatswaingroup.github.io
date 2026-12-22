@@ -82,8 +82,42 @@ function executeTrade(asset,side,rawQuantity){
   const nodes=marketNodes.get(asset.id);nodes.stock.textContent=`Demo stock: ${asset.stock} units`;
   renderPortfolio();
 }
+async function loadIndicativeFarmObservations(){
+  const box=document.getElementById('farmMarketObservations');
+  if(!box)return;
+  const apiBase=document.querySelector('meta[name="boatswain-api-url"]')?.content.trim().replace(/\/$/,'')||'';
+  if(!apiBase){box.textContent='Sourced market observations are unavailable in this preview. The paper market below is simulation only.';return;}
+  try{
+    const response=await fetch(apiBase+'/api/farm/market',{cache:'no-store',headers:{Accept:'application/json'}});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||'Market observations are temporarily unavailable');
+    const assets=Array.isArray(result.assets)?result.assets:[];
+    box.replaceChildren();
+    const heading=make('strong','', 'Administrator-recorded indicative observations');
+    const note=make('p','',result.message||'Indicative observations only; not executable prices or guaranteed buy-back offers.');
+    note.style.margin='5px 0 10px';
+    box.append(heading,note);
+    const list=make('div','steps');
+    for(const asset of assets){
+      const quote=asset.latestQuote;
+      const row=make('div','step');
+      const marker=make('b','',asset.displayName.slice(0,1));
+      const detail=document.createElement('div');
+      const title=make('strong','',asset.displayName+' · On hand: '+(asset.balance?.onHandQuantity??'0')+' '+asset.unit);
+      const source=quote
+        ?make('div','muted',Number(quote.unitPriceKobo/100).toLocaleString('en-NG',{style:'currency',currency:'NGN',minimumFractionDigits:2})+' / '+asset.unit+' · '+quote.sourceName+' · '+new Date(quote.observedAt).toLocaleString('en-NG')+' · INDICATIVE')
+        :make('div','muted','No sourced market observation recorded.');
+      detail.append(title,source);row.append(marker,detail);list.append(row);
+    }
+    if(!assets.length)list.append(make('p','muted','No farm assets or market observations are published yet.'));
+    box.append(list);
+  }catch(error){
+    box.textContent='Sourced market observations are not available right now. The paper market below remains a simulation and must not be used as a trading price.';
+  }
+}
 const marketMessage=document.getElementById('marketMessage');
 initFarmMarket();
+void loadIndicativeFarmObservations();
 window.setInterval(()=>{
   for(const asset of marketAssets){
     const previous=asset.price;

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#173d2b">
+<meta name="boatswain-api-url" content="https://vpjqwkmnwdlbbibkzdip.supabase.co/functions/v1/boatswain-api">
+<meta name="supabase-url" content="https://vpjqwkmnwdlbbibkzdip.supabase.co">
+<meta name="supabase-publishable-key" content="sb_publishable_h07galg5vvohHuRJIfUfOQ_ulLZdrtb"><title>Boatswain Academy | Learning Portal</title>
+<link rel="icon" href="https://www.boatswainproperties.com/media/boatlogo.png">
+<style>
+:root{--green:#173d2b;--deep:#102c20;--gold:#c9a35b;--paper:#f5f7f3;--ink:#1e2b23;--muted:#64736a;--line:#dce4dc;--white:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 Inter,system-ui,-apple-system,sans-serif}
+a{color:inherit}.wrap{width:min(1120px,calc(100% - 36px));margin:auto}
+header{background:var(--green);color:#fff;padding:18px 0}.nav{display:flex;align-items:center;justify-content:space-between;gap:16px}.brand{font-weight:900;letter-spacing:.12em}.brand small{display:block;color:#cbd9ce;font-size:10px}.nav a{text-decoration:none;color:#fff;margin-left:16px;font-size:13px}
+.hero{background:linear-gradient(115deg,#173d2b,#285d40);color:white;padding:64px 0 58px}.eyebrow{text-transform:uppercase;letter-spacing:.15em;font-size:11px;font-weight:800;color:var(--gold)}h1{font-size:clamp(34px,6vw,58px);line-height:1.04;max-width:760px;margin:14px 0}.hero p{max-width:680px;color:#d8e5dc}
+main{padding:34px 0 70px}.grid{display:grid;grid-template-columns:1.3fr .7fr;gap:20px;align-items:start}.panel,.course{background:var(--white);border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:0 8px 28px #193b2510}.panel h2{margin:0 0 12px;font-size:22px}.muted{color:var(--muted)}.status{padding:12px 14px;border-radius:10px;background:#eef3ee;color:#355342;font-size:13px;margin-bottom:16px}.status.error{background:#fff0ec;color:#8b321e}.status.success{background:#e8f4ea;color:#235d37}
+.courses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.course h3{margin:6px 0;font-size:18px}.course p{color:var(--muted);font-size:13px}.tag{display:inline-block;border-radius:20px;padding:4px 9px;background:#edf2ed;color:#315b40;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+button,.btn{border:0;border-radius:9px;background:var(--green);color:white;padding:11px 15px;font:inherit;font-weight:750;cursor:pointer;text-decoration:none;display:inline-block}button.secondary,.btn.secondary{background:#e9eee9;color:var(--green);border:1px solid var(--line)}button:disabled{opacity:.5;cursor:not-allowed}
+input,select,textarea{width:100%;border:1px solid #ccd8cd;border-radius:9px;padding:11px 12px;font:inherit;background:#fff;color:var(--ink)}label{font-size:12px;font-weight:800;display:grid;gap:5px}.form{display:grid;gap:12px}.form.two{grid-template-columns:1fr 1fr}.full{grid-column:1/-1}
+.course-detail{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}.lesson{border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}.lesson h4{margin:0 0 6px}.lesson p{white-space:pre-wrap;color:var(--muted)}.lesson button{margin-top:8px}
+.admin{margin-top:22px}.hidden{display:none!important}.footer{background:var(--deep);color:#cbd9ce;padding:24px 0;font-size:12px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}.courses{grid-template-columns:1fr}.nav a{margin-left:8px}.hero{padding:48px 0}.form.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="wrap nav"><div class="brand">BOATSWAIN<small>GROUP · ACADEMY</small></div><nav><a href="./index.html">Home</a><a href="./farm-world.html">Farm World</a><a href="./workforce.html">Workforce</a></nav></div></header>
+<section class="hero"><div class="wrap"><div class="eyebrow">Learn · Practise · Progress</div><h1>Boatswain Farming & Estate Management Academy</h1><p>Structured learning for farm operations, livestock care, estate services and property management. Choose a two-month or six-month learning path and track your progress lesson by lesson.</p></div></section>
+<main class="wrap">
+<div id="apiStatus" class="status" role="status" aria-live="polite">Connecting to the learning service…</div>
+<div class="grid">
+<section><div class="panel"><div class="eyebrow">Course catalogue</div><h2>Explore learning paths</h2><p class="muted">Published courses and lesson outlines. Course completion records are tied to your signed-in account.</p><div id="courseCatalog" class="courses"><p class="muted">Loading courses…</p></div></div>
+<div id="myLearning" class="panel hidden" style="margin-top:18px"><div class="eyebrow">Your learning record</div><h2>My courses & progress</h2><div id="enrollments"></div></div>
+<div id="adminPanel" class="panel admin hidden"><div class="eyebrow">Instructor workspace</div><h2>Create a course</h2><p class="muted">Only administrators can create and publish courses. Use original lesson materials you are authorised to share.</p>
+<form id="courseForm" class="form two">
+<label>Course title<input name="title" required minlength="3" maxlength="180" placeholder="Farm Operations Foundations"></label>
+<label>Duration<select name="durationMonths"><option value="2">2 months</option><option value="6">6 months</option></select></label>
+<label class="full">Description<textarea name="description" rows="3" required minlength="20" placeholder="What learners will study and practise"></textarea></label>
+<label class="full">Lesson title<input id="lessonTitle" required minlength="3" placeholder="Farm safety and site induction"></label>
+<label class="full">Lesson summary<input id="lessonSummary" placeholder="Short overview"></label>
+<label class="full">Lesson content<textarea id="lessonContent" required minlength="20" rows="4" placeholder="Learning material, practical steps and safety notes"></textarea></label>
+<div class="full"><button type="button" class="secondary" id="addLesson">Add lesson to course</button> <span id="lessonCount" class="muted">0 lessons added</span><ol id="lessonDrafts"></ol></div>
+<button class="full" type="submit">Create and publish course</button>
+</form></div>
+<div id="courseLibraryPanel" class="panel admin hidden" style="margin-top:18px">
+ <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><div class="eyebrow">Course administration</div><h2>Course library & publication</h2></div><button id="refreshAdminCourses" class="secondary" type="button">Refresh courses</button></div>
+ <p class="muted">Review draft, published and archived courses. Publishing makes the course available to learners; archiving removes it from new enrolments while preserving existing learner records.</p>
+ <div id="adminCourseList" aria-live="polite"><p class="muted">Load the course library after administrator sign-in.</p></div>
+</div>
+</section>
+<aside class="panel"><div class="eyebrow">Learner account</div><h2 id="authTitle">Sign in to continue</h2><p class="muted">Use your Boatswain customer account created in the local application environment. Your learning record is private to your account.</p>
+<form id="loginForm" class="form"><label>Email<input type="email" name="email" autocomplete="username" required></label><label>Password<input type="password" name="password" autocomplete="current-password" required minlength="12"></label><button type="submit">Sign in</button></form>
+<div id="signedIn" class="hidden"><p id="welcome"></p><button id="logout" class="secondary" type="button">Sign out</button></div>
+<p class="muted" style="font-size:12px;margin-top:14px">If you do not yet have an account, register from the main Boatswain website. A customer account does not imply course accreditation or guaranteed employment.</p>
+</aside>
+</div>
+</main>
+<footer class="footer"><div class="wrap">Boatswain Group Academy · Learning records are informational. Certificates describe course completion only unless an authorised awarding body and accreditation are separately confirmed.</div></footer>
+<script src="./assets/academy-portal.js" defer></script>
+</body></html>

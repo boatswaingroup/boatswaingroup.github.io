@@ -6,13 +6,17 @@ The requested reference is demtaiwo1-eng/Winning-game- on its main branch. Inspe
 The source repository has no declared licence. The Boatswain project owner explicitly authorized reuse of this repository as a foundation. A complete snapshot is now stored at `foundation/Winning-game/`; the original upstream repository remains untouched. Retain applicable notices and review dependencies, code provenance and third-party rights before adapting components. The nested `.github/workflows` directory is part of the snapshot only and is not a root workflow in this repository. The compatibility workflow checks out the source into an isolated CI workspace and runs its current test/build commands; it does not deploy the source application.
 
 ## Target platform
-- React + TypeScript responsive web client.
-- Separately hosted Node/TypeScript API.
-- Transactional relational database with migrations.
-- Secure authentication, session management and server-side role-based authorization.
-- Private object storage for customer documents, with expiring signed access.
-- Nigerian payment gateway adapter (Paystack is a candidate, subject to merchant setup and credentials).
-- GitHub Pages may host only the public static frontend; it cannot host the API, database, private files or payment webhooks.
+
+- GitHub Pages serves the public static frontend only.
+- Supabase Auth is the identity provider for customers and staff.
+- Supabase Postgres stores the transactional application data and migrations.
+- Supabase Edge Functions host authenticated business operations and verified provider webhooks.
+- Supabase Storage stores private customer documents and design assets, with ownership-scoped policies and expiring signed access.
+- The dedicated Boatswain Supabase project is the backend target. Render is not part of the target architecture.
+- The current Node/Express/Prisma API is a local development implementation. Its routes must be migrated to the Supabase runtime (or an explicitly approved alternative) before customer-facing production use.
+- Secrets are held only in protected Supabase function/project settings, never committed or exposed to the browser.
+- Browser code may contain only the project URL and publishable key; all data access remains protected by RLS.
+
 
 ## Core domains
 users, profiles, roles, permissions; divisions and content; estates and plots; reservations and allocations; sales agreements; instalment plans and schedule items; payment intents and events; append-only ledger entries; receipts and refunds; enquiries and inspections; support tickets; documents; notifications; audit events.

@@ -1,0 +1,4 @@
+project_id = "vpjqwkmnwdlbbibkzdip"
+
+[functions.boatswain-api]
+verify_jwt = false

@@ -4,7 +4,7 @@
   "private": true,
   "description": "Boatswain Group Android wrapper built with Capacitor",
   "scripts": {
-    "build:web": "node -e \"const fs=require('fs');fs.mkdirSync('www',{recursive:true});fs.copyFileSync('../index.html','www/index.html');if(fs.existsSync('../assets'))fs.cpSync('../assets','www/assets',{recursive:true})\"",
+    "build:web": "node ../scripts/build-android-web.mjs",
     "android:add": "cap add android",
     "android:sync": "npm run build:web && cap sync android",
     "android:debug": "cd android && gradlew assembleDebug"
@@ -15,5 +15,9 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3"
+  },
+  "overrides": {
+    "plist": "^5.0.1",
+    "tar": "^8.0.2"
   }
 }

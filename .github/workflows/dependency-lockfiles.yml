@@ -1,0 +1,55 @@
+name: Refresh and verify npm lockfiles
+
+on:
+  push:
+    branches: [codex/boatswain-experience-upgrade]
+    paths:
+      - 'backend/package.json'
+      - 'android/package.json'
+      - '.github/workflows/dependency-lockfiles.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: boatswain-lockfiles-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lockfiles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Generate backend and Android lockfiles
+        run: |
+          rm -f backend/package-lock.json android/package-lock.json
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --prefix backend
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund --prefix android
+      - name: Verify clean installs against generated lockfiles
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund --prefix backend
+          npm ci --ignore-scripts --no-audit --no-fund --prefix android
+      - name: Commit lockfiles to the development branch
+        env:
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/package-lock.json android/package-lock.json
+          if git diff --cached --quiet; then
+            echo "Lockfiles are already current."
+            exit 0
+          fi
+          git commit -m "chore: add reproducible npm lockfiles"
+          git push origin "HEAD:${BRANCH_NAME}"

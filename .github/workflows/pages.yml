@@ -18,20 +18,46 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Configure Pages
         uses: actions/configure-pages@v5
-      - name: Prepare public website bundle only
+      - name: Prepare complete public website bundle
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p public-site
+          # Landing page and all linked first-party module experiences.
           cp index.html public-site/index.html
           cp 404.html public-site/404.html
+          cp manifest.webmanifest public-site/manifest.webmanifest
+          cp sw.js public-site/sw.js
+          for page in home-designer.html farm-world.html construction-studio.html academy.html workforce.html property-income.html; do
+            test -s "$page"
+            cp "$page" public-site/
+          done
+          cp architectural-model.js public-site/architectural-model.js
+          # The landing page and modules load their application code from here.
+          cp -R assets public-site/assets
+          cp -R vendor public-site/vendor
+          # Publish only the safe customer-facing provider setup checklist.
+          mkdir -p public-site/docs
+          cp docs/FINANCE_PROVIDER_CREDENTIALS_SETUP.md public-site/docs/
           touch public-site/.nojekyll
+          # Never publish server code, secrets, local state or source foundations.
           test ! -e public-site/backend
+          test ! -e public-site/supabase
           test ! -e public-site/foundation
-          test ! -e public-site/docs
+          test ! -e public-site/.env
+          test -s public-site/manifest.webmanifest
+          test -s public-site/sw.js
+          test -s public-site/assets/boatswain-app-icon.svg
+          test -s public-site/assets/estate-experience.js
+          test -s public-site/assets/farm-market.js
+          test -s public-site/assets/construction-studio.js
+          test -s public-site/assets/academy-portal.js
+          test -s public-site/assets/workforce-portal.js
+          test -s public-site/assets/property-income-planner.js
+          test -s public-site/vendor/clipper-lib-6.4.2.js
       - name: Upload static website
         uses: actions/upload-pages-artifact@v3
         with:

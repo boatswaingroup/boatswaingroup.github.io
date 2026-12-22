@@ -2,6 +2,8 @@ name: Boatswain repository checks
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main, 'codex/**']
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,19 +30,57 @@ jobs:
           --health-retries 5
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Check helper script syntax
         run: |
           bash -n scripts/import-winning-game-foundation.sh
-          node --check scripts/audit-reference-site.mjs
           node --check scripts/dev.mjs
+          node --check scripts/build-android-web.mjs
+          node scripts/build-android-web.mjs
+          test -s android/www/index.html
+          test -s android/www/home-designer.html
+          test -s android/www/farm-world.html
+          test -s android/www/academy.html
+          test -s android/www/workforce.html
+          test -s android/www/construction-studio.html
+          test -s android/www/property-income.html
           node --check assets/estate-experience.js
           node --check assets/farm-market.js
+          node --check assets/livestock-care-planner.js
+          node --check assets/academy-portal.js
+          node --check assets/workforce-portal.js
+          node --check assets/construction-studio.js
+          node --check assets/property-income-planner.js
           node scripts/test-site.mjs
+          node scripts/test-supabase-api.mjs
+      - name: Set up Deno for Supabase Edge Function checks
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Supabase Edge API
+        run: deno check --no-lock --node-modules-dir=auto supabase/functions/boatswain-api/index.ts
+      - name: Test wallet settlement and finance migrations against PostgreSQL
+        env:
+          PGPASSWORD: boatswain-test
+        run: |
+          createdb -h 127.0.0.1 -p 5433 -U boatswain boatswain_finance_test
+          psql -h 127.0.0.1 -p 5433 -U boatswain -d boatswain_finance_test -v ON_ERROR_STOP=1 -f scripts/test-finance-migrations.sql
+      - name: Test farm inventory, incremental orders and immutable movements
+        env:
+          PGPASSWORD: boatswain-test
+        run: |
+          createdb -h 127.0.0.1 -p 5433 -U boatswain boatswain_farm_test
+          psql -h 127.0.0.1 -p 5433 -U boatswain -d boatswain_farm_test -v ON_ERROR_STOP=1 -f scripts/test-farm-inventory.sql
+      - name: Test workforce and Academy Supabase migration against PostgreSQL
+        env:
+          PGPASSWORD: boatswain-test
+        run: |
+          createdb -h 127.0.0.1 -p 5433 -U boatswain boatswain_workforce_test
+          psql -h 127.0.0.1 -p 5433 -U boatswain -d boatswain_workforce_test -v ON_ERROR_STOP=1 -f scripts/test-workforce-academy.sql
       - name: Validate and build property API
         working-directory: backend
         env:
@@ -48,7 +88,8 @@ jobs:
           JWT_SECRET: test-only-secret-with-more-than-32-characters
           NODE_ENV: test
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
+          npm audit --audit-level=high
           npx prisma validate
           npx prisma generate
           npx prisma migrate deploy
@@ -87,25 +128,38 @@ jobs:
             exit 1
           fi
           curl -fsS http://127.0.0.1:5000/api/estates | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const v=JSON.parse(s);if(!Array.isArray(v.estates))process.exit(1)})"
-          curl -fsS http://127.0.0.1:5173/ | grep -q 'content="http://localhost:5000"'
+          curl -fsS http://127.0.0.1:5173/ -o /tmp/boatswain-home.html
+          grep -q 'content="https://vpjqwkmnwdlbbibkzdip.supabase.co/functions/v1/boatswain-api"' /tmp/boatswain-home.html
           echo "npm run dev passed: frontend :5173, API :5000 and PostgreSQL :5432 are ready."
-      - name: Install browser audit dependency
+      - name: Install Playwright Chromium for local UI regression test
         run: |
           npm init -y
           npm install --no-save playwright
           npx playwright install chromium
       - name: Smoke-test Boatswain website in Chromium
         run: node scripts/smoke-test-site.mjs
-      - name: Audit public Boatswain Properties website
+      - name: Set up Python for Selenium reference-site audit
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install Chromium and Selenium
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+      - name: Install Selenium audit dependency
+        run: |
+          python -m pip install -r requirements-browser.txt
+          python -m py_compile scripts/audit-reference-site.py scripts/test-home-designer-selenium.py
+      - name: Audit public Boatswain Properties website with Selenium Chromium
         env:
           REFERENCE_URL: https://www.boatswainproperties.com
-          MAX_PAGES: 20
-          PAGE_DELAY_MS: 1200
+          MAX_PAGES: 5
+          PAGE_DELAY_MS: 500
           AUDIT_OUT: ./reference-audit
-        run: node scripts/audit-reference-site.mjs
+        run: python scripts/audit-reference-site.py
       - name: Upload browser audit report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: boatswain-reference-audit
           path: reference-audit/

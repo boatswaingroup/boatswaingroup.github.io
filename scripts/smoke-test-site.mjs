@@ -5,12 +5,22 @@ import path from 'node:path';
 const browser = await chromium.launch({ headless: true });
 try {
   const page = await browser.newPage();
-  await page.addInitScript(() => { window.open = (url) => { window.__boatswainOpenedUrl = String(url); return null; }; });
+  await page.addInitScript(() => {
+    window.open = (url) => { window.__boatswainOpenedUrl = String(url); return null; };
+    // Exercise the intentional no-API fallback even though the production HTML
+    // is configured with the Supabase project URL.
+    const originalQuerySelector = Document.prototype.querySelector;
+    Document.prototype.querySelector = function (selector) {
+      if (selector === 'meta[name="boatswain-api-url"]') return { content: '' };
+      return originalQuerySelector.call(this, selector);
+    };
+  });
   await page.goto(pathToFileURL(path.resolve('index.html')).href);
   await page.waitForLoadState('domcontentloaded');
   if (!(await page.locator('#estate-experience').count())) throw new Error('Interactive estate experience landing section is missing');
   if (!(await page.locator('#estate3dCanvas').count())) throw new Error('3D estate scene mount is missing');
   if (!(await page.locator('#estateStage').count())) throw new Error('Estate development timeline control is missing');
+  if (!(await page.locator('#estateDesignHome').isDisabled())) throw new Error('Home design handoff must wait until a plot is selected');
   if (!(await page.locator('#estateVrButton').count())) throw new Error('VR entry point is missing');
   if (await page.locator('#farmMarketAssets .market-asset').count() !== 4) throw new Error('Expected four farm market demo assets');
   if (!(await page.locator('#marketMessage').count())) throw new Error('Paper market order status is missing');
@@ -65,6 +75,21 @@ try {
   if (await page.locator('#noProperties').isHidden()) throw new Error('Empty search state was not displayed');
   await page.locator('#search').fill('');
   await page.setViewportSize({ width: 390, height: 844 });
+  const mobileMeta = await page.locator('meta[name="viewport"]').getAttribute('content');
+  if (!mobileMeta?.includes('viewport-fit=cover')) throw new Error('iPhone viewport must include safe-area support');
+  if (!(await page.locator('link[rel="manifest"]').count())) throw new Error('PWA manifest link is missing');
+  const phoneOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+  if (phoneOverflow) throw new Error('Landing page has horizontal overflow at an iPhone viewport');
+  await page.setViewportSize({ width: 320, height: 740 });
+  const compactOverflow = await page.evaluate(() => {
+    const offenders = [...document.querySelectorAll('body *')].map(el => {
+      const rect = el.getBoundingClientRect();
+      return { tag: el.tagName, id: el.id, className: typeof el.className === 'string' ? el.className.slice(0, 90) : '', left: Math.round(rect.left), right: Math.round(rect.right), width: Math.round(rect.width), scrollWidth: el.scrollWidth, clientWidth: el.clientWidth };
+    }).filter(item => item.right > window.innerWidth + 1 || item.left < -1 || item.scrollWidth > item.clientWidth + 2).slice(0, 12);
+    return { overflow: document.documentElement.scrollWidth > window.innerWidth + 1, offenders };
+  });
+  if (compactOverflow.overflow) throw new Error('Landing page has horizontal overflow at a compact phone viewport: ' + JSON.stringify(compactOverflow.offenders));
+  await page.setViewportSize({ width: 390, height: 844 });
   if (!(await page.locator('#menuToggle').isVisible())) throw new Error('Mobile navigation toggle is not visible');
   await page.locator('#menuToggle').click();
   if (!(await page.locator('#primaryNav a[href="#properties"]').isVisible())) throw new Error('Mobile navigation did not open');
@@ -89,6 +114,26 @@ try {
       return originalQuerySelector.call(this, selector);
     };
   });
+  await dashboardPage.route('https://esm.sh/@supabase/supabase-js@2.49.1*', route => route.fulfill({
+    status: 200,
+    contentType: 'application/javascript',
+    body: `export function createClient(){
+      const session={access_token:'mock-session-token'};
+      return {auth:{
+        onAuthStateChange(callback){
+          window.__boatswainEmitRecovery = () => callback('PASSWORD_RECOVERY',session);
+          if(location.hash.includes('type=recovery')) queueMicrotask(()=>callback('PASSWORD_RECOVERY',session));
+          return {data:{subscription:{unsubscribe(){}}}};
+        },
+        getSession:async()=>({data:{session:null},error:null}),
+        signInWithPassword:async()=>({data:{session,user:{id:'customer-1'}},error:null}),
+        signUp:async()=>({data:{session:null,user:{id:'customer-1'}},error:null}),
+        resetPasswordForEmail:async()=>({data:{},error:null}),
+        updateUser:async()=>({data:{user:{id:'customer-1'}},error:null}),
+        signOut:async()=>({error:null})
+      }};
+    }`
+  }));
   await dashboardPage.route('https://boatswain-api.test/**', async route => {
     const url = new URL(route.request().url());
     const method = route.request().method();
@@ -137,16 +182,126 @@ try {
   if (!(await dashboardPage.locator('#passwordResetRequestForm').isVisible())) throw new Error('Forgot-password action did not open the reset request form');
   await dashboardPage.locator('#passwordResetRequestForm [name="email"]').fill('customer@example.test');
   await dashboardPage.locator('#passwordResetRequestForm button[type="submit"]').click();
-  await dashboardPage.waitForFunction(() => document.getElementById('authMessage')?.textContent.includes('If an account with that email exists'));
-  await dashboardPage.goto(pathToFileURL(path.resolve('index.html')).href + '#passwordResetToken=' + 'a'.repeat(64));
-  if (!(await dashboardPage.locator('#passwordResetConfirmForm').isVisible())) throw new Error('Reset-link URL did not open the new-credential form');
+  await dashboardPage.waitForFunction(() => document.getElementById('authMessage')?.textContent.includes('If an account exists for that email'));
+  await dashboardPage.goto(pathToFileURL(path.resolve('index.html')).href);
+  await dashboardPage.waitForFunction(() => typeof window.__boatswainEmitRecovery === 'function');
+  await dashboardPage.evaluate(() => window.__boatswainEmitRecovery());
+  await dashboardPage.locator('#passwordResetConfirmForm').waitFor({ state: 'visible' });
+  if (!(await dashboardPage.locator('#passwordResetConfirmForm').isVisible())) throw new Error('Supabase recovery event did not open the new-credential form');
   await dashboardPage.locator('#resetNewPassword').fill('sample-value-123456');
   await dashboardPage.locator('#resetConfirmPassword').fill('sample-value-123456');
   await dashboardPage.locator('#passwordResetConfirmForm button[type="submit"]').click();
-  await dashboardPage.waitForFunction(() => document.getElementById('authMessage')?.textContent.includes('restored'));
+  await dashboardPage.waitForFunction(() => document.getElementById('authMessage')?.textContent.includes('Your password has been reset'));
   if (!(await dashboardPage.locator('#loginForm').isVisible())) throw new Error('Successful reset did not return the customer to sign-in');
   await dashboardPage.close();
-  console.log('Browser smoke test passed: catalogue, property detail, payment planner, customer statement, forgot-password request and reset-link completion.');
+  const designerPage = await browser.newPage();
+  await designerPage.goto(pathToFileURL(path.resolve('home-designer.html')).href);
+  if (!(await designerPage.locator('#plan').count())) throw new Error('Home Designer 2D plan canvas is missing');
+  await designerPage.locator('#plan').click({ position: { x: 140, y: 140 } });
+  await designerPage.locator('#plan').click({ position: { x: 252, y: 140 } });
+  if ((await designerPage.locator('#wallCount').innerText()) !== '1') throw new Error('Home Designer did not create a wall segment');
+  await designerPage.locator('#level').selectOption('First floor');
+  await designerPage.locator('[data-room="Bedroom"]').click();
+  await designerPage.locator('#plan').click({ position: { x: 280, y: 252 } });
+  if (!(await designerPage.locator('#elementList').innerText()).includes('Bedroom')) throw new Error('Home Designer did not place a room label on the first floor');
+  await designerPage.locator('#gridSize').selectOption('0.5');
+  const areaBeforeRoom = Number.parseFloat((await designerPage.locator('#area').innerText()).replace(/[^0-9.]/g, ''));
+  await designerPage.locator('[data-tool="roomBoundary"]').click();
+  await designerPage.locator('#plan').click({ position: { x: 168, y: 168 } });
+  await designerPage.locator('#plan').click({ position: { x: 280, y: 252 } });
+  const measuredArea = (await designerPage.locator('#area').innerText()).trim();
+  const measuredValue = Number.parseFloat(measuredArea.replace(/[^0-9.]/g, ''));
+  if (!Number.isFinite(measuredValue) || !Number.isFinite(areaBeforeRoom) || measuredValue <= areaBeforeRoom) throw new Error(`Home Designer did not add the newly drawn room to the net area total: before=${areaBeforeRoom}, after=${measuredArea}`);
+  await designerPage.locator('[data-tool="stairs"]').click();
+  await designerPage.locator('#plan').click({ position: { x: 360, y: 300 } });
+  if (!(await designerPage.locator('#elementList').innerText()).includes('stairs')) throw new Error('Home Designer did not place a staircase');
+  const areaBeforePolygon = Number.parseFloat((await designerPage.locator('#area').innerText()).replace(/[^0-9.]/g, ''));
+  await designerPage.locator('[data-tool="roomPolygon"]').click();
+  for (const point of [{x:336,y:168},{x:392,y:168},{x:392,y:224},{x:336,y:224}]) await designerPage.locator('#plan').click({position:point});
+  await designerPage.locator('#finishPolygon').click();
+  const polygonAreaTotal = Number.parseFloat((await designerPage.locator('#area').innerText()).replace(/[^0-9.]/g, ''));
+  if (!Number.isFinite(polygonAreaTotal) || !Number.isFinite(areaBeforePolygon) || polygonAreaTotal <= areaBeforePolygon) throw new Error(`Polygon room did not increase the net area total: before=${areaBeforePolygon}, after=${polygonAreaTotal}`);
+  await designerPage.locator('[data-tool="furniture"]').click();
+  await designerPage.locator('#furnitureType').selectOption('Sofa');
+  await designerPage.locator('#plan').click({position:{x:420,y:280}});
+  await designerPage.locator('[data-tool="select"]').click();
+  await designerPage.locator('#plan').click({position:{x:420,y:280}});
+  if (await designerPage.locator('#rotateBtn').isDisabled()) throw new Error('Furniture selection did not enable rotation');
+  await designerPage.locator('#rotateBtn').click();
+  const planBox = await designerPage.locator('#plan').boundingBox();
+  await designerPage.mouse.move(planBox.x + 420, planBox.y + 280);
+  await designerPage.mouse.down();
+  await designerPage.mouse.move(planBox.x + 448, planBox.y + 280);
+  await designerPage.mouse.up();
+  await designerPage.locator('#level').selectOption('Ground floor');
+  await designerPage.locator('[data-tool="door"]').click();
+  await designerPage.locator('#plan').click({position:{x:196,y:140}});
+  if (!(await designerPage.locator('#elementList').innerText()).includes('door')) throw new Error('Door opening did not attach to the wall');
+  await designerPage.locator('#wallFinish').selectOption('sage');
+  await designerPage.locator('#floorFinish').selectOption('tile');
+  await designerPage.locator('#roofStyle').selectOption('flat');
+  await designerPage.locator('#level').selectOption('First floor');
+  await designerPage.locator('#saveBtn').click();
+  await designerPage.reload();
+  if (!(await designerPage.locator('#elementList').innerText()).includes('Bedroom')) throw new Error('Home Designer did not restore the saved floor-level draft');
+  await designerPage.locator('#walkViewBtn').click();
+  if (!(await designerPage.locator('#walkView').isVisible())) throw new Error('Home Designer 3D walkthrough view did not open');
+  await designerPage.locator('#walkModeBtn').click();
+  if (await designerPage.locator('#walkModeBtn').getAttribute('aria-pressed') !== 'true') throw new Error('Walk mode did not activate');
+  await designerPage.keyboard.press('w');
+  await designerPage.locator('#walkModeBtn').click();
+  await designerPage.close();
+  const farmPage = await browser.newPage();
+  await farmPage.goto(pathToFileURL(path.resolve('farm-world.html')).href);
+  if (!(await farmPage.locator('#livestock-care-planner').count())) throw new Error('Four-month livestock care planner is missing');
+  await farmPage.locator('#careLabour').fill('5000');
+  await farmPage.locator('#careMaintenance').fill('2000');
+  const cattleRow = farmPage.locator('[data-care-animal="cattle"]');
+  await cattleRow.locator('[data-care="feed"]').fill('100');
+  await cattleRow.locator('[data-care="vet"]').fill('1000');
+  await cattleRow.locator('[data-care="service"]').fill('200');
+  if (!(await cattleRow.locator('[data-care-subtotal]').innerText()).includes('55,200')) throw new Error('Livestock care line-item calculation is incorrect');
+  if (!(await farmPage.locator('#careGrandTotal').innerText()).includes('83,200')) throw new Error('Four-month farm operations total is incorrect');
+  await farmPage.locator('#careSave').click();
+  await farmPage.reload();
+  if (!(await farmPage.locator('#careSaveStatus').innerText()).includes('restored')) throw new Error('Livestock care planning draft did not restore from local storage');
+  await farmPage.close();
+  const constructionPage = await browser.newPage();
+  await constructionPage.goto(pathToFileURL(path.resolve('construction-studio.html')).href);
+  const firstBoqRow = constructionPage.locator('#boqRows tr').first();
+  await firstBoqRow.locator('input').nth(2).fill('10');
+  await firstBoqRow.locator('input').nth(3).fill('1000');
+  if (!(await constructionPage.locator('#grandTotal').innerText()).includes('11,000')) throw new Error('Construction Studio BOQ calculation is incorrect');
+  await constructionPage.locator('#saveDraft').click();
+  await constructionPage.reload();
+  if (!(await constructionPage.locator('#saveStatus').innerText()).includes('restored')) throw new Error('Construction Studio draft did not restore');
+  await constructionPage.close();
+  const incomePage = await browser.newPage();
+  await incomePage.goto(pathToFileURL(path.resolve('property-income.html')).href);
+  await incomePage.locator('#nightlyRate').fill('10000');
+  await incomePage.locator('#occupancy').fill('50');
+  await incomePage.locator('#platformFee').fill('10');
+  await incomePage.locator('#maintenanceRate').fill('5');
+  await incomePage.locator('#cleaningCost').fill('1000');
+  await incomePage.locator('#utilities').fill('5000');
+  if (!(await incomePage.locator('#rentalNet').innerText()).includes('115,000')) throw new Error('Rental operating cash-flow calculation is incorrect');
+  await incomePage.locator('#startingBalance').fill('100000');
+  await incomePage.locator('#monthlyContribution').fill('10000');
+  await incomePage.locator('#years').fill('1');
+  await incomePage.locator('#targetAmount').fill('250000');
+  if (!(await incomePage.locator('#futureValue').innerText()).includes('220,000')) throw new Error('Retirement contribution calculation is incorrect');
+  await incomePage.close();
+  const academyPage = await browser.newPage();
+  await academyPage.goto(pathToFileURL(path.resolve('academy.html')).href);
+  if (!(await academyPage.locator('#courseCatalog').count())) throw new Error('Academy course catalogue is missing');
+  if (!(await academyPage.locator('#courseForm').count())) throw new Error('Academy instructor course editor is missing');
+  await academyPage.close();
+  const workforcePage = await browser.newPage();
+  await workforcePage.goto(pathToFileURL(path.resolve('workforce.html')).href);
+  if (!(await workforcePage.locator('#workerForm').count())) throw new Error('Workforce directory form is missing');
+  if (!(await workforcePage.locator('#timesheets').count())) throw new Error('Workforce timesheet review queue is missing');
+  await workforcePage.close();
+  console.log('Browser smoke test passed: catalogue, property detail, payment planner, customer statement, account recovery, measured room areas, stair placement and Home Designer walkthrough.');
 } finally {
   await browser.close();
 }
