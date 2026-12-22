@@ -209,7 +209,7 @@ if(canvas){
  }
  if(avatarRole==='builder'){const helmet=new THREE.Mesh(new THREE.SphereGeometry(.205,16,10,0,Math.PI*2,0,Math.PI/2),trim);helmet.position.y=2.02;avatar.add(helmet);const brim=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.035,16),trim);brim.position.y=1.99;avatar.add(brim);}
  else if(avatarRole==='farmer'){const hat=new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.045,16),trim);hat.position.y=1.99;avatar.add(hat);const crown=new THREE.Mesh(new THREE.CylinderGeometry(.14,.18,.16,14),trim);crown.position.y=2.08;avatar.add(crown);}
- avatar.position.set(startX,0,startZ);scene.add(avatar);
+ avatar.position.set(startX,0,startZ);scene.add(avatar);window.__boatswainAvatar=avatar;window.__boatswainAvatarInfo={role:avatarRole,outfit:siteParams.get('outfit')||'green',plot:sitePlot,startX,startZ};
  const floor=new THREE.Mesh(new THREE.PlaneGeometry(50,40),new THREE.MeshStandardMaterial({color:'#c8d5c2'}));floor.rotation.x=-Math.PI/2;floor.position.y=-.08;scene.add(floor);
  const grid=new THREE.GridHelper(50,50,'#9aaa9b','#dce4db');grid.position.y=-.05;scene.add(grid);
  let house=new THREE.Group();scene.add(house);
