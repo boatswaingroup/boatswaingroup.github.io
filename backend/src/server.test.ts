@@ -5,6 +5,7 @@ import { CustomerRole, PrismaClient } from '@prisma/client';
 import jwt from 'jsonwebtoken';
 import { createHash } from 'node:crypto';
 import { app, prisma, setPasswordResetEmailSenderForTests } from './server.js';
+import { settleVerifiedWalletFunding } from './wallet-funding-ledger.js';
 
 const suffix = `test-${Date.now()}`;
 const password = 'Correct-Horse-Battery-42!';
@@ -18,6 +19,8 @@ let salesToken = '';
 let managedEstateId = '';
 let workforceWorkerId = '';
 let academyCourseId = '';
+let virtualAccountId = '';
+let walletFundingId = '';
 
 async function register(email: string) {
   const response = await request(app).post('/api/auth/register').send({
@@ -73,6 +76,11 @@ afterAll(async () => {
     await prisma.$executeRawUnsafe('ALTER TABLE "WorkerAuditEvent" ENABLE TRIGGER "WorkerAuditEvent_immutable"');
     await prisma.worker.deleteMany({ where: { id: workforceWorkerId } });
   }
+  if (walletFundingId) {
+    await prisma.ledgerEntry.deleteMany({ where: { walletFundingId } });
+    await prisma.walletFunding.deleteMany({ where: { id: walletFundingId } });
+  }
+  if (virtualAccountId) await prisma.virtualAccount.deleteMany({ where: { id: virtualAccountId } });
   await prisma.installment.deleteMany({ where: { paymentPlan: { reservation: { plotId } } } });
   await prisma.paymentPlan.deleteMany({ where: { reservation: { plotId } } });
   await prisma.reservation.deleteMany({ where: { OR: [{ plotId }, { plot: { estateId } }, { plot: { estateId: managedEstateId } }] } });
@@ -86,6 +94,62 @@ afterAll(async () => {
 });
 
 describe('Boatswain Property API', () => {
+  it('exposes authenticated virtual-account status and a customer-isolated wallet', async () => {
+    const unavailable = await request(app).get('/api/me/virtual-account')
+      .set('Authorization', `Bearer ${customerToken}`);
+    expect(unavailable.status).toBe(200);
+    expect(unavailable.body.available).toBe(false);
+    expect(unavailable.body.virtualAccount).toBeNull();
+    expect(unavailable.body.message).toContain('Do not transfer funds');
+
+    const wallet = await request(app).get('/api/me/wallet')
+      .set('Authorization', `Bearer ${customerToken}`);
+    expect(wallet.status).toBe(200);
+    expect(wallet.body.wallet).toEqual({ currency: 'NGN', balanceKobo: '0' });
+    expect(wallet.body.entries).toEqual([]);
+    expect((await request(app).get('/api/me/wallet')).status).toBe(401);
+    const secondWallet = await request(app).get('/api/me/wallet')
+      .set('Authorization', `Bearer ${secondCustomerToken}`);
+    expect(secondWallet.status).toBe(200);
+    expect(secondWallet.body.wallet.balanceKobo).toBe('0');
+  });
+
+  it('settles a verified bank transfer once and credits only its receiving customer', async () => {
+    const customer = await prisma.customer.findUniqueOrThrow({
+      where: { email: `${suffix}-one@example.test` }, select: { id: true }
+    });
+    const account = await prisma.virtualAccount.create({ data: {
+      customerId: customer.id, provider: 'test-provider', providerAccountRef: `ref-${suffix}`,
+      accountName: 'Boatswain Test Customer', bankName: 'Test Bank', accountNumber: `9${Date.now().toString().slice(-9)}`,
+      currency: 'NGN', status: 'ACTIVE'
+    }});
+    virtualAccountId = account.id;
+    const funding = await prisma.walletFunding.create({ data: {
+      customerId: customer.id, virtualAccountId: account.id, provider: 'test-provider',
+      providerTransactionId: `tx-${suffix}`, amountKobo: 35000000n, currency: 'NGN', status: 'RECEIVED'
+    }});
+    walletFundingId = funding.id;
+
+    const first = await settleVerifiedWalletFunding(prisma, funding.id);
+    const second = await settleVerifiedWalletFunding(prisma, funding.id);
+    expect(first.id).toBe(second.id);
+    expect(first.amountKobo).toBe(35000000n);
+    expect(first.direction).toBe('CREDIT');
+    expect(first.entryType).toBe('WALLET_FUNDING');
+
+    const accountResponse = await request(app).get('/api/me/virtual-account')
+      .set('Authorization', `Bearer ${customerToken}`);
+    expect(accountResponse.status).toBe(200);
+    expect(accountResponse.body.available).toBe(true);
+    expect(accountResponse.body.virtualAccount.accountNumber).toBe(account.accountNumber);
+
+    const wallet = await request(app).get('/api/me/wallet')
+      .set('Authorization', `Bearer ${customerToken}`);
+    expect(wallet.status).toBe(200);
+    expect(wallet.body.wallet.balanceKobo).toBe('35000000');
+    expect(wallet.body.entries).toHaveLength(1);
+  });
+
   it('blocks pending customers from reserving plots and creating cloud transactions', async () => {
     const reservation = await request(app).post(`/api/plots/${plotId}/reservations`)
       .set('Authorization', `Bearer ${pendingCustomerToken}`);
