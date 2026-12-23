@@ -326,7 +326,7 @@ if (mount) {
   function setAvatarSkin(tone){const tones={warm:'#a96f4e',deep:'#70432f',light:'#d7a47d',golden:'#bd875e'};skinMat.color.set(tones[tone]||tones.warm);}
   function setAvatarBuild(build){const options={slim:{torsoX:.84,torsoZ:.9,shoulder:.29,stance:.12},average:{torsoX:1,torsoZ:1,shoulder:.34,stance:.14},athletic:{torsoX:1.2,torsoZ:1.12,shoulder:.39,stance:.16}};const style=options[build]||options.average;torso.scale.set(style.torsoX,1,style.torsoZ);armPivots.forEach((arm,index)=>{arm.position.x=(index===0?-1:1)*style.shoulder});legPivots.forEach((leg,index)=>{leg.position.x=(index===0?-1:1)*style.stance});}
   function setAvatarHair(style){hair.visible=style!=='bald';hair.scale.set(1,style==='long'?1.45:style==='short'?.82:1,1);}
-  let avatarWalking=false;const movementKeys=new Set();let walkHeading=0;
+  let avatarWalking=false;const movementKeys=new Set();let walkHeading=0,walkPitch=0;
   function syncWalkControls(){const shell=document.querySelector('.estate-experience .experience-shell');shell?.classList.toggle('is-walking',avatarWalking);const button=document.querySelector('#estateWalkToggle');if(button){button.textContent=avatarWalking?'Stop walking':'Walk as visitor';button.setAttribute('aria-pressed',String(avatarWalking));}const hint=document.querySelector('#estateSceneHint');if(hint)hint.textContent=avatarWalking?'Hold the on-screen pad or use WASD / arrow keys · Drag to look around':'Drag to orbit · Pinch to zoom · Select a plot to inspect';}
   const animalStatus=document.querySelector('#estateAnimalStatus');
   let activeAnimal=null;
@@ -366,17 +366,18 @@ if (mount) {
     syncWalkControls();
   }
   function moveAvatar(delta){
-    let x=0,z=0;
-    if(movementKeys.has('w')||movementKeys.has('arrowup'))z-=1;
-    if(movementKeys.has('s')||movementKeys.has('arrowdown'))z+=1;
-    if(movementKeys.has('a')||movementKeys.has('arrowleft'))x-=1;
-    if(movementKeys.has('d')||movementKeys.has('arrowright'))x+=1;
-    if(!x&&!z)return false;
-    const length=Math.hypot(x,z);x/=length;z/=length;
-    const speed=4.2*delta;
-    avatar.position.x=THREE.MathUtils.clamp(avatar.position.x+x*speed,-29,29);
-    avatar.position.z=THREE.MathUtils.clamp(avatar.position.z+z*speed,-24,24);
-    walkHeading=Math.atan2(x,z);avatar.rotation.y=walkHeading;
+    let strafe=0,forward=0;
+    if(movementKeys.has('w')||movementKeys.has('arrowup'))forward+=1;
+    if(movementKeys.has('s')||movementKeys.has('arrowdown'))forward-=1;
+    if(movementKeys.has('a')||movementKeys.has('arrowleft'))strafe-=1;
+    if(movementKeys.has('d')||movementKeys.has('arrowright'))strafe+=1;
+    if(!strafe&&!forward)return false;
+    const length=Math.hypot(strafe,forward);strafe/=length;forward/=length;
+    const speed=4.2*delta,fx=-Math.sin(walkHeading),fz=-Math.cos(walkHeading),rx=Math.cos(walkHeading),rz=-Math.sin(walkHeading);
+    const dx=(fx*forward+rx*strafe)*speed,dz=(fz*forward+rz*strafe)*speed;
+    avatar.position.x=THREE.MathUtils.clamp(avatar.position.x+dx,-29,29);
+    avatar.position.z=THREE.MathUtils.clamp(avatar.position.z+dz,-24,24);
+    if(Math.abs(dx)+Math.abs(dz)>.0001)avatar.rotation.y=walkHeading;
     const swing=Math.sin(performance.now()*.012)*.62;armPivots[0].rotation.x=swing;armPivots[1].rotation.x=-swing;legPivots[0].rotation.x=-swing;legPivots[1].rotation.x=swing;
     return true;
   }
@@ -492,7 +493,7 @@ if (mount) {
     const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;
     if(Math.abs(dx)+Math.abs(dy)>5)dragMoved=true;
     if(panoramicLook){panoramaYaw-=dx*.0045;panoramaPitch=Math.max(-Math.PI/2+.08,Math.min(Math.PI/2-.08,panoramaPitch+dy*.0045));camera.rotation.order='YXZ';camera.rotation.set(panoramaPitch,panoramaYaw,0);}
-    else if(e.pointerType==='touch'||dragButton===0){orbitGoal-=dx*.006;tiltGoal=Math.max(.2,Math.min(1.2,tiltGoal+dy*.004));}else if(dragButton===2){const pan=distance*.0018;cameraGoal.x-=dx*pan*Math.cos(orbit);cameraGoal.z+=dx*pan*Math.sin(orbit);cameraGoal.y+=dy*pan;}
+    else if(e.pointerType==='touch'||dragButton===0){if(avatarWalking){walkHeading-=dx*.005;walkPitch=Math.max(-.32,Math.min(.42,walkPitch+dy*.003));}else{orbitGoal-=dx*.006;tiltGoal=Math.max(.2,Math.min(1.2,tiltGoal+dy*.004));}}else if(dragButton===2){const pan=distance*.0018;cameraGoal.x-=dx*pan*Math.cos(orbit);cameraGoal.z+=dx*pan*Math.sin(orbit);cameraGoal.y+=dy*pan;}
   });
   renderer.domElement.addEventListener('click',e=>{
     if(dragMoved){dragMoved=false;return;}
@@ -540,7 +541,7 @@ if (mount) {
   document.querySelector('#estateViewPlots')?.addEventListener('click',()=>{stopTour();setCameraPreset('plots');setStage(2)});
   document.querySelector('#estateViewFarm')?.addEventListener('click',()=>{stopTour();setCameraPreset('farm');setStage(3)});
   document.querySelector('#estateTour')?.addEventListener('click',startTour);
-  document.querySelector('#estateWalkToggle')?.addEventListener('click',()=>{avatarWalking=!avatarWalking;if(!avatarWalking)movementKeys.clear();syncWalkControls();if(avatarWalking){cameraGoal.set(avatar.position.x,0,avatar.position.z);distanceGoal=11;tiltGoal=.34;}else{distanceGoal=34;tiltGoal=.62;}});
+  document.querySelector('#estateWalkToggle')?.addEventListener('click',()=>{avatarWalking=!avatarWalking;if(!avatarWalking)movementKeys.clear();else{walkHeading=avatar.rotation.y||0;walkPitch=0;}syncWalkControls();if(avatarWalking){cameraGoal.set(avatar.position.x,0,avatar.position.z);distanceGoal=11;tiltGoal=.34;}else{distanceGoal=34;tiltGoal=.62;}});
   document.querySelector('#estateStartPoint')?.addEventListener('change',e=>setStartPoint(e.target.value));
   document.querySelector('#estateAvatarRole')?.addEventListener('change',e=>setAvatarRole(e.target.value));
   document.querySelector('#estateAvatarSkin')?.addEventListener('change',e=>setAvatarSkin(e.target.value));
@@ -648,7 +649,7 @@ if (mount) {
     fishSchool.rotation.y+=.0018;
     const target=new THREE.Vector3(0,0,0);
     if(!renderer.xr.isPresenting&&!panoramicLook){
-      if(avatarWalking){const delta=Math.min(.05,renderer.info.render.frame?1/60:1/60);moveAvatar(delta);cameraTarget.lerp(new THREE.Vector3(avatar.position.x,avatar.position.y+1.1,avatar.position.z),.16);camera.position.set(avatar.position.x-Math.sin(walkHeading)*7,avatar.position.y+3.5,avatar.position.z-Math.cos(walkHeading)*7);camera.lookAt(cameraTarget);}
+      if(avatarWalking){const delta=Math.min(.05,renderer.info.render.frame?1/60:1/60);moveAvatar(delta);cameraTarget.lerp(new THREE.Vector3(avatar.position.x,avatar.position.y+1.1,avatar.position.z),.16);camera.position.set(avatar.position.x+Math.sin(walkHeading)*4.2,avatar.position.y+2.35,avatar.position.z+Math.cos(walkHeading)*4.2);camera.lookAt(avatar.position.x-Math.sin(walkHeading)*2.2,avatar.position.y+1.48+walkPitch,avatar.position.z-Math.cos(walkHeading)*2.2);}
       else{cameraTarget.lerp(cameraGoal,.085);orbit+=(orbitGoal-orbit)*.085;tilt+=(tiltGoal-tilt)*.085;distance+=(distanceGoal-distance)*.085;camera.position.set(cameraTarget.x+Math.sin(orbit)*Math.cos(tilt)*distance,cameraTarget.y+Math.sin(tilt)*distance,cameraTarget.z+Math.cos(orbit)*Math.cos(tilt)*distance);camera.lookAt(cameraTarget);}
     }
     renderer.render(scene,camera);
@@ -656,7 +657,7 @@ if (mount) {
   setStage(2);
   setCameraPreset('estate');
   void loadEstateInventory();
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopTour();movementKeys.clear();}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopTour();movementKeys.clear();avatarWalking=false;syncWalkControls();}});
   } catch (error) {
     console.error('[Boatswain 3D] Unable to initialize the interactive scene:', error);
     mount.replaceChildren();
