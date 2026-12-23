@@ -515,6 +515,7 @@ if (mount) {
     landscapeGroup.visible=true;
   }
   function setCameraPreset(preset){
+    avatarWalking=false;movementKeys.clear();syncWalkControls();
     const presets={estate:{target:new THREE.Vector3(0,0,0),orbit:0,tilt:.62,distance:34},farm:{target:new THREE.Vector3(-22,0,0),orbit:-.25,tilt:.72,distance:29},community:{target:new THREE.Vector3(0,0,-10),orbit:.25,tilt:.58,distance:25},plots:{target:new THREE.Vector3(0,0,0),orbit:0,tilt:.78,distance:25}};
     const view=presets[preset]||presets.estate;cameraGoal.copy(view.target);orbitGoal=view.orbit;tiltGoal=view.tilt;distanceGoal=view.distance;
   }
