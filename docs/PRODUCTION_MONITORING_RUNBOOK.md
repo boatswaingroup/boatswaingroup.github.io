@@ -2,7 +2,7 @@
 
 ## Automated monitor
 
-The GitHub Actions workflow `.github/workflows/production-monitoring.yml` runs on pull requests touching the monitor/runbook and by manual dispatch. The recurring 15-minute schedule is intentionally paused until the configured Supabase hostname resolves reliably and the Academy/API catalogue checks pass. It checks:
+The GitHub Actions workflow `.github/workflows/production-monitoring.yml` runs every 15 minutes, on pull requests touching the monitor/runbook, and by manual dispatch. The corrected active Supabase project passed the health, readiness, estate and Academy catalogue checks in GitHub Actions before the schedule was enabled. It checks:
 
 1. The public GitHub Pages website returns HTTP 200 and serves the Boatswain HTML.
 2. Supabase Edge API `/health` and `/ready` return HTTP 200 with `ok: true` and `database: connected`.
@@ -13,7 +13,7 @@ A failed check produces a failed GitHub Actions run. Repository notification set
 
 ## Incident response
 
-A pull-request monitor run on 23 December 2026 returned `curl: (6) Could not resolve host: vpjqwkmnwdlbbibkzdip.supabase.co` after retries. This is a DNS-resolution failure before HTTP or CORS handling. Verify the project reference and project availability in the authorised Supabase dashboard; do not guess a replacement URL. The monitor is allowed to report this as a non-blocking pull-request diagnostic, but scheduled production runs remain failing until the API host resolves and responds correctly.
+An earlier monitor run targeted a retired Supabase project reference and failed DNS resolution before reaching the active API. The workflow now checks the authorised Boatswain project `qjhhyspzanbvyayvtsiv`. The corrected health, readiness, estate and Academy checks have passed in GitHub Actions.
 
 
 1. Open the failed run and identify the failed endpoint and HTTP response.
@@ -36,6 +36,6 @@ A pull-request monitor run on 23 December 2026 returned `curl: (6) Could not res
 
 ## Scope and limitations
 
-After the DNS/API issue is resolved and the monitor has passed a manual run, re-enable the 15-minute schedule in the workflow. Until then, do not treat an absent scheduled alert as evidence of availability.
+The 15-minute schedule is enabled. Repository notification settings still determine who receives alerts; assign an operational owner and verify notification delivery.
 
 The monitor makes unauthenticated public GET requests only. It does not read or write customer data, does not expose secrets, and does not mutate production records. The configured Supabase project URL is the project referenced by the application source; confirm it before changing production infrastructure.
