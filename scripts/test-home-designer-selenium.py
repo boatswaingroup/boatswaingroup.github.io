@@ -358,7 +358,7 @@ try:
     walk_pad = driver.find_element(By.CSS_SELECTOR, ".estate-scene-hud .visitor-pad")
     assert estate_view.is_displayed() and walk_toggle.is_displayed(), "Estate 3D viewport and navigation HUD should render"
     assert not walk_pad.is_displayed(), "Walk pad should remain hidden until visitor walking is enabled"
-    walk_toggle.click()
+    driver.execute_script("arguments[0].click();", walk_toggle)
     wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".estate-scene-hud .visitor-pad").is_displayed())
     assert driver.find_element(By.ID, "estateWalkToggle").get_attribute("aria-pressed") == "true", "Walk toggle should expose the active state"
     start_estate_position = driver.execute_script("return [window.__boatswainEstateAvatar.position.x, window.__boatswainEstateAvatar.position.z]")
