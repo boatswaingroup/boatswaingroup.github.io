@@ -294,6 +294,8 @@ try:
     WebDriverWait(driver, 30).until(lambda d: "selenium-triangle.glb" in d.execute_script("return Array.from(document.querySelectorAll('#assetLibrarySelect option')).map(option => option.value).join('|')"))
     driver.find_element(By.ID, "start3dAnimation").click()
     wait.until(lambda d: d.find_element(By.ID, "walkView").is_displayed())
+    driver.execute_script("window.__boatswainReturnToPlan?.()")
+    wait.until(lambda d: d.find_element(By.ID, "planView").is_displayed())
     library = driver.find_element(By.ID, "assetLibrarySelect")
     driver.execute_script("arguments[0].value = 'selenium-triangle.glb'; arguments[0].dispatchEvent(new Event('change', { bubbles: true }));", library)
     assert library.get_attribute("value") == "selenium-triangle.glb", "Saved model should be selected before restoration"
