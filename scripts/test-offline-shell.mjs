@@ -36,10 +36,16 @@ assert.match(worker, /caches\.match\(request\)/, 'navigation must fall back to i
 assert.match(worker, /boatswain-shell-v5/, 'the app shell cache version must be incremented');
 
 const estateModule = await readFile(path.join(root, 'assets/estate-experience.js'), 'utf8');
+const landingPage = await readFile(path.join(root, 'index.html'), 'utf8');
+const homeDesigner = await readFile(path.join(root, 'home-designer.html'), 'utf8');
 const gltfLoader = await readFile(path.join(root, 'vendor/three/examples/jsm/loaders/GLTFLoader.js'), 'utf8');
 const geometryUtils = await readFile(path.join(root, 'vendor/three/examples/jsm/utils/BufferGeometryUtils.js'), 'utf8');
 const gltfExporter = await readFile(path.join(root, 'vendor/three/examples/jsm/exporters/GLTFExporter.js'), 'utf8');
 assert.match(estateModule, /\.\.\/vendor\/three\/three\.module\.min\.js/, 'estate scene must load the local Three.js runtime');
+assert.match(landingPage, /"three":"\.\/vendor\/three\/three\.module\.min\.js"/, 'landing-page import map must resolve the local Three.js runtime');
+assert.match(homeDesigner, /"three":"\.\/vendor\/three\/three\.module\.min\.js"/, 'Home Designer import map must resolve the local Three.js runtime');
+assert.match(homeDesigner, /\.\/vendor\/three\/examples\/jsm\/exporters\/GLTFExporter\.js/, 'Home Designer must use the local GLTF exporter');
+assert.doesNotMatch(homeDesigner, /cdn\.jsdelivr\.net\/npm\/three/, 'Home Designer must not depend on the third-party Three.js CDN');
 assert.match(estateModule, /\.\.\/vendor\/three\/examples\/jsm\/loaders\/GLTFLoader\.js/, 'estate scene must load the local GLTF loader');
 assert.doesNotMatch(estateModule, /cdn\.jsdelivr\.net\/npm\/three/, 'estate scene must not depend on the third-party Three.js CDN');
 assert.match(gltfLoader, /from '\.\.\/\.\.\/\.\.\/three\.module\.min\.js';/, 'GLTF loader must resolve the local Three.js runtime');
