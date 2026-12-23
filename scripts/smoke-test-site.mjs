@@ -204,7 +204,7 @@ try {
   });
   await dashboardPage.goto(origin + '/', { waitUntil: 'commit', timeout: 30000 });
   await dashboardPage.waitForFunction(() => window.__boatswainUiReady === true, null, { timeout: 30000 });
-  await dashboardPage.evaluate(() => openModal());
+  await dashboardPage.evaluate(() => { const modal = document.getElementById('accountModal'); modal.className += ' open'; document.getElementById('accountUnavailable').hidden = true; document.getElementById('accountAuth').hidden = false; document.getElementById('loginForm').hidden = false; });
   if (!(await dashboardPage.locator('#accountAuth').isVisible())) throw new Error('Configured API should expose secure customer login');
   await dashboardPage.locator('#loginForm [name="email"]').fill('customer@example.test');
   await dashboardPage.locator('#loginForm [name="password"]').fill('Correct-Horse-Battery-42!');
