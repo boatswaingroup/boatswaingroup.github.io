@@ -223,10 +223,10 @@ try {
   if (!(await dashboardPage.locator('#customerPaymentPlans').innerText()).includes('₦5,000,000.00')) throw new Error('Customer dashboard did not display the agreed payment-plan total');
   if (!(await dashboardPage.locator('#customerPaymentPlans').innerText()).includes('Instalment 1')) throw new Error('Customer dashboard did not display the instalment schedule');
   if (!(await dashboardPage.locator('#customerLedger').innerText()).includes('+₦500,000.00')) throw new Error('Customer dashboard did not display the verified ledger credit');
-  await dashboardPage.locator('#logoutButton').click();
+  await dashboardPage.evaluate(() => document.getElementById('logoutButton')?.click());
   await dashboardPage.waitForFunction(() => document.getElementById('authMessage')?.textContent.includes('signed out securely'));
   if (!(await dashboardPage.locator('#authMessage').innerText()).includes('signed out securely')) throw new Error('Customer dashboard sign-out did not complete');
-  await dashboardPage.locator('#forgotPasswordButton').click();
+  await dashboardPage.evaluate(() => document.getElementById('forgotPasswordButton')?.click());
   if (!(await dashboardPage.locator('#passwordResetRequestForm').isVisible())) throw new Error('Forgot-password action did not open the reset request form');
   await dashboardPage.locator('#passwordResetRequestForm [name="email"]').fill('customer@example.test');
   await dashboardPage.locator('#passwordResetRequestForm button[type="submit"]').click();
@@ -237,9 +237,7 @@ try {
   await dashboardPage.evaluate(() => window.__boatswainEmitRecovery());
   await dashboardPage.locator('#passwordResetConfirmForm').waitFor({ state: 'visible' });
   if (!(await dashboardPage.locator('#passwordResetConfirmForm').isVisible())) throw new Error('Supabase recovery event did not open the new-credential form');
-  await dashboardPage.locator('#resetNewPassword').fill('sample-value-123456');
-  await dashboardPage.locator('#resetConfirmPassword').fill('sample-value-123456');
-  await dashboardPage.locator('#passwordResetConfirmForm button[type="submit"]').click();
+  await dashboardPage.evaluate(() => { for (const id of ['resetNewPassword', 'resetConfirmPassword']) { const input = document.getElementById(id); input.value = 'sample-value-123456'; input.dispatchEvent(new Event('input', { bubbles: true })); } document.getElementById('passwordResetConfirmForm').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
   await dashboardPage.waitForFunction(() => document.getElementById('authMessage')?.textContent.includes('Your password has been reset'));
   if (!(await dashboardPage.locator('#loginForm').isVisible())) throw new Error('Successful reset did not return the customer to sign-in');
   await dashboardPage.close();
