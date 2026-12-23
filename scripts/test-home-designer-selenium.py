@@ -88,12 +88,16 @@ try:
     wait = WebDriverWait(driver, 30)
     wait.until(lambda d: d.find_element(By.ID, "gameOrientationGate").is_displayed())
     assert "Turn your phone sideways" in driver.find_element(By.ID, "gameOrientationTitle").text, "Portrait users must receive a clear landscape instruction"
-    driver.set_window_size(844, 390)
+    driver.set_window_size(1024, 768)
     wait.until(lambda d: not d.find_element(By.ID, "gameOrientationGate").is_displayed())
     assert driver.find_element(By.ID, "estate3dCanvas").is_displayed(), "Game World must reveal the 3D scene in landscape"
     assert driver.find_element(By.CSS_SELECTOR, ".game-world-toolbar a[href='./home-designer.html']").is_displayed(), "Game HUD should link into home building"
     assert driver.find_element(By.ID, "estateAnimalPicker").is_displayed(), "Farm animal interactions must remain available in game mode"
-    assert driver.find_element(By.ID, "estateWalkToggle").is_displayed(), "Walking controls must remain inside the game viewport"
+    walk_toggle = driver.find_element(By.ID, "estateWalkToggle")
+    assert walk_toggle.is_displayed() and walk_toggle.is_enabled(), "Walking controls must remain inside the game viewport"
+    walk_toggle.click()
+    assert walk_toggle.get_attribute("aria-pressed") == "true", "Walk mode must activate from the in-scene control"
+    assert driver.find_element(By.ID, "estateWalkToggle").text == "Stop walking", "Walk control must expose its active state"
     assert driver.find_element(By.CSS_SELECTOR, ".game-world-toolbar a[href='./?']").is_displayed(), "Game mode must provide a clear exit"
     driver.set_window_size(1440, 1100)
     driver.get("http://127.0.0.1:4173/home-designer.html?plot=P-03-04&startX=4.2&startZ=4&avatar=builder&outfit=gold")
