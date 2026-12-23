@@ -47,6 +47,8 @@ jobs:
           test -s android/www/farm-world.html
           test -s android/www/academy.html
           test -s android/www/workforce.html
+          test -s android/www/farm-operations.html
+          test -s android/www/assets/farm-operations.js
           test -s android/www/construction-studio.html
           test -s android/www/property-income.html
           test -s android/www/architectural-model.js
