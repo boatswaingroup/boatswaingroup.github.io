@@ -22,6 +22,7 @@ def args_after_double_dash():
     parser = argparse.ArgumentParser()
     parser.add_argument("--blend-output", default="assets/3d/boatswain-estate.blend")
     parser.add_argument("--glb-output", default="assets/3d/boatswain-estate.glb")
+    parser.add_argument("--render-output", default="assets/3d/boatswain-estate-preview.png")
     return parser.parse_args(raw)
 
 
@@ -116,6 +117,96 @@ def create_barn():
         cube("Barn ventilation", (x, -8.08, 2.7), (.65, .1, .42), glass, .02)
 
 
+def interaction_marker(name, marker_id, marker_type, location):
+    marker = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(marker)
+    marker.location = location
+    marker.empty_display_type = "SPHERE"
+    marker.empty_display_size = 0.55
+    marker["boatswain_interaction_id"] = marker_id
+    marker["boatswain_interaction_type"] = marker_type
+    marker["coordinate_system"] = "Blender XYZ metres; Z-up"
+    return marker
+
+
+def create_demo_livestock():
+    """Low-poly authored animal meshes; operational stock remains database-controlled."""
+    cow_mat = material("Livestock | dairy coat", (.82, .78, .67), .88)
+    patch_mat = material("Livestock | coat markings", (.16, .12, .09), .92)
+    muzzle_mat = material("Livestock | muzzle", (.62, .38, .32), .9)
+    horse_mat = material("Livestock | chestnut coat", (.32, .15, .075), .88)
+    mane_mat = material("Livestock | mane", (.075, .045, .025), .95)
+    chicken_mat = material("Poultry | feather", (.88, .82, .68), .92)
+    beak_mat = material("Poultry | beak", (.85, .42, .08), .78)
+    fish_mat = material("Aquaculture | scaled silver", (.36, .56, .62), .42, .12)
+    fish_fin = material("Aquaculture | fins", (.78, .42, .18), .55)
+
+    def sphere(name, loc, scale, mat, parent=None, seg=12):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=8, radius=1, location=loc)
+        obj=bpy.context.object; obj.name=name; obj.scale=scale; assign(obj,mat)
+        if parent:
+            obj.parent=parent
+            obj.matrix_parent_inverse.identity()
+            for key in ("animalId", "animalType", "animalName", "boatswain_interaction_type"):
+                if key in parent:
+                    obj[key] = parent[key]
+        return obj
+
+    def animal_root(name, animal_id, kind, loc):
+        root=bpy.data.objects.new(name,None);bpy.context.collection.objects.link(root)
+        root.location=loc;root.empty_display_type="PLAIN_AXES";root.empty_display_size=.4
+        root["animalId"]=animal_id;root["animalType"]=kind;root["animalName"]=name
+        root["boatswain_interaction_type"]="animal-care"
+        return root
+
+    # Cattle in the livestock demonstration pens.
+    for i in range(4):
+        x=-29+i*2.0
+        root=animal_root("Blender Cow %02d"%(i+1),"cow-%d"%(i+1),"Cow",(x,7.2,.0))
+        sphere("Cow body",(0,0,.95),(1.0,.48,.52),cow_mat,root)
+        sphere("Cow head",(.83,-.02,1.2),(.34,.34,.38),cow_mat,root)
+        sphere("Cow muzzle",(1.08,-.02,1.05),(.2,.24,.17),muzzle_mat,root)
+        sphere("Cow marking",(-.12,-.43,1.1),(.38,.055,.3),patch_mat,root)
+        for lx in (-.62,.55):
+            for ly in (-.27,.27):
+                cube_obj=cube("Cow leg",(lx,ly,.42),(.16,.17,.78),cow_mat)
+                cube_obj.parent=root;cube_obj.matrix_parent_inverse.identity()
+        for hx in (-.12,.12):
+            cone_obj=cone("Cow horn",(.78+hx,-.12,1.55),.09,.015,.3,material("Horn ivory",(.78,.7,.52),.85),8)
+            cone_obj.parent=root;cone_obj.matrix_parent_inverse.identity()
+
+    # Horses near the paddock.
+    for i in range(3):
+        x=-30+(i%2)*2.8;y=2.0+(i//2)*2.2
+        root=animal_root("Blender Horse %02d"%(i+1),"horse-%d"%(i+1),"Horse",(x,y,0))
+        sphere("Horse torso",(0,0,1.0),(1.0,.42,.52),horse_mat,root)
+        sphere("Horse neck",(.65,0,1.35),(.28,.32,.72),horse_mat,root)
+        sphere("Horse head",(.82,0,1.85),(.24,.25,.34),horse_mat,root)
+        sphere("Horse mane",(.57,-.12,1.75),(.13,.09,.55),mane_mat,root)
+        for lx in (-.65,.62):
+            for ly in (-.23,.23):
+                leg=cube("Horse leg",(lx,ly,.43),(.13,.14,.86),horse_mat)
+                leg.parent=root;leg.matrix_parent_inverse.identity()
+
+    # Poultry flock: repeated low-poly meshes grouped under individual care IDs.
+    for i in range(20):
+        x=-34+(i%5)*.72;y=-2+(i//5)*.72
+        root=animal_root("Blender Chicken %02d"%(i+1),"chicken-%d"%(i+1),"Chicken",(x,y,0))
+        sphere("Chicken body",(0,0,.34),(.27,.2,.25),chicken_mat,root,10)
+        sphere("Chicken head",(.18,0,.55),(.12,.12,.13),chicken_mat,root,10)
+        beak=cone("Chicken beak",(.3,0,.53),.07,.005,.15,beak_mat,6)
+        beak.rotation_euler[1]=math.radians(90);beak.parent=root;beak.matrix_parent_inverse.identity()
+
+    # Fish in the aquaculture pond; visual specimens are not live stock records.
+    for i in range(24):
+        angle=(i%8)*math.tau/8;radius=.55+(i//8)*.58
+        x=-12+math.cos(angle)*radius;y=6+math.sin(angle)*radius
+        root=animal_root("Blender Pond Fish %02d"%(i+1),"fish-%d"%(i+1),"Fish",(x,y,.28))
+        sphere("Fish body",(0,0,0),(.28,.12,.1),fish_mat,root,10)
+        tail=cone("Fish tail",(-.29,0,0),.14,.01,.22,fish_fin,6)
+        tail.rotation_euler[1]=math.radians(90);tail.parent=root;tail.matrix_parent_inverse.identity()
+
+
 def build_scene():
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
@@ -164,6 +255,17 @@ def build_scene():
                 cube("Plot boundary", (x + dx, y, .23), (.045, 3.76, .035), concrete)
             for dy in (-1.85, 1.85):
                 cube("Plot boundary", (x, y + dy, .23), (3.86, .045, .035), concrete)
+
+    # Stable XYZ plot anchors are exported as glTF nodes/extras.
+    for row in range(5):
+        for col in range(6):
+            if col == 2:
+                continue
+            x = (col - 2.5) * 4.3
+            y = (row - 2) * 4.2
+            interaction_marker("Plot interaction | %02d-%02d" % (row + 1, col + 1),
+                               "plot-%02d-%02d" % (row + 1, col + 1),
+                               "plot-selection", (x, y, 0.45))
 
     # Representative residential and community buildings.
     create_house("Residence A", -14, -14, 6.2, 5.2, wall_mat, roof_mat)
@@ -216,6 +318,19 @@ def build_scene():
         cube("Livestock demonstration pen", (x, 7.4, .16), (2.4, 2.4, .2), path_mat, .04)
         cube("Pen | gate", (x, 6.15, .75), (2.2, .08, 1.1), timber, .025)
 
+    create_demo_livestock()
+
+    # District/service interaction anchors for game-world entry points.
+    for marker_id, label, location, kind in [
+        ("home-designer", "Home Designer", (-14, -14, 0.5), "home-design"),
+        ("farm-barn", "Farm Barn", (-22, -5, 0.5), "farm-zone"),
+        ("livestock-pens", "Livestock Pens", (-26, 7.4, 0.5), "livestock-care"),
+        ("crop-fields", "Crop Fields", (-27, 15, 0.5), "crop-management"),
+        ("community-academy", "Academy", (14, 13, 0.5), "academy"),
+        ("property-desk", "Property Desk", (14, -14, 0.5), "property-management"),
+    ]:
+        interaction_marker(label + " | interaction", marker_id, kind, location)
+
     # Camera and physically-based lighting.
     bpy.ops.object.camera_add(location=(43, -54, 46))
     camera = bpy.context.object
@@ -241,13 +356,22 @@ def build_scene():
     fill.rotation_euler = (Vector((0, 0, 0)) - fill.location).to_track_quat("-Z", "Y").to_euler()
 
     scene = bpy.context.scene
-    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    try:
+        scene.render.engine = "BLENDER_EEVEE_NEXT"
+    except TypeError:
+        # Ubuntu runners may package Blender 4.0; keep the scene exportable there.
+        scene.render.engine = "BLENDER_EEVEE"
     scene.render.resolution_x = 1920
     scene.render.resolution_y = 1080
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
     scene.render.film_transparent = False
     scene.world.color = (.22, .22, .22)
+    scene.world.use_nodes = True
+    background = scene.world.node_tree.nodes.get("Background")
+    if background:
+        background.inputs["Color"].default_value = (.42, .48, .40, 1.0)
+        background.inputs["Strength"].default_value = 0.55
     scene.view_settings.view_transform = "AgX"
     scene.render.filepath = "//boatswain-estate-preview.png"
     scene.unit_settings.system = "METRIC"
@@ -273,6 +397,8 @@ def main():
     glb_path = os.path.abspath(args.glb_output)
     os.makedirs(os.path.dirname(blend_path), exist_ok=True)
     os.makedirs(os.path.dirname(glb_path), exist_ok=True)
+    render_path = os.path.abspath(args.render_output)
+    os.makedirs(os.path.dirname(render_path), exist_ok=True)
     build_scene()
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
     bpy.ops.export_scene.gltf(
@@ -282,8 +408,12 @@ def main():
         export_materials="EXPORT",
         export_cameras=True,
         export_lights=True,
+        export_extras=True,
     )
     print("Boatswain Blender master saved:", blend_path)
+    bpy.context.scene.render.filepath = render_path
+    bpy.ops.render.render(write_still=True)
+    print("Boatswain Blender render saved:", render_path)
     print("Boatswain GLB runtime export saved:", glb_path)
 
 
