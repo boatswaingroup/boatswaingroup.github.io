@@ -323,11 +323,13 @@ try:
     assert restore_state.get("ok") and restore_state.get("count") == "1 imported model", "Saved GLB restore failed: " + json.dumps(restore_state)
     assert restore_state["count"] == "1 imported model", "Saved GLB restore did not complete: " + restore_state["status"] + " · " + restore_state["count"]
     driver.execute_script("document.getElementById('exportSceneGlb')?.click()")
-    wait.until(lambda d: any(marker in d.find_element(By.ID, "sceneExportStatus").text for marker in ("Scene GLB exported", "GLB export failed")))
-    export_status = driver.find_element(By.ID, "sceneExportStatus").text
+    wait.until(lambda d: any(marker in d.execute_script("return document.getElementById('sceneExportStatus').textContent") for marker in ("Scene GLB exported", "GLB export failed")))
+    export_status = driver.execute_script("return document.getElementById('sceneExportStatus').textContent")
     assert "Scene GLB exported" in export_status, "Scene export should produce a binary GLB: " + export_status
-    assert "floor-by-floor illustrative assembly" in driver.find_element(By.ID, "buildStageLabel").text
+    assert "floor-by-floor illustrative assembly" in driver.execute_script("return document.getElementById('buildStageLabel').textContent")
 
+    driver.execute_script("document.getElementById('start3dAnimation').click()")
+    wait.until(lambda d: d.find_element(By.ID, "house3d").is_displayed())
     driver.set_window_size(390, 844)
     assert driver.find_element(By.ID, "house3d").is_displayed(), "3D canvas should remain visible on mobile"
     mobile_overflow = driver.execute_script("return document.documentElement.scrollWidth > window.innerWidth + 1")
