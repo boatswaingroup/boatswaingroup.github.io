@@ -1,0 +1,78 @@
+name: Boatswain production availability monitor
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: boatswain-production-monitor
+  cancel-in-progress: true
+
+jobs:
+  public-availability:
+    name: Check public website and Supabase API
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check published website
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://boatswaingroup.github.io/"
+          BODY="$(mktemp)"
+          STATUS="$(curl --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 2 --max-time 25 --output "$BODY" --write-out '%{http_code}' "$URL")"
+          test "$STATUS" = "200"
+          grep -qi '<html' "$BODY"
+          grep -qi 'boatswain' "$BODY"
+          echo "Website returned HTTP $STATUS and an HTML Boatswain page."
+
+      - name: Check Supabase API health and readiness
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="https://vpjqwkmnwdlbbibkzdip.supabase.co/functions/v1/boatswain-api"
+          for ROUTE in health ready; do
+            BODY="$(mktemp)"
+            STATUS="$(curl --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 2 --max-time 25 --output "$BODY" --write-out '%{http_code}' "$BASE/$ROUTE")"
+            if [ "$STATUS" != "200" ]; then
+              echo "API $ROUTE returned HTTP $STATUS"
+              cat "$BODY"
+              exit 1
+            fi
+            jq -e '.ok == true and .database == "connected"' "$BODY" >/dev/null
+            echo "API /$ROUTE is healthy and reports a connected database."
+          done
+
+      - name: Check public estate catalogue contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://vpjqwkmnwdlbbibkzdip.supabase.co/functions/v1/boatswain-api/api/estates"
+          BODY="$(mktemp)"
+          STATUS="$(curl --silent --show-error --location --retry 2 --retry-all-errors --retry-delay 2 --max-time 25 --output "$BODY" --write-out '%{http_code}' "$URL")"
+          if [ "$STATUS" != "200" ]; then
+            echo "Public estate catalogue returned HTTP $STATUS"
+            cat "$BODY"
+            exit 1
+          fi
+          jq -e '.estates | type == "array"' "$BODY" >/dev/null
+          echo "Public estate catalogue returned the expected JSON contract."
+
+      - name: Check Academy catalogue contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://vpjqwkmnwdlbbibkzdip.supabase.co/functions/v1/boatswain-api/api/academy/courses"
+          BODY="$(mktemp)"
+          STATUS="$(curl --silent --show-error --location --retry 2 --retry-all-errors --retry-delay 2 --max-time 25 --output "$BODY" --write-out '%{http_code}' "$URL")"
+          if [ "$STATUS" != "200" ]; then
+            echo "Academy catalogue returned HTTP $STATUS"
+            cat "$BODY"
+            exit 1
+          fi
+          jq -e '.courses | type == "array"' "$BODY" >/dev/null
+          echo "Academy catalogue returned the expected JSON contract."
