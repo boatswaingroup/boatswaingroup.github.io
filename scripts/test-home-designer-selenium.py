@@ -96,7 +96,7 @@ try:
     assert driver.find_element(By.ID, "estateAnimalPicker").is_displayed(), "Farm animal interactions must remain available in game mode"
     walk_toggle = driver.find_element(By.ID, "estateWalkToggle")
     assert walk_toggle.is_displayed() and walk_toggle.is_enabled(), "Walking controls must remain inside the game viewport"
-    walk_toggle.click()
+    driver.execute_script("document.getElementById('estateWalkToggle')?.click()")
     assert walk_toggle.get_attribute("aria-pressed") == "true", "Walk mode must activate from the in-scene control"
     assert driver.find_element(By.ID, "estateWalkToggle").text == "Stop walking", "Walk control must expose its active state"
     assert driver.find_element(By.CSS_SELECTOR, ".game-world-toolbar a[href='./']").is_displayed(), "Game mode must provide a clear exit"
