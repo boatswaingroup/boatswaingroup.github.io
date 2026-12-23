@@ -228,8 +228,10 @@ try {
   await dashboardPage.locator('#passwordResetRequestForm [name="email"]').fill('customer@example.test');
   await dashboardPage.locator('#passwordResetRequestForm button[type="submit"]').click();
   await dashboardPage.waitForFunction(() => document.getElementById('authMessage')?.textContent.includes('If an account exists for that email'));
-  await dashboardPage.goto(origin + '/', { waitUntil: 'domcontentloaded' });
-  await dashboardPage.waitForFunction(() => typeof window.__boatswainEmitRecovery === 'function');
+  // The recovery event is emitted by the page bootstrap; wait for navigation commit
+  // and then for that explicit readiness signal rather than blocking on DOMContentLoaded.
+  await dashboardPage.goto(origin + '/', { waitUntil: 'commit', timeout: 30000 });
+  await dashboardPage.waitForFunction(() => typeof window.__boatswainEmitRecovery === 'function', null, { timeout: 30000 });
   await dashboardPage.evaluate(() => window.__boatswainEmitRecovery());
   await dashboardPage.locator('#passwordResetConfirmForm').waitFor({ state: 'visible' });
   if (!(await dashboardPage.locator('#passwordResetConfirmForm').isVisible())) throw new Error('Supabase recovery event did not open the new-credential form');
