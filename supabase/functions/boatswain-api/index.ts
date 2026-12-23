@@ -937,8 +937,9 @@ Deno.serve(async (req: Request) => {
     const farmMovementMatch=path.match(/^\/api\/staff\/farm\/assets\/([^/]+)\/movements$/);
     if(req.method==="POST"&&farmMovementMatch){
       const assetId=decodeURIComponent(farmMovementMatch[1]),body=await readJson(req);
-      const movementTypes=["OPENING","PURCHASE","SALE","LOSS","ADJUSTMENT","TRANSFER_IN","TRANSFER_OUT"];
       const movementType=String(body?.movementType??"").toUpperCase();
+      if(movementType==="SALE")return fail("Customer livestock sales must go through physical inspection and the wallet-ledger settlement workflow; manual stock movements cannot post customer sales",403,origin);
+      const movementTypes=["OPENING","PURCHASE","LOSS","ADJUSTMENT","TRANSFER_IN","TRANSFER_OUT"];
       const quantity=Number(body?.quantityDelta);
       const unitCostKobo=Number(body?.unitCostKobo);
       const reference=typeof body?.reference==="string"?body.reference.trim():"";
@@ -947,7 +948,7 @@ Deno.serve(async (req: Request) => {
         return fail("Provide a valid movement type, non-zero quantity, non-negative unit cost in kobo and unique reference",400,origin);
       }
       const positive=["OPENING","PURCHASE","TRANSFER_IN"].includes(movementType);
-      const negative=["SALE","LOSS","TRANSFER_OUT"].includes(movementType);
+      const negative=["LOSS","TRANSFER_OUT"].includes(movementType);
       if((positive&&quantity<=0)||(negative&&quantity>=0)){
         return fail("Use a positive quantity for stock received and a negative quantity for stock leaving",400,origin);
       }
