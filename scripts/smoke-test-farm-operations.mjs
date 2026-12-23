@@ -46,7 +46,7 @@ try{
   await page.route('https://boatswain-api.test/**',async route=>{
     const request=route.request(),url=new URL(request.url()),method=request.method(),path=url.pathname;
     let data={},status=200;
-    if(method==='OPTIONS'){status=204;}
+    if(method==='OPTIONS'){await route.fulfill({status:204,headers:{'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'authorization,content-type'}});return;}
     else if(method==='GET'&&path==='/api/me')data={customer:{id:'00000000-0000-4000-8000-000000000099',role:'ADMIN',accountStatus:'ACTIVE',fullName:'Test Farm Administrator'}};
     else if(method==='GET'&&path==='/api/staff/farm/assets')data={assets:[{id:assetId,code:'CATTLE',displayName:'Cattle',unit:'head',balance:{onHandQuantity:'12',weightedAcquisitionCostKobo:'14500000'},latestQuote:{unitPriceKobo:'18000000',sourceName:'Verified Market Test',observedAt:new Date().toISOString(),indicative:false}}]};
     else if(method==='GET'&&path==='/api/staff/farm/orders')data={orders:[{id:'order-1',orderNumber:'PO-TEST-001',supplierName:'Test Livestock Supplier',status:'PARTIALLY_RECEIVED',lines:[{id:orderLineId,assetId,orderedQuantity:8,receivedQuantity:4,unitCostKobo:14500000,description:'Cattle'}]}]};
