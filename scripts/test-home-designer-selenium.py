@@ -76,7 +76,7 @@ try:
     browser_errors = []
     driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": """
       window.addEventListener('error', e => {
-        (window.__browserErrors ||= []).push(e.message || String(e.error));
+        (window.__browserErrors ||= []).push((e.message || String(e.error)) + ' at ' + e.filename + ':' + e.lineno);
       });
       window.addEventListener('unhandledrejection', e => {
         (window.__browserErrors ||= []).push(String(e.reason));
@@ -117,8 +117,8 @@ try:
     start_position = driver.execute_script("return [window.__boatswainAvatar.position.x, window.__boatswainAvatar.position.z]")
     driver.execute_async_script("""
       const done=arguments[0],button=document.querySelector('#walkPad [data-move="w"]');
-      button.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerId:1}));
-      setTimeout(()=>{button.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,cancelable:true,pointerId:1}));done();},350);
+      button.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
+      setTimeout(()=>{button.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,cancelable:true}));done();},350);
     """)
     moved_position = driver.execute_script("return [window.__boatswainAvatar.position.x, window.__boatswainAvatar.position.z]")
     assert moved_position != start_position, "On-screen movement should move the visible 3D avatar"
