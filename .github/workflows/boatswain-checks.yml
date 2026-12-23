@@ -59,6 +59,7 @@ jobs:
           test -s android/www/vendor/three/examples/jsm/exporters/GLTFExporter.js
           node --check assets/estate-experience.js
           node --check assets/farm-market.js
+          node --check assets/farm-operations.js
           node --check assets/livestock-care-planner.js
           node --check assets/academy-portal.js
           node --check assets/workforce-portal.js
