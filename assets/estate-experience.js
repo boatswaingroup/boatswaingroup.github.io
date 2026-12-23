@@ -30,59 +30,48 @@ if (mount) {
   renderer.domElement.setAttribute('aria-label','Interactive 3D estate and farm model. Drag to orbit, pinch or scroll to zoom, right-drag to pan, and use arrow keys when the model is focused.');
   mount.append(renderer.domElement);
 
-  // Optional authored Blender scene. The procedural world remains the
-  // interactive fallback until a reviewed GLB is generated and bundled.
-  const assetControl=document.createElement('div');
-  assetControl.style.cssText='position:absolute;z-index:5;top:58px;left:12px;display:flex;gap:8px;align-items:center;max-width:calc(100% - 24px);';
+  // Blender-authored GLB is the primary environment. Procedural meshes remain
+  // a deliberate fallback only when the authored asset cannot be loaded.
   const assetStatus=document.createElement('span');
-  assetStatus.textContent='3D asset: checking…';
-  assetStatus.style.cssText='background:#102a24e8;color:#fff;padding:7px 10px;border-radius:8px;font:12px/1.3 system-ui;max-width:190px;';
-  const assetButton=document.createElement('button');
-  assetButton.type='button';
-  assetButton.textContent='Load detailed 3D model';
-  assetButton.disabled=true;
-  assetButton.style.cssText='border:1px solid #d5a84b;background:#174b3b;color:#fff;padding:8px 11px;border-radius:8px;font:600 12px system-ui;cursor:pointer;';
-  assetControl.append(assetStatus,assetButton);
+  assetStatus.textContent='Loading Blender-authored estate…';
+  assetStatus.style.cssText='position:absolute;z-index:5;top:58px;left:12px;background:#102a24e8;color:#fff;padding:7px 10px;border-radius:8px;font:12px/1.3 system-ui;max-width:220px;';
   mount.style.position='relative';
-  mount.append(assetControl);
+  mount.append(assetStatus);
+  const authoredLoader=new GLTFLoader();
   let authoredEnvironment=null;
   let authoredEnvironmentActive=false;
-  let previousLayerVisibility=null;
-  const authoredLoader=new GLTFLoader();
   authoredLoader.load('./assets/3d/boatswain-estate.glb',gltf=>{
     authoredEnvironment=gltf.scene;
-    authoredEnvironment.name='Boatswain authored Blender environment';
+    authoredEnvironment.name='Boatswain Blender-authored estate master';
     authoredEnvironment.traverse(object=>{
-      if(object.isMesh){object.castShadow=true;object.receiveShadow=true;}
-    });
-    authoredEnvironment.visible=false;
-    scene.add(authoredEnvironment);
-    assetStatus.textContent='Detailed Blender environment ready';
-    assetButton.disabled=false;
-    assetButton.textContent='Show detailed 3D model';
-    assetButton.addEventListener('click',()=>{
-      authoredEnvironmentActive=!authoredEnvironmentActive;
-      authoredEnvironment.visible=authoredEnvironmentActive;
-      if(authoredEnvironmentActive){
-        previousLayerVisibility=new Map(scene.children.filter(object=>object!==authoredEnvironment&&!(object.isLight||object.isCamera)).map(object=>[object,object.visible]));
-        previousLayerVisibility.forEach((visible,object)=>{object.visible=false;});
-        assetStatus.textContent='Viewing authored 3D environment';
-        assetButton.textContent='Return to interactive world';
-        if(detail)detail.textContent='Blender-authored GLB environment preview. Return to the interactive world to select plots, walk as a visitor and interact with farm animals.';
-      }else{
-        previousLayerVisibility?.forEach((visible,object)=>{object.visible=visible;});
-        previousLayerVisibility=null;
-        assetStatus.textContent='Interactive 3D world active';
-        assetButton.textContent='Show detailed 3D model';
-        if(detail)detail.textContent='Interactive estate and farm world restored.';
+      if(object.isMesh){
+        object.castShadow=true;object.receiveShadow=true;
+        if(object.userData?.animalId && typeof animalTargets!=='undefined')animalTargets.push(object);
       }
     });
+    scene.add(authoredEnvironment);
+    authoredEnvironmentActive=true;
+    // Hide the old procedural environment so it cannot double up with the
+    // authored geometry. Keep the avatar, lights, camera and interaction UI.
+    [ground,road,farmAccessRoad,footpath,streetLights,plotGroup,landscapeGroup,communityGroup,districtGroup,farm]
+      .filter(Boolean).forEach(layer=>{layer.visible=false;});
+    assetStatus.textContent='Blender 3D world loaded';
+    assetStatus.style.border='1px solid #d9b85d';
+    if(detail)detail.textContent='Blender-authored estate and farm environment loaded. Select a plot or approach an animal to interact.';
+    window.__boatswainAuthoredWorld={loaded:true,source:'assets/3d/boatswain-estate.glb',coordinateSystem:'glTF Y-up (exported from Blender XYZ metres)'};
+    // The GLB contains interaction extras; preserve their IDs for raycast systems.
+    const anchors=[];
+    authoredEnvironment.traverse(object=>{
+      const data=object.userData||{};
+      if(data.boatswain_interaction_id)anchors.push({id:data.boatswain_interaction_id,type:data.boatswain_interaction_type,object});
+    });
+    window.__boatswainWorldAnchors=anchors;
   },event=>{
-    if(event.total>0)assetStatus.textContent='Loading detailed 3D model '+Math.round(event.loaded/event.total*100)+'%';
+    if(event.total>0)assetStatus.textContent='Loading Blender world '+Math.round(event.loaded/event.total*100)+'%';
   },error=>{
-    assetStatus.textContent='Procedural 3D world active · GLB not installed';
-    assetButton.hidden=true;
-    console.info('[Boatswain 3D] Optional Blender GLB not present; using interactive procedural scene.',error);
+    assetStatus.textContent='Blender asset unavailable · procedural fallback';
+    console.warn('[Boatswain 3D] Blender GLB failed to load; fallback scene retained.',error);
+    window.__boatswainAuthoredWorld={loaded:false,error:String(error)};
   });
   scene.add(new THREE.HemisphereLight('#f5fff7', '#71836d', 2.1));
   const sun = new THREE.DirectionalLight('#fff2d3', 2.5);
