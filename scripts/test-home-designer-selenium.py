@@ -284,15 +284,17 @@ try:
     library = driver.find_element(By.ID, "assetLibrarySelect")
     library_values = driver.execute_script("return Array.from(document.querySelectorAll('#assetLibrarySelect option')).map(option => option.value)")
     assert "selenium-triangle.glb" in library_values, "Imported GLB should be saved to the local asset library"
-    # Reload to verify IndexedDB persistence, then restore into a clean scene rather than
-    # loading a duplicate into the already-rendering scene.
-    driver.refresh()
-    WebDriverWait(driver, 30).until(lambda d: "selenium-triangle.glb" in d.execute_script("return Array.from(document.querySelectorAll('#assetLibrarySelect option')).map(option => option.value).join('|')"))
-    library = driver.find_element(By.ID, "assetLibrarySelect")
     driver.find_element(By.ID, "environmentPreset").send_keys("night")
     driver.find_element(By.ID, "weatherPreset").send_keys("rain")
     assert "Night" in driver.find_element(By.ID, "environmentStatus").text
     assert "Rain" in driver.find_element(By.ID, "environmentStatus").text
+
+    # Reload to verify IndexedDB persistence, then restore into a clean 3D scene.
+    driver.refresh()
+    WebDriverWait(driver, 30).until(lambda d: "selenium-triangle.glb" in d.execute_script("return Array.from(document.querySelectorAll('#assetLibrarySelect option')).map(option => option.value).join('|')"))
+    driver.find_element(By.ID, "start3dAnimation").click()
+    wait.until(lambda d: d.find_element(By.ID, "walkView").is_displayed())
+    library = driver.find_element(By.ID, "assetLibrarySelect")
     driver.execute_script("arguments[0].value = 'selenium-triangle.glb'; arguments[0].dispatchEvent(new Event('change', { bubbles: true }));", library)
     assert library.get_attribute("value") == "selenium-triangle.glb", "Saved model should be selected before restoration"
     driver.find_element(By.ID, "restoreLibraryAsset").click()
