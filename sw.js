@@ -2,7 +2,7 @@
  * Cache public application pages and static assets only. Never cache API responses,
  * authenticated requests, wallet data, or provider webhooks.
  */
-const CACHE_NAME = "boatswain-shell-v4";
+const CACHE_NAME = "boatswain-shell-v5";
 const APP_SHELL = [
   "./",
   "./index.html",
