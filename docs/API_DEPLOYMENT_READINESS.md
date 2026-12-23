@@ -2,21 +2,21 @@
 
 **Target project:** `Boatswain Group` — `qjhhyspzanbvyayvtsiv` (`eu-west-1`).
 **Production API:** `https://qjhhyspzanbvyayvtsiv.supabase.co/functions/v1/boatswain-api`.
-**Production website:** GitHub Pages from `main` after PR #29 is approved and merged.
+**Production website:** `https://boatswaingroup.github.io/` (GitHub Pages deployment is managed from `main`).
 **Hosting rule:** Render is not part of the target architecture.
 
-## Verified deployment state — 6 December 2026
+## Verified deployment state — 23 December 2026
 
 - Supabase project is `ACTIVE_HEALTHY`.
-- Supabase migrations create the Boatswain application schema, including estate/plot inventory, reservations, customer accounts, financial ledger, design projects/assets, virtual-account and wallet-funding records.
-- RLS is enabled. Anonymous clients can read only published estate/plot catalogue records. Direct anonymous access to `Customer` is denied. Authenticated customer reads are scoped through the private `current_boatswain_customer_id()` mapping function.
+- All 41 recorded Supabase migrations are applied, including estate/plot inventory, reservations, customer accounts, the full-ledger wallet balance, finance review history, farm inventory/trading/care foundations, workforce and Academy.
+- RLS is enabled on all 41 public tables (41/41); none of the public tables are left without RLS. Anonymous clients can read only published estate/plot catalogue records. Direct anonymous access to `Customer` is denied. Authenticated customer reads are scoped through the private `current_boatswain_customer_id()` mapping function.
 - Supabase Auth user creation triggers a server-side customer profile with the default `CUSTOMER` role. Privileged roles must be assigned through trusted administrative operations; never use editable user metadata for roles.
 - The `boatswain-project-assets` Storage bucket is private. Object policies bind each object to the owning design project.
 - After the customer approval and wallet migrations, Supabase security and health advisors report no findings. Performance advisor reports unused-index informational notices on the empty project; indexes are retained for intended query paths until real workload data justifies tuning.
-- Edge Function `boatswain-api` is deployed, currently version 12. Its code is versioned at `supabase/functions/boatswain-api/index.ts`.
+- Edge Function `boatswain-api` is deployed and active (Supabase reports version 2). Its deployed `index.ts` content was compared with `main` and matched exactly at the latest check.
 - The function validates bearer tokens with Supabase Auth before any protected account route. It uses a server-side Supabase secret key; the key is not in the repository or browser.
-- Health and public catalogue endpoints were smoke-tested. Protected account routes reject requests without a valid token. Enquiry submission and database reservation/wallet transaction functions were tested with temporary data; test records were removed or rolled back.
-- The customer website and Home Designer development branch now point to the Supabase API and Supabase Auth. The branch is not merged into `main`.
+- The production availability monitor passed against the active project: `/health`, `/ready`, public estates catalogue and Academy catalogue all returned their expected responses. PostgreSQL CI covers owner bootstrap, customer approval, role enforcement, farm inventory, finance settlement, workforce and Academy migrations. A live customer sign-up/verification journey has not yet been completed.
+- The customer website and Home Designer integration are on `main`; local Three.js modules are vendored, and the Android package includes the 3D runtime assets.
 
 ## Current API routes
 
@@ -67,20 +67,20 @@
 | --- | --- |
 | Supabase project and private Storage bucket | Provisioned |
 | Application schema and RLS | Applied; security and health advisors clean |
-| Supabase Auth customer trigger | Applied; authenticated customer journey still needs a live test |
+| Supabase Auth customer trigger | Applied; isolated PostgreSQL regression tests pass; live customer sign-up and verification still need testing |
 | Auth Site URL and allowed redirect URLs | Must be confirmed for the official production domain |
 | Verified SMTP sender (SPF/DKIM/DMARC) | Not configured/verified |
-| Supabase Edge Function API | Deployed; expand integration and end-to-end coverage |
-| Production customer account | No test customer has been provisioned; first owner administrator still needs bootstrap |
+| Supabase Edge Function API | Active; deployed source matches `main`; health, readiness, estate and Academy public checks pass |
+| Production customer account | No Auth users or Customer profiles exist; first owner bootstrap record is `FAILED` because the corrected invitation has not yet been sent |
 | Customer KYC evidence workflow | Not implemented; accepted document types, private upload, reviewer evidence and retention policy need owner/legal approval |
-| Estate/plot inventory | Awaiting verified company records |
+| Estate/plot inventory | No live estate or plot records yet; awaiting verified company records |
 | Payment provider merchant account and webhook secret | Not selected/configured |
 | Virtual-account issuance and provider webhook | Not implemented; no real account number is shown |
-| Wallet funding settlement | Database idempotent settlement function is ready; provider verification adapter is not |
-| Full-ledger wallet balance | Migration `20261221120000_boatswain_full_ledger_wallet_balance.sql` is committed on the upgrade branch; it must be applied and verified in Supabase before deploying the matching Edge Function |
+| Wallet funding settlement | Database idempotent settlement function is ready; provider verification adapter is not; no virtual accounts or funding records exist |
+| Full-ledger wallet balance | Migration applied; deployed Edge Function source matches `main`; live customer balance acceptance test remains outstanding |
 | Printable wallet transaction records | Customer dashboard generates a clearly labelled printable ledger record; this is not a bank receipt or tax invoice |
-| Finance funding review workflow | New append-only finance review migration and scoped API/dashboard are committed on the upgrade branch; apply migration and test Finance-role access before deployment |
-| Production monitoring, backup and restore drill | Outstanding |
+| Finance funding review workflow | Append-only migration applied; scoped API and dashboard source are on `main`; live Finance-role acceptance test remains outstanding |
+| Production monitoring | Corrected public availability monitor passes; backup/restore rehearsal and alert ownership remain outstanding |
 | Official support, privacy and customer contracts | Require business approval |
 
 ## Security requirements
