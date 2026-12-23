@@ -153,8 +153,9 @@ try {
   await dashboardPage.addInitScript(() => {
     const originalQuerySelector = Document.prototype.querySelector;
     Document.prototype.querySelector = function (selector) {
-      if (selector === 'meta[name="boatswain-api-url"]') return { content: 'https://boatswain-api.test' };
-      return originalQuerySelector.call(this, selector);
+      const element = originalQuerySelector.call(this, selector);
+      if (selector === 'meta[name="boatswain-api-url"]' && element) element.content = 'https://boatswain-api.test';
+      return element;
     };
   });
   await dashboardPage.route('https://esm.sh/@supabase/supabase-js@2.49.1*', route => route.fulfill({
