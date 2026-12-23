@@ -36,6 +36,7 @@ assert.ok(farmOperationsPage.includes('id="adminWorkspace"') && farmOperationsPa
 assert.ok(farmOperationsScript.includes("role!=='ADMIN'") && farmOperationsScript.includes('/api/staff/farm/assets/'), 'Farm Operations must enforce administrator-only UI access and use protected inventory APIs');
 assert.ok(farmOperationsScript.includes('/api/staff/farm/orders') && farmOperationsScript.includes('/api/staff/farm/order-lines/'), 'Farm Operations must create supplier orders and record verified receipts');
 assert.ok(farmOperationsScript.includes('/api/staff/farm/sale-requests/') && farmOperationsScript.includes('/api/staff/farm/care-plans'), 'Farm Operations must support resale inspection and itemized care plans');
+assert.ok(!farmOperationsPage.includes('<option>SALE</option>') && financeApi.includes('Customer livestock sales must go through physical inspection and the wallet-ledger settlement workflow'), 'Manual stock movements must not bypass customer resale inspection and wallet settlement');
 const academyScript = await fs.readFile(new URL('../assets/academy-portal.js', import.meta.url), 'utf8');
 const constructionPage = await fs.readFile(new URL('../construction-studio.html', import.meta.url), 'utf8');
 const constructionScript = await fs.readFile(new URL('../assets/construction-studio.js', import.meta.url), 'utf8');
