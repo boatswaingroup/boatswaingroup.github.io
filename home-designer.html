@@ -288,15 +288,26 @@ if(canvas){
  let assetLibraryRefreshRevision=0;
  async function refreshAssetLibrary(){const revision=++assetLibraryRefreshRevision;try{const db=await assetDbPromise;const names=await new Promise((resolve,reject)=>{const tx=db.transaction('assets','readonly'),req=tx.objectStore('assets').getAllKeys();req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});if(revision!==assetLibraryRefreshRevision)return;const select=document.getElementById('assetLibrarySelect');select.replaceChildren(new Option(names.length?'Choose a saved model':'No saved assets yet',''));names.forEach(name=>select.add(new Option(name,name)))}catch(e){if(revision===assetLibraryRefreshRevision)window.__boatswainAssetLibraryStatus={ok:false,error:e?.message||'Local asset library could not be read'};}}
 async function addImportedModel(file,cloudAssetId=null,persistToLibrary=true){
-  if(!file)return;const status=document.getElementById('animationStatus');status.textContent='Loading 3D model · '+file.name;
-  if(persistToLibrary)await saveAssetToLibrary(file);const reader=new FileReader();reader.onload=()=>{const loader=new GLTFLoader();loader.parse(reader.result,'',gltf=>{
-   const root=gltf.scene||gltf.scenes?.[0];if(!root){status.textContent='Model import failed · No scene found';return}
+  if(!file)return null;
+  const status=document.getElementById('animationStatus');
+  status.textContent='Loading 3D model · '+file.name;
+  try{
+   if(persistToLibrary)await saveAssetToLibrary(file);
+   const buffer=await file.arrayBuffer();
+   const loader=new GLTFLoader();
+   const gltf=await new Promise((resolve,reject)=>loader.parse(buffer,'',resolve,reject));
+   const root=gltf.scene||gltf.scenes?.[0];
+   if(!root)throw new Error('No scene found in the selected GLB');
    const box=new THREE.Box3().setFromObject(root),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3()),maxDim=Math.max(size.x,size.y,size.z)||1,fitScale=4/maxDim;
    root.position.sub(center.multiplyScalar(fitScale));root.scale.multiplyScalar(fitScale);root.position.y+=size.y*fitScale/2;
-   root.userData.assetName=file.name;root.userData.assetFile=file;root.userData.cloudAssetId=cloudAssetId;root.userData.fitScale=fitScale;root.userData.buildFloorIndex=3;assetGroup.add(root);importedAssets.push(root);selectAsset(importedAssets.length-1);
+   root.userData.assetName=file.name;root.userData.assetFile=file;root.userData.cloudAssetId=cloudAssetId;root.userData.fitScale=fitScale;root.userData.buildFloorIndex=3;
+   assetGroup.add(root);importedAssets.push(root);selectAsset(importedAssets.length-1);
    status.textContent='3D model imported · '+file.name+' · adjust its position, scale and rotation below';
-  },error=>{status.textContent='Model import failed · '+(error?.message||'Check that the GLTF is self-contained')});};
-  reader.onerror=()=>{status.textContent='Model import failed · Could not read the selected file'};reader.readAsArrayBuffer(file);
+   return root;
+  }catch(error){
+   status.textContent='Model import failed · '+(error?.message||'Check that the GLTF is self-contained');
+   return null;
+  }
  }
  document.getElementById('modelFileInput').addEventListener('change',e=>addImportedModel(e.target.files?.[0]));
  document.getElementById('assetSelect').addEventListener('change',e=>selectAsset(e.target.value===''?-1:Number(e.target.value)));
@@ -336,7 +347,7 @@ async function addImportedModel(file,cloudAssetId=null,persistToLibrary=true){
  document.getElementById('addCameraKeyframeBtn').addEventListener('click',addCameraKeyframe);
  document.getElementById('clearCameraKeyframesBtn').addEventListener('click',clearCameraPath);
  document.getElementById('environmentPreset').addEventListener('change',setEnvironment);document.getElementById('weatherPreset').addEventListener('change',setEnvironment);setEnvironment();refreshAssetLibrary();
- document.getElementById('restoreLibraryAsset').addEventListener('click',async()=>{const name=document.getElementById('assetLibrarySelect').value;if(!name)return;try{const db=await assetDbPromise,record=await new Promise((resolve,reject)=>{const tx=db.transaction('assets','readonly'),req=tx.objectStore('assets').get(name);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});if(record?.blob)addImportedModel(new File([record.blob],record.name,{type:record.type||'model/gltf-binary'}),null,false)}catch(e){document.getElementById('animationStatus').textContent='Could not restore saved model from this browser'}});
+ document.getElementById('restoreLibraryAsset').addEventListener('click',async()=>{const name=document.getElementById('assetLibrarySelect').value;if(!name)return;try{const db=await assetDbPromise,record=await new Promise((resolve,reject)=>{const tx=db.transaction('assets','readonly'),req=tx.objectStore('assets').get(name);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});if(!record?.blob)throw new Error('Saved model data is missing from this browser');const restored=await addImportedModel(new File([record.blob],record.name,{type:record.type||'model/gltf-binary'}),null,false);if(!restored)throw new Error(document.getElementById('animationStatus').textContent)}catch(e){document.getElementById('animationStatus').textContent='Could not restore saved model · '+(e?.message||'Browser storage unavailable')}});
  document.getElementById('exportSceneGlb').addEventListener('click',()=>{const status=document.getElementById('sceneExportStatus');try{const exportRoot=new THREE.Group();exportRoot.name='Boatswain Home Designer Scene';exportRoot.add(house.clone(true));exportRoot.add(assetGroup.clone(true));exportRoot.updateMatrixWorld(true);const exporter=new GLTFExporter();exporter.parse(exportRoot,result=>{try{if(!(result instanceof ArrayBuffer))throw new Error('Exporter did not return a binary GLB');const blob=new Blob([result],{type:'model/gltf-binary'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='boatswain-home-scene.glb';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);status.textContent='Scene GLB exported'}catch(error){status.textContent='GLB export failed · '+(error?.message||String(error))}},error=>{status.textContent='GLB export failed · '+(error?.message||String(error))},{binary:true,onlyVisible:true})}catch(error){status.textContent='GLB export failed · '+(error?.message||String(error))}});
  function weatherGeometryPositions(){return rainGeometry.attributes.position.array}
  function frame(){const r=canvas.getBoundingClientRect(),w=Math.max(320,r.width),h=Math.max(300,r.height||Math.min(760,w*.66));if(canvas.width!==Math.round(w*pixelRatio)||canvas.height!==Math.round(h*pixelRatio)){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
