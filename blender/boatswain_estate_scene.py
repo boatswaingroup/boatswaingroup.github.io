@@ -147,6 +147,9 @@ def create_demo_livestock():
         if parent:
             obj.parent=parent
             obj.matrix_parent_inverse.identity()
+            for key in ("animalId", "animalType", "animalName", "boatswain_interaction_type"):
+                if key in parent:
+                    obj[key] = parent[key]
         return obj
 
     def animal_root(name, animal_id, kind, loc):
