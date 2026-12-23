@@ -1,0 +1,47 @@
+name: Boatswain offline app shell checks
+
+on:
+  pull_request:
+    paths:
+      - "sw.js"
+      - "scripts/test-offline-shell.mjs"
+      - "index.html"
+      - "farm-world.html"
+      - "home-designer.html"
+      - "construction-studio.html"
+      - "academy.html"
+      - "workforce.html"
+      - "property-income.html"
+      - "assets/**"
+      - "architectural-model.js"
+      - "vendor/**"
+  push:
+    branches: [main]
+    paths:
+      - "sw.js"
+      - "scripts/test-offline-shell.mjs"
+      - "index.html"
+      - "farm-world.html"
+      - "home-designer.html"
+      - "construction-studio.html"
+      - "academy.html"
+      - "workforce.html"
+      - "property-income.html"
+      - "assets/**"
+      - "architectural-model.js"
+      - "vendor/**"
+
+permissions:
+  contents: read
+
+jobs:
+  verify-public-app-shell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify offline routes and cache safety
+        run: node scripts/test-offline-shell.mjs
