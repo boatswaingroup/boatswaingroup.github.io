@@ -310,6 +310,32 @@ if (mount) {
   }
   const shoes=new THREE.Mesh(new THREE.BoxGeometry(.48,.12,.34),new THREE.MeshStandardMaterial({color:'#302d29'}));shoes.position.set(0,.08,.04);avatar.add(shoes);
   avatar.position.set(2,0,18);scene.add(avatar);
+  // Optional MakeHuman character export (FBX -> Blender -> GLB). Keep the
+  // avatar root so existing walking, collision and spawn-point code controls it.
+  let makeHumanMixer=null;
+  const makeHumanClock=new THREE.Clock();
+  authoredLoader.load('./assets/3d/characters/runtime/visitor.glb',gltf=>{
+    const model=gltf.scene;
+    const box=new THREE.Box3().setFromObject(model);
+    const size=box.getSize(new THREE.Vector3());
+    const height=Math.max(size.y,.01);
+    model.scale.setScalar(1.82/height);
+    const normalizedBox=new THREE.Box3().setFromObject(model);
+    model.position.y-=normalizedBox.min.y;
+    avatar.children.forEach(child=>{child.visible=false;});
+    model.traverse(object=>{if(object.isMesh){object.castShadow=true;object.receiveShadow=true;}});
+    avatar.add(model);
+    if(gltf.animations.length){
+      makeHumanMixer=new THREE.AnimationMixer(model);
+      const idle=gltf.animations.find(clip=>/idle|stand/i.test(clip.name))||gltf.animations[0];
+      makeHumanMixer.clipAction(idle).play();
+    }
+    window.__boatswainMakeHumanCharacter={loaded:true,height:1.82,clips:gltf.animations.map(clip=>clip.name)};
+    if(detail)detail.textContent='MakeHuman character loaded and fitted to the game avatar. Walking controls remain active.';
+  },undefined,error=>{
+    window.__boatswainMakeHumanCharacter={loaded:false,error:String(error)};
+    console.info('[Boatswain 3D] No visitor.glb MakeHuman export found; built-in avatar retained.',error);
+  });
   const avatarRoles={resident:{shirt:'#315c48',trousers:'#34424a'},builder:{shirt:'#d49a38',trousers:'#4c5154'},farmer:{shirt:'#567d3e',trousers:'#6a4933'}};
   function setAvatarRole(role){const style=avatarRoles[role]||avatarRoles.resident;shirtMat.color.set(style.shirt);trouserMat.color.set(style.trousers);builderHelmet.visible=role==='builder';farmerHat.visible=role==='farmer';}
   function setAvatarSkin(tone){const tones={warm:'#a96f4e',deep:'#70432f',light:'#d7a47d',golden:'#bd875e'};skinMat.color.set(tones[tone]||tones.warm);}
