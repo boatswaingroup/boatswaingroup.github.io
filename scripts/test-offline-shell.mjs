@@ -34,4 +34,14 @@ assert.match(worker, /request\.headers\.has\(["']authorization["']\)/, 'authenti
 assert.match(worker, /caches\.match\(request\)/, 'navigation must fall back to its cached page');
 assert.match(worker, /boatswain-shell-v4/, 'the app shell cache version must be incremented');
 
-console.log(`[offline-shell] PASS: ${shell.length} public app-shell entries exist; API and authenticated requests remain network-only.`);
+const estateModule = await readFile(path.join(root, 'assets/estate-experience.js'), 'utf8');
+const gltfLoader = await readFile(path.join(root, 'vendor/three/examples/jsm/loaders/GLTFLoader.js'), 'utf8');
+const geometryUtils = await readFile(path.join(root, 'vendor/three/examples/jsm/utils/BufferGeometryUtils.js'), 'utf8');
+assert.match(estateModule, /\.\.\/vendor\/three\/three\.module\.min\.js/, 'estate scene must load the local Three.js runtime');
+assert.match(estateModule, /\.\.\/vendor\/three\/examples\/jsm\/loaders\/GLTFLoader\.js/, 'estate scene must load the local GLTF loader');
+assert.doesNotMatch(estateModule, /cdn\.jsdelivr\.net\/npm\/three/, 'estate scene must not depend on the third-party Three.js CDN');
+assert.match(gltfLoader, /from '\.\.\/\.\.\/\.\.\/three\.module\.min\.js';/, 'GLTF loader must resolve the local Three.js runtime');
+assert.match(geometryUtils, /from '\.\.\/\.\.\/\.\.\/three\.module\.min\.js';/, 'geometry utilities must resolve the local Three.js runtime');
+assert.doesNotMatch(gltfLoader + geometryUtils, /from ['"]three['"]/, 'vendored Three.js helpers must not contain unresolved bare imports');
+
+console.log(`[offline-shell] PASS: ${shell.length} public app-shell entries and the local Three.js import graph exist; API and authenticated requests remain network-only.`);
