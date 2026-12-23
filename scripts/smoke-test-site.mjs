@@ -44,14 +44,14 @@ try {
       return originalQuerySelector.call(this, selector);
     };
   });
-  await page.goto(origin + '/');
+  await page.goto(origin + '/', { waitUntil: 'domcontentloaded' });
   await page.waitForLoadState('domcontentloaded');
   if (!(await page.locator('#estate-experience').count())) throw new Error('Interactive estate experience landing section is missing');
   if (!(await page.locator('#estate3dCanvas').count())) throw new Error('3D estate scene mount is missing');
   await page.waitForFunction(() => {
     const mount = document.querySelector('#estate3dCanvas');
     return !!mount && (!!mount.querySelector('canvas') || mount.textContent.includes('The 3D experience could not start'));
-  }, { timeout: 15000 });
+  }, null, { timeout: 15000 });
   const estateRenderState = await page.locator('#estate3dCanvas').evaluate(el => ({
     canvas: !!el.querySelector('canvas'),
     text: el.textContent || ''
@@ -202,7 +202,7 @@ try {
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payload) });
   });
-  await dashboardPage.goto(origin + '/');
+  await dashboardPage.goto(origin + '/', { waitUntil: 'domcontentloaded' });
   await dashboardPage.locator('[data-modal="account"]').first().click();
   if (!(await dashboardPage.locator('#accountAuth').isVisible())) throw new Error('Configured API should expose secure customer login');
   await dashboardPage.locator('#loginForm [name="email"]').fill('customer@example.test');
@@ -220,7 +220,7 @@ try {
   await dashboardPage.locator('#passwordResetRequestForm [name="email"]').fill('customer@example.test');
   await dashboardPage.locator('#passwordResetRequestForm button[type="submit"]').click();
   await dashboardPage.waitForFunction(() => document.getElementById('authMessage')?.textContent.includes('If an account exists for that email'));
-  await dashboardPage.goto(origin + '/');
+  await dashboardPage.goto(origin + '/', { waitUntil: 'domcontentloaded' });
   await dashboardPage.waitForFunction(() => typeof window.__boatswainEmitRecovery === 'function');
   await dashboardPage.evaluate(() => window.__boatswainEmitRecovery());
   await dashboardPage.locator('#passwordResetConfirmForm').waitFor({ state: 'visible' });
@@ -232,7 +232,7 @@ try {
   if (!(await dashboardPage.locator('#loginForm').isVisible())) throw new Error('Successful reset did not return the customer to sign-in');
   await dashboardPage.close();
   const designerPage = await browser.newPage();
-  await designerPage.goto(origin + '/home-designer.html');
+  await designerPage.goto(origin + '/home-designer.html', { waitUntil: 'domcontentloaded' });
   if (!(await designerPage.locator('#plan').count())) throw new Error('Home Designer 2D plan canvas is missing');
   await designerPage.locator('#plan').click({ position: { x: 140, y: 140 } });
   await designerPage.locator('#plan').click({ position: { x: 252, y: 140 } });
@@ -289,7 +289,7 @@ try {
   await designerPage.locator('#walkModeBtn').click();
   await designerPage.close();
   const farmPage = await browser.newPage();
-  await farmPage.goto(origin + '/farm-world.html');
+  await farmPage.goto(origin + '/farm-world.html', { waitUntil: 'domcontentloaded' });
   if (!(await farmPage.locator('#livestock-care-planner').count())) throw new Error('Four-month livestock care planner is missing');
   await farmPage.locator('#careLabour').fill('5000');
   await farmPage.locator('#careMaintenance').fill('2000');
@@ -304,7 +304,7 @@ try {
   if (!(await farmPage.locator('#careSaveStatus').innerText()).includes('restored')) throw new Error('Livestock care planning draft did not restore from local storage');
   await farmPage.close();
   const constructionPage = await browser.newPage();
-  await constructionPage.goto(origin + '/construction-studio.html');
+  await constructionPage.goto(origin + '/construction-studio.html', { waitUntil: 'domcontentloaded' });
   const firstBoqRow = constructionPage.locator('#boqRows tr').first();
   await firstBoqRow.locator('input').nth(2).fill('10');
   await firstBoqRow.locator('input').nth(3).fill('1000');
@@ -314,7 +314,7 @@ try {
   if (!(await constructionPage.locator('#saveStatus').innerText()).includes('restored')) throw new Error('Construction Studio draft did not restore');
   await constructionPage.close();
   const incomePage = await browser.newPage();
-  await incomePage.goto(origin + '/property-income.html');
+  await incomePage.goto(origin + '/property-income.html', { waitUntil: 'domcontentloaded' });
   await incomePage.locator('#nightlyRate').fill('10000');
   await incomePage.locator('#occupancy').fill('50');
   await incomePage.locator('#platformFee').fill('10');
@@ -329,12 +329,12 @@ try {
   if (!(await incomePage.locator('#futureValue').innerText()).includes('220,000')) throw new Error('Retirement contribution calculation is incorrect');
   await incomePage.close();
   const academyPage = await browser.newPage();
-  await academyPage.goto(origin + '/academy.html');
+  await academyPage.goto(origin + '/academy.html', { waitUntil: 'domcontentloaded' });
   if (!(await academyPage.locator('#courseCatalog').count())) throw new Error('Academy course catalogue is missing');
   if (!(await academyPage.locator('#courseForm').count())) throw new Error('Academy instructor course editor is missing');
   await academyPage.close();
   const workforcePage = await browser.newPage();
-  await workforcePage.goto(origin + '/workforce.html');
+  await workforcePage.goto(origin + '/workforce.html', { waitUntil: 'domcontentloaded' });
   if (!(await workforcePage.locator('#workerForm').count())) throw new Error('Workforce directory form is missing');
   if (!(await workforcePage.locator('#timesheets').count())) throw new Error('Workforce timesheet review queue is missing');
   await workforcePage.close();
