@@ -277,12 +277,12 @@ try:
 
     # Exercise local reusable asset storage, lighting/weather presets and GLB scene export.
     try:
-        wait.until(lambda d: any("selenium-triangle.glb" in option.text for option in d.find_elements(By.CSS_SELECTOR, "#assetLibrarySelect option")))
+        wait.until(lambda d: "selenium-triangle.glb" in d.execute_script("return Array.from(document.querySelectorAll('#assetLibrarySelect option')).map(option => option.value).join('|')"))
     except Exception as error:
-        storage_status = driver.execute_script("return window.__boatswainAssetLibraryStatus || null")
-        raise AssertionError("Imported GLB was not saved to IndexedDB; status: " + json.dumps(storage_status)) from error
-    library = driver.find_element(By.ID, "assetLibrarySelect")
-    assert "selenium-triangle.glb" in library.text, "Imported GLB should be saved to the local asset library"
+        storage_status = driver.execute_script("return {status: window.__boatswainAssetLibraryStatus || null, values: Array.from(document.querySelectorAll('#assetLibrarySelect option')).map(option => option.value)}")
+        raise AssertionError("Imported GLB was not visible in the local asset picker: " + json.dumps(storage_status)) from error
+    library_values = driver.execute_script("return Array.from(document.querySelectorAll('#assetLibrarySelect option')).map(option => option.value)")
+    assert "selenium-triangle.glb" in library_values, "Imported GLB should be saved to the local asset library"
     driver.find_element(By.ID, "environmentPreset").send_keys("night")
     driver.find_element(By.ID, "weatherPreset").send_keys("rain")
     assert "Night" in driver.find_element(By.ID, "environmentStatus").text
