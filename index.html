@@ -1014,4 +1014,18 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   });
 }
 </script>
+
+<div class="game-orientation-gate" id="gameOrientationGate" role="dialog" aria-modal="true" aria-labelledby="gameOrientationTitle">
+  <div class="game-orientation-card"><div class="game-orientation-icon" aria-hidden="true">📱 ↻</div><div class="eyebrow">BOATSWAIN GAME WORLD</div><h2 id="gameOrientationTitle">Turn your phone sideways</h2><p>The 3D estate is designed for landscape play. Rotate your phone to landscape to explore, walk around the estate, build and visit the farm.</p><button type="button" id="gameOrientationContinue">I’ve turned my phone</button><a href="./">Return to Boatswain app</a><p id="gameOrientationStatus" aria-live="polite">Rotate your device to landscape. The game will unlock when the screen turns.</p></div>
+</div>
+<style>
+.game-orientation-gate{display:none;position:fixed;inset:0;z-index:100000;background:radial-gradient(ellipse at 50% 0%,#24533e,#071b14 78%);color:#fff;align-items:center;justify-content:center;padding:24px;text-align:center}
+.game-orientation-gate.is-required{display:flex}
+.game-orientation-card{width:min(100%,430px);padding:28px 24px;border:1px solid #d9b85d66;border-radius:22px;background:#0d2b20;box-shadow:0 24px 90px #0008}
+.game-orientation-icon{font-size:42px;margin-bottom:12px}.game-orientation-card .eyebrow{color:#e3c36b;font-size:11px;letter-spacing:.16em}.game-orientation-card h2{font-size:clamp(26px,7vw,38px);line-height:1.08;margin:12px 0}.game-orientation-card p{color:#d5e2d8;line-height:1.6}.game-orientation-card button{display:block;width:100%;margin:20px 0 14px;padding:14px;border:0;border-radius:12px;background:#d9b85d;color:#10261c;font-weight:800}.game-orientation-card a{color:#f0d88d}
+body.game-mode:not(.game-ready)>.topbar,body.game-mode:not(.game-ready)>header,body.game-mode:not(.game-ready)>main{visibility:hidden}
+</style>
+<script>
+(()=>{const params=new URLSearchParams(location.search);if(params.get('mode')!=='game')return;document.body.classList.add('game-mode');const gate=document.getElementById('gameOrientationGate');const status=document.getElementById('gameOrientationStatus');const isPhone=()=>Math.min(window.innerWidth,window.innerHeight)<=900;const isLandscape=()=>window.innerWidth>window.innerHeight;const update=()=>{const required=isPhone()&&!isLandscape();gate?.classList.toggle('is-required',required);document.body.classList.toggle('game-ready',!required);if(status)status.textContent=required?'Rotate your device to landscape. The game will unlock when the screen turns.':'Landscape mode ready. Welcome to the estate.';};document.getElementById('gameOrientationContinue')?.addEventListener('click',async()=>{try{await screen.orientation?.lock?.('landscape');}catch(e){if(status)status.textContent='Please rotate your phone manually; this browser does not allow automatic orientation locking.';}update();});window.addEventListener('orientationchange',update);window.addEventListener('resize',update);document.querySelectorAll('[data-game-district]').forEach(a=>a.addEventListener('click',()=>{const select=document.getElementById('estateDistrictSelect');if(select){select.value=a.dataset.gameDistrict;document.getElementById('estateExploreDistrict')?.click();}}));update();if(isPhone()&&!isLandscape()){try{screen.orientation?.lock?.('landscape').catch(()=>{});}catch(e){}}})();
+</script>
 </body></html>
