@@ -143,7 +143,7 @@ const required = [
   'updateUser({password})',
   'supabase-publishable-key',
   'boatswain-api-url',
-  'vpjqwkmnwdlbbibkzdip.supabase.co/functions/v1/boatswain-api',
+  'qjhhyspzanbvyayvtsiv.supabase.co/functions/v1/boatswain-api',
   'one-time',
   'Buyer due diligence',
   'does not publish a verified deposit amount',
