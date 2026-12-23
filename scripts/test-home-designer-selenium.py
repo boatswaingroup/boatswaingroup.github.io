@@ -89,7 +89,8 @@ try:
     wait.until(lambda d: d.find_element(By.ID, "gameOrientationGate").is_displayed())
     assert "Turn your phone sideways" in driver.find_element(By.ID, "gameOrientationTitle").text, "Portrait users must receive a clear landscape instruction"
     driver.set_window_size(1024, 768)
-    wait.until(lambda d: not d.find_element(By.ID, "gameOrientationGate").is_displayed())
+    wait.until(lambda d: d.execute_script("return document.body.classList.contains('game-ready')"))
+    wait.until(lambda d: d.find_element(By.ID, "estate3dCanvas").is_displayed() and d.find_element(By.CSS_SELECTOR, "#estate3dCanvas canvas").is_displayed())
     assert driver.find_element(By.ID, "estate3dCanvas").is_displayed(), "Game World must reveal the 3D scene in landscape"
     assert driver.find_element(By.CSS_SELECTOR, ".game-world-toolbar a[href='./home-designer.html']").is_displayed(), "Game HUD should link into home building"
     assert driver.find_element(By.ID, "estateAnimalPicker").is_displayed(), "Farm animal interactions must remain available in game mode"
