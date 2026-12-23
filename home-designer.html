@@ -347,7 +347,32 @@ async function addImportedModel(file,cloudAssetId=null,persistToLibrary=true){
  document.getElementById('addCameraKeyframeBtn').addEventListener('click',addCameraKeyframe);
  document.getElementById('clearCameraKeyframesBtn').addEventListener('click',clearCameraPath);
  document.getElementById('environmentPreset').addEventListener('change',setEnvironment);document.getElementById('weatherPreset').addEventListener('change',setEnvironment);setEnvironment();refreshAssetLibrary();
- document.getElementById('restoreLibraryAsset').addEventListener('click',async()=>{const name=document.getElementById('assetLibrarySelect').value;if(!name)return;const status=document.getElementById('animationStatus');status.textContent='Restoring saved model · '+name;try{const db=await assetDbPromise,record=await new Promise((resolve,reject)=>{const tx=db.transaction('assets','readonly'),req=tx.objectStore('assets').get(name);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});if(!record?.blob)throw new Error('Saved model data is missing from this browser');const restored=await addImportedModel(new File([record.blob],record.name,{type:record.type||'model/gltf-binary'}),null,false);if(!restored)throw new Error(status.textContent)}catch(e){status.textContent='Could not restore saved model · '+(e?.message||'Browser storage unavailable')}});
+ async function restoreSavedAsset(){
+  const name=document.getElementById('assetLibrarySelect').value;
+  if(!name)return null;
+  const status=document.getElementById('animationStatus');
+  status.textContent='Restoring saved model · '+name+' · opening browser storage';
+  try{
+    const db=await assetDbPromise;
+    status.textContent='Restoring saved model · '+name+' · reading saved file';
+    const record=await new Promise((resolve,reject)=>{
+      const tx=db.transaction('assets','readonly'),req=tx.objectStore('assets').get(name);
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>reject(req.error);
+      tx.onabort=()=>reject(tx.error||new Error('Saved asset read transaction aborted'));
+    });
+    if(!record?.blob)throw new Error('Saved model data is missing from this browser');
+    status.textContent='Restoring saved model · '+name+' · parsing GLB';
+    const restored=await addImportedModel(new File([record.blob],record.name,{type:record.type||'model/gltf-binary'}),null,false);
+    if(!restored)throw new Error(status.textContent);
+    return restored;
+  }catch(error){
+    status.textContent='Could not restore saved model · '+(error?.message||'Browser storage unavailable');
+    return null;
+  }
+}
+window.__boatswainRestoreSavedAsset=restoreSavedAsset;
+document.getElementById('restoreLibraryAsset').addEventListener('click',()=>{restoreSavedAsset();});
  document.getElementById('exportSceneGlb').addEventListener('click',()=>{const status=document.getElementById('sceneExportStatus');try{const exportRoot=new THREE.Group();exportRoot.name='Boatswain Home Designer Scene';exportRoot.add(house.clone(true));exportRoot.add(assetGroup.clone(true));exportRoot.updateMatrixWorld(true);const exporter=new GLTFExporter();exporter.parse(exportRoot,result=>{try{if(!(result instanceof ArrayBuffer))throw new Error('Exporter did not return a binary GLB');const blob=new Blob([result],{type:'model/gltf-binary'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='boatswain-home-scene.glb';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);status.textContent='Scene GLB exported'}catch(error){status.textContent='GLB export failed · '+(error?.message||String(error))}},error=>{status.textContent='GLB export failed · '+(error?.message||String(error))},{binary:true,onlyVisible:true})}catch(error){status.textContent='GLB export failed · '+(error?.message||String(error))}});
  function weatherGeometryPositions(){return rainGeometry.attributes.position.array}
  function frame(){const r=canvas.getBoundingClientRect(),w=Math.max(320,r.width),h=Math.max(300,r.height||Math.min(760,w*.66));if(canvas.width!==Math.round(w*pixelRatio)||canvas.height!==Math.round(h*pixelRatio)){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
