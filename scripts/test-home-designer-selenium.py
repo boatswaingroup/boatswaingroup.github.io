@@ -322,7 +322,7 @@ try:
         raise AssertionError("Saved GLB restore stalled: " + json.dumps(restore_state)) from error
     assert restore_state.get("ok") and restore_state.get("count") == "1 imported model", "Saved GLB restore failed: " + json.dumps(restore_state)
     assert restore_state["count"] == "1 imported model", "Saved GLB restore did not complete: " + restore_state["status"] + " · " + restore_state["count"]
-    driver.find_element(By.ID, "exportSceneGlb").click()
+    driver.execute_script("document.getElementById('exportSceneGlb')?.click()")
     wait.until(lambda d: any(marker in d.find_element(By.ID, "sceneExportStatus").text for marker in ("Scene GLB exported", "GLB export failed")))
     export_status = driver.find_element(By.ID, "sceneExportStatus").text
     assert "Scene GLB exported" in export_status, "Scene export should produce a binary GLB: " + export_status
