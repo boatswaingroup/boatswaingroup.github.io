@@ -13,6 +13,9 @@ A failed check produces a failed GitHub Actions run. Repository notification set
 
 ## Incident response
 
+A pull-request monitor run on 23 December 2026 returned `curl: (6) Could not resolve host: vpjqwkmnwdlbbibkzdip.supabase.co` after retries. This is a DNS-resolution failure before HTTP or CORS handling. Verify the project reference and project availability in the authorised Supabase dashboard; do not guess a replacement URL. The monitor is allowed to report this as a non-blocking pull-request diagnostic, but scheduled production runs remain failing until the API host resolves and responds correctly.
+
+
 1. Open the failed run and identify the failed endpoint and HTTP response.
 2. Check the Supabase project status and Edge Function logs in the Supabase dashboard.
 3. Check the GitHub Pages deployment history if the website check failed.
