@@ -75,8 +75,11 @@ try {
   if ((await page.locator('#marketCash').innerText()).includes('10,000.00')) throw new Error('A simulated paper wallet must not be shown');
   if (!(await page.locator('#marketHoldings').innerText()).includes('Sign in')) throw new Error('Customer livestock holdings must require authentication');
   if (await page.locator('.property').count() !== 6) throw new Error('Expected six property cards');
+  await page.locator('#search').click();
   await page.locator('#search').fill('Omi Adio');
+  await page.locator('#search').press('End');
   await page.locator('#search').dispatchEvent('input');
+  await page.locator('#search').dispatchEvent('change');
   try {
     await page.waitForFunction(() => document.getElementById('results')?.textContent === 'Showing 1 illustrative listing');
   } catch (error) {
