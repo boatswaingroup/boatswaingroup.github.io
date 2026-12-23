@@ -33,7 +33,7 @@ assert.match(worker, /url\.pathname\.includes\(["']\/api\/["']\)/, 'API routes m
 assert.match(worker, /url\.pathname\.includes\(["']\/functions\/v1\/["']\)/, 'Supabase function routes must bypass the cache');
 assert.match(worker, /request\.headers\.has\(["']authorization["']\)/, 'authenticated requests must bypass the cache');
 assert.match(worker, /caches\.match\(request\)/, 'navigation must fall back to its cached page');
-assert.match(worker, /boatswain-shell-v4/, 'the app shell cache version must be incremented');
+assert.match(worker, /boatswain-shell-v5/, 'the app shell cache version must be incremented');
 
 const estateModule = await readFile(path.join(root, 'assets/estate-experience.js'), 'utf8');
 const gltfLoader = await readFile(path.join(root, 'vendor/three/examples/jsm/loaders/GLTFLoader.js'), 'utf8');
