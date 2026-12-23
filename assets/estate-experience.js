@@ -666,6 +666,8 @@ if (mount) {
   });
   setStage(2);
   setCameraPreset('estate');
+  window.__boatswainEstateAvatar=avatar;
+  window.__boatswainEstateReady=true;
   void loadEstateInventory();
   document.addEventListener('visibilitychange',()=>{if(document.hidden){stopTour();movementKeys.clear();avatarWalking=false;syncWalkControls();}});
   } catch (error) {
