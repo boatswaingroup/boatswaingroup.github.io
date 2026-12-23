@@ -381,4 +381,30 @@ BEGIN
   END IF;
 END $farm_trade_category_guard$;
 
+\\i supabase/migrations/20261223095000_boatswain_harden_farm_trigger_search_path.sql
+
+DO $farm_trigger_search_path$
+DECLARE missing_count integer;
+BEGIN
+  SELECT count(*) INTO missing_count
+  FROM unnest(ARRAY[
+    'enforce_farm_nonnegative_balance',
+    'prevent_farm_ledger_mutation',
+    'prevent_farm_sale_request_mutation',
+    'prevent_farm_trade_mutation',
+    'prevent_farm_world_interaction_mutation'
+  ]) AS expected(function_name)
+  WHERE NOT EXISTS (
+    SELECT 1
+    FROM pg_proc p
+    CROSS JOIN LATERAL pg_options_to_table(p.proconfig) option
+    WHERE p.proname=expected.function_name
+      AND option.option_name='search_path'
+      AND option.option_value=''
+  );
+  IF missing_count <> 0 THEN
+    RAISE EXCEPTION 'All five farm trigger functions must pin an empty search_path; missing %',missing_count;
+  END IF;
+END $farm_trigger_search_path$;
+
 SELECT 'Customer farm trades, wallet ledger, stock ownership and four-month care checks passed' AS result;
