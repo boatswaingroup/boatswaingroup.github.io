@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 
 CREATE SCHEMA auth;
 CREATE SCHEMA private;
@@ -44,10 +44,10 @@ CREATE TABLE auth.users (
   updated_at timestamptz
 );
 
-\\i supabase/migrations/20261206120004_boatswain_supabase_auth_customer_sync.sql
-\\i supabase/migrations/20261206124000_boatswain_first_owner_bootstrap.sql
-\\i supabase/migrations/20261207102000_correct_boatswain_owner_email.sql
-\\i supabase/migrations/20261206122640_boatswain_protect_owner_admin_role.sql
+\i supabase/migrations/20261206120004_boatswain_supabase_auth_customer_sync.sql
+\i supabase/migrations/20261206124000_boatswain_first_owner_bootstrap.sql
+\i supabase/migrations/20261207102000_correct_boatswain_owner_email.sql
+\i supabase/migrations/20261206122640_boatswain_protect_owner_admin_role.sql
 
 BEGIN;
 DO $auth_bootstrap_test$
