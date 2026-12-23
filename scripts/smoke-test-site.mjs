@@ -76,7 +76,13 @@ try {
   if (!(await page.locator('#marketHoldings').innerText()).includes('Sign in')) throw new Error('Customer livestock holdings must require authentication');
   if (await page.locator('.property').count() !== 6) throw new Error('Expected six property cards');
   await page.locator('#search').fill('Omi Adio');
-  await page.waitForFunction(() => document.getElementById('results')?.textContent === 'Showing 1 illustrative listing');
+  await page.locator('#search').dispatchEvent('input');
+  try {
+    await page.waitForFunction(() => document.getElementById('results')?.textContent === 'Showing 1 illustrative listing');
+  } catch (error) {
+    const propertySearchState = await page.evaluate(() => ({ value: document.getElementById('search')?.value, results: document.getElementById('results')?.textContent, visible: document.querySelectorAll('.property:not([hidden])').length, cards: Array.from(document.querySelectorAll('.property')).map(card => ({ name: card.dataset.name, hidden: card.hidden })) }));
+    throw new Error('Property search did not update: ' + JSON.stringify(propertySearchState) + ' · ' + error.message);
+  }
   const propertySearchState = await page.evaluate(() => ({ value: document.getElementById('search')?.value, results: document.getElementById('results')?.textContent, visible: document.querySelectorAll('.property:not([hidden])').length }));
   if (propertySearchState.visible !== 1) throw new Error('Property search did not filter to Omi Adio: ' + JSON.stringify(propertySearchState));
   await page.locator('#search').fill('');
