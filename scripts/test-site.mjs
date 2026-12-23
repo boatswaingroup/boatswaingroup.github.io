@@ -16,6 +16,8 @@ assert.equal(pwaManifest.start_url, './', 'The PWA must launch at the GitHub Pag
 assert.ok(pwaManifest.icons.some(icon => icon.src === './assets/boatswain-app-icon.svg'), 'The PWA must provide its Boatswain app icon');
 assert.ok(serviceWorker.includes('request.headers.has("authorization")') && serviceWorker.includes('/functions/v1/'), 'Offline caching must exclude authenticated and Supabase API requests');
 assert.ok(serviceWorker.includes('request.mode === "navigate"'), 'The service worker must provide an offline navigation fallback');
+assert.ok(serviceWorker.includes('./farm-operations.html') && serviceWorker.includes('./assets/farm-operations.js'), 'The farm operations staff shell must be cached as static files for offline navigation');
+assert.ok(serviceWorker.includes('request.headers.has("authorization")') && serviceWorker.includes('/functions/v1/'), 'Farm operations API and authenticated data must remain network-only');
 const estateExperience = await fs.readFile(new URL('../assets/estate-experience.js', import.meta.url), 'utf8');
 assert.ok(html.includes('estateAvatarRole') && html.includes('estateStartPoint') && html.includes('estateWalkToggle'), 'The 3D estate must allow visitor role selection, starting points and walking controls');
 assert.ok(html.includes('estateDistrictSelect') && html.includes('estateExploreDistrict') && html.includes('estate360Toggle'), 'The 3D estate must expose district navigation and 360-degree view controls');
