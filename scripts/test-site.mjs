@@ -30,6 +30,14 @@ assert.ok(!visitorPanel.includes('data-avatar-move'), 'Walking controls must not
 for (const id of ['estateWalkToggle','estateViewReset','estateViewPlots','estateViewFarm','estateTour','estate360Toggle','estateFullscreen','estateVrButton']) assert.equal((html.match(new RegExp('id="' + id + '"','g')) || []).length, 1, '3D control ID must be unique: ' + id);
 assert.ok(html.includes('.experience-shell.is-walking .visitor-pad') && html.includes('.estate-scene-tools'), '3D viewport must position touch movement and camera controls as an overlay');
 assert.ok(estateExperience.includes('function syncWalkControls()') && estateExperience.includes("classList.toggle('is-walking',avatarWalking)"), 'Walking HUD visibility must track the avatar movement state');
+assert.ok(estateExperience.includes('renderer.shadowMap.enabled = true;') && estateExperience.includes('sun.castShadow = true;'), 'The estate scene must render real directional shadows on touch devices as well as desktop');
+assert.ok(estateExperience.includes('walkHeading-=dx*.005') && estateExperience.includes('const speed=4.2*delta,fx=-Math.sin(walkHeading)'), 'Visitor look direction and movement must be camera-relative');
+assert.ok(estateExperience.includes("./assets/3d/boatswain-estate.glb"), 'The estate experience must load the authored Blender GLB when available');
+const blenderScene = await fs.readFile(new URL('../blender/boatswain_estate_scene.py', import.meta.url), 'utf8');
+const blenderWorkflow = await fs.readFile(new URL('../.github/workflows/build-estate-3d-assets.yml', import.meta.url), 'utf8');
+assert.ok(blenderScene.includes('def build_scene()') && blenderScene.includes('bpy.ops.export_scene.gltf'), 'The authored estate scene must have a reproducible Blender GLB exporter');
+assert.ok(blenderWorkflow.includes('blender --background') && blenderWorkflow.includes('boatswain-estate.glb') && blenderWorkflow.includes('actions/upload-artifact@v7'), 'CI must build and retain the authored 3D estate GLB for review');
+
 const designer = await fs.readFile(new URL('../home-designer.html', import.meta.url), 'utf8');
 const farmWorld = await fs.readFile(new URL('../farm-world.html', import.meta.url), 'utf8');
 const academyPage = await fs.readFile(new URL('../academy.html', import.meta.url), 'utf8');
