@@ -13,6 +13,9 @@ for(const page of requiredPages){
   await fs.access(source);
   await fs.copyFile(source,path.join(output,page));
 }
+const architecturalModel=path.join(root,'architectural-model.js');
+await fs.access(architecturalModel);
+await fs.copyFile(architecturalModel,path.join(output,'architectural-model.js'));
 for(const directory of ['assets','docs','vendor']){
   const source=path.join(root,directory);
   try{await fs.access(source);await fs.cp(source,path.join(output,directory),{recursive:true});}
