@@ -37,9 +37,10 @@ jobs:
           set -euo pipefail
           mkdir -p assets/3d
           PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}" blender --background --factory-startup --python blender/boatswain_estate_scene.py -- \
-            --blend-output /tmp/boatswain-estate.blend \
+            --blend-output assets/3d/boatswain-estate.blend \
             --glb-output assets/3d/boatswain-estate.glb \\
             --render-output assets/3d/boatswain-estate-preview.png
+          test -s assets/3d/boatswain-estate.blend
           test -s assets/3d/boatswain-estate.glb
           test -s assets/3d/boatswain-estate-preview.png
           if find assets/3d/characters/source -type f -print -quit 2>/dev/null | grep -q .; then
@@ -54,6 +55,7 @@ jobs:
           name: boatswain-authored-estate-glb
           path: |
             assets/3d/boatswain-estate.glb
+            assets/3d/boatswain-estate.blend
             assets/3d/boatswain-estate-preview.png
             assets/3d/characters/runtime/*.glb
           retention-days: 14
