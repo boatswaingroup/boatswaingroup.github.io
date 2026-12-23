@@ -54,6 +54,7 @@ jobs:
           test -s android/www/vendor/three/examples/jsm/loaders/GLTFLoader.js
           test -s android/www/vendor/three/examples/jsm/webxr/VRButton.js
           test -s android/www/vendor/three/examples/jsm/utils/BufferGeometryUtils.js
+          test -s android/www/vendor/three/examples/jsm/exporters/GLTFExporter.js
           node --check assets/estate-experience.js
           node --check assets/farm-market.js
           node --check assets/livestock-care-planner.js
