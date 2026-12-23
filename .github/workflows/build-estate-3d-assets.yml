@@ -29,13 +29,14 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender python3-numpy
+          python3 -c 'import numpy; print("NumPy", numpy.__version__)'
           blender --version
       - name: Export Blender master scene to runtime GLB
         run: |
           set -euo pipefail
           mkdir -p assets/3d
-          blender --background --factory-startup --python blender/boatswain_estate_scene.py -- \
+          PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}" blender --background --factory-startup --python blender/boatswain_estate_scene.py -- \
             --blend-output /tmp/boatswain-estate.blend \
             --glb-output assets/3d/boatswain-estate.glb
           test -s assets/3d/boatswain-estate.glb
