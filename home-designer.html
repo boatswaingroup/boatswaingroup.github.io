@@ -308,13 +308,26 @@ function addImportedModel(file,cloudAssetId=null){
  function clearCameraPath(){cameraKeyframes=[];updateCameraKeyframeSummary()}
  function applyCameraPath(progress){if(!cameraKeyframes.length)return;let left=cameraKeyframes[0],right=cameraKeyframes[cameraKeyframes.length-1];for(let i=0;i<cameraKeyframes.length-1;i++){if(progress>=cameraKeyframes[i].progress&&progress<=cameraKeyframes[i+1].progress){left=cameraKeyframes[i];right=cameraKeyframes[i+1];break}}if(progress<=left.progress)right=left;if(progress>=right.progress)left=right;const span=right.progress-left.progress,t=span>0?THREE.MathUtils.clamp((progress-left.progress)/span,0,1):0;yaw=THREE.MathUtils.lerp(left.yaw,right.yaw,t);pitch=THREE.MathUtils.lerp(left.pitch,right.pitch,t);distance=THREE.MathUtils.lerp(left.distance,right.distance,t)}
  function startBuildAnimation(){
-  const currentDesign=window.__boatswainDesignDocument?.()||window.__boatswainLatestDesign||{};
-  rebuild(currentDesign);window.__boatswainShowWalkView?.(currentDesign);
-  yaw=.8;pitch=.55;distance=38;
-  const objects=[...house.children,...assetGroup.children];objects.forEach(object=>{if(!Number.isFinite(object.userData.buildFloorIndex))object.userData.buildFloorIndex=3;object.userData.buildTargetScale=object.scale.clone();object.scale.set(.001,.001,.001)});objects.sort((a,b)=>a.userData.buildFloorIndex-b.userData.buildFloorIndex);
-  const floorStages=[...new Set(objects.map(object=>object.userData.buildFloorIndex))].sort((a,b)=>a-b);
-  buildAnimation={duration:Math.max(2200,objects.length*115+650),elapsed:0,lastFrame:performance.now(),speed:Number(document.getElementById('animationSpeed').value)||1,paused:false,objects,floorStages};
-  animationTimeline.value='0';playButton.textContent='Pause';document.getElementById('animationStatus').textContent='3D build animation · 0% · '+objects.length+' scene elements';updateAnimationReadout();
+  const statusNode=document.getElementById('animationStatus');
+  try{
+    statusNode.textContent='3D build animation · preparing scene…';
+    const currentDesign=window.__boatswainDesignDocument?.()||window.__boatswainLatestDesign||{};
+    rebuild(currentDesign);
+    window.__boatswainShowWalkView?.(currentDesign);
+    yaw=.8;pitch=.55;distance=38;
+    const objects=[...house.children,...assetGroup.children];
+    objects.forEach(object=>{if(!Number.isFinite(object.userData.buildFloorIndex))object.userData.buildFloorIndex=3;object.userData.buildTargetScale=object.scale.clone();object.scale.set(.001,.001,.001)});
+    objects.sort((a,b)=>a.userData.buildFloorIndex-b.userData.buildFloorIndex);
+    const floorStages=[...new Set(objects.map(object=>object.userData.buildFloorIndex))].sort((a,b)=>a-b);
+    buildAnimation={duration:Math.max(2200,objects.length*115+650),elapsed:0,lastFrame:performance.now(),speed:Number(document.getElementById('animationSpeed').value)||1,paused:false,objects,floorStages};
+    animationTimeline.value='0';playButton.textContent='Pause';
+    statusNode.textContent='3D build animation · 0% · '+objects.length+' scene elements';
+    window.__boatswainAnimationStarted=true;
+    updateAnimationReadout();
+  }catch(error){
+    statusNode.textContent='3D build animation failed · '+(error?.message||String(error));
+    console.error('[Boatswain Home Designer] 3D build animation failed',error);
+  }
  }
  document.getElementById('start3dAnimation')?.addEventListener('click',startBuildAnimation);
  playButton.addEventListener('click',()=>{if(!buildAnimation){startBuildAnimation();return}if(buildAnimation.elapsed>=buildAnimation.duration){buildAnimation.elapsed=0;buildAnimation.objects.forEach(object=>object.scale.set(.001,.001,.001))}buildAnimation.paused=!buildAnimation.paused;buildAnimation.lastFrame=performance.now();playButton.textContent=buildAnimation.paused?'Play':'Pause'});
