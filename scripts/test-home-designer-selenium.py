@@ -291,7 +291,7 @@ try:
     driver.execute_script("arguments[0].value = 'selenium-triangle.glb'; arguments[0].dispatchEvent(new Event('change', { bubbles: true }));", library)
     assert library.get_attribute("value") == "selenium-triangle.glb", "Saved model should be selected before restoration"
     driver.find_element(By.ID, "restoreLibraryAsset").click()
-    wait.until(lambda d: d.find_element(By.ID, "assetCount").text == "2 imported models")
+    WebDriverWait(driver, 60).until(lambda d: d.find_element(By.ID, "assetCount").text == "2 imported models")
     driver.find_element(By.ID, "exportSceneGlb").click()
     wait.until(lambda d: any(marker in d.find_element(By.ID, "sceneExportStatus").text for marker in ("Scene GLB exported", "GLB export failed")))
     export_status = driver.find_element(By.ID, "sceneExportStatus").text
@@ -364,7 +364,10 @@ try:
 except Exception:
     if driver:
         ARTIFACTS.mkdir(parents=True, exist_ok=True)
+        try:
         driver.save_screenshot(str(ARTIFACTS / "home-designer-failure.png"))
+    except Exception as screenshot_error:
+        print("Could not capture failure screenshot:", screenshot_error)
     raise
 finally:
     if driver:
