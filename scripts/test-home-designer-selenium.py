@@ -104,7 +104,12 @@ try:
     moved_position = driver.execute_script("return [window.__boatswainAvatar.position.x, window.__boatswainAvatar.position.z]")
     assert moved_position != start_position, "On-screen movement should move the visible 3D avatar"
     driver.find_element(By.ID, "planViewBtn").click()
-    wait.until(lambda d: d.find_element(By.ID, "planView").is_displayed() and not d.find_element(By.ID, "walkView").is_displayed() and d.execute_script("return document.body.dataset.designerView === 'plan'"))
+    try:
+        wait.until(lambda d: d.find_element(By.ID, "planView").is_displayed() and not d.find_element(By.ID, "walkView").is_displayed() and d.execute_script("return document.body.dataset.designerView === 'plan'"))
+    except Exception:
+        print("Designer view state:", driver.execute_script("return {view:document.body.dataset.designerView,layout:document.getElementById('designerLayout').className,planHidden:document.getElementById('planView').hidden,walkHidden:document.getElementById('walkView').hidden,planDisplay:getComputedStyle(document.getElementById('planView')).display,walkDisplay:getComputedStyle(document.getElementById('walkView')).display}"))
+        print("View button handler:", driver.execute_script("return document.getElementById('planViewBtn').getAttribute('onclick')"))
+        raise
 
     results = driver.execute_async_script("""
       const done = arguments[0];
