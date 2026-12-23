@@ -27,7 +27,8 @@ const APP_SHELL = [
   "./vendor/three/three.module.min.js",
   "./vendor/three/examples/jsm/loaders/GLTFLoader.js",
   "./vendor/three/examples/jsm/webxr/VRButton.js",
-  "./vendor/three/examples/jsm/utils/BufferGeometryUtils.js"
+  "./vendor/three/examples/jsm/utils/BufferGeometryUtils.js",
+  "./vendor/three/examples/jsm/exporters/GLTFExporter.js"
 ];
 
 self.addEventListener("install", event => {
