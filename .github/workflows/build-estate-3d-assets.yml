@@ -40,13 +40,21 @@ jobs:
             --blend-output /tmp/boatswain-estate.blend \
             --glb-output assets/3d/boatswain-estate.glb
           test -s assets/3d/boatswain-estate.glb
+          test -s assets/3d/boatswain-estate-preview.png
+          if find assets/3d/characters/source -type f -print -quit 2>/dev/null | grep -q .; then
+            blender --background --factory-startup --python blender/import_makehuman_character.py -- \
+              --input-dir assets/3d/characters/source --output-dir assets/3d/characters/runtime
+          fi
           file assets/3d/boatswain-estate.glb
           ls -lh assets/3d/boatswain-estate.glb
       - name: Upload generated GLB for review
         uses: actions/upload-artifact@v7
         with:
           name: boatswain-authored-estate-glb
-          path: assets/3d/boatswain-estate.glb
+          path: |
+            assets/3d/boatswain-estate.glb
+            assets/3d/boatswain-estate-preview.png
+            assets/3d/characters/runtime/*.glb
           retention-days: 14
       - name: Commit generated runtime asset
         if: github.event_name != 'pull_request'
