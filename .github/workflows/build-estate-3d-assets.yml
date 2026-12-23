@@ -29,7 +29,7 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender python3-numpy
+          sudo apt-get install -y blender python3-numpy libegl1 libgl1 libglib2.0-0
           python3 -c 'import numpy; print("NumPy", numpy.__version__)'
           blender --version
       - name: Export Blender master scene to runtime GLB
@@ -38,7 +38,8 @@ jobs:
           mkdir -p assets/3d
           PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}" blender --background --factory-startup --python blender/boatswain_estate_scene.py -- \
             --blend-output /tmp/boatswain-estate.blend \
-            --glb-output assets/3d/boatswain-estate.glb
+            --glb-output assets/3d/boatswain-estate.glb \\
+            --render-output assets/3d/boatswain-estate-preview.png
           test -s assets/3d/boatswain-estate.glb
           test -s assets/3d/boatswain-estate-preview.png
           if find assets/3d/characters/source -type f -print -quit 2>/dev/null | grep -q .; then
@@ -62,7 +63,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/3d/boatswain-estate.glb
+          git add assets/3d/boatswain-estate.glb assets/3d/boatswain-estate-preview.png assets/3d/boatswain-estate.blend
           if git diff --cached --quiet; then
             echo "Authored estate GLB is already current."
             exit 0
