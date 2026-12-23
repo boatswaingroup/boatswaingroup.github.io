@@ -281,7 +281,7 @@ try:
     # Verify the actual estate exploration HUD is anchored to the 3D viewport on desktop and mobile.
     driver.set_window_size(1440, 1100)
     driver.get("http://127.0.0.1:4173/index.html")
-    wait.until(lambda d: d.execute_script("return !!document.querySelector('#estate3dCanvas canvas')"))
+    wait.until(lambda d: d.execute_script("return !!window.__boatswainEstateReady && !!window.__boatswainEstateAvatar && !!document.querySelector('#estate3dCanvas canvas')"))
     estate_view = driver.find_element(By.CSS_SELECTOR, ".estate-experience .experience-view")
     driver.execute_script("arguments[0].scrollIntoView({block:'center'});", estate_view)
     walk_toggle = driver.find_element(By.ID, "estateWalkToggle")
@@ -291,6 +291,14 @@ try:
     walk_toggle.click()
     wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".estate-scene-hud .visitor-pad").is_displayed())
     assert driver.find_element(By.ID, "estateWalkToggle").get_attribute("aria-pressed") == "true", "Walk toggle should expose the active state"
+    start_estate_position = driver.execute_script("return [window.__boatswainEstateAvatar.position.x, window.__boatswainEstateAvatar.position.z]")
+    driver.execute_async_script("""
+      const done=arguments[0],button=document.querySelector('.estate-scene-hud [data-avatar-move="w"]');
+      button.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerId:3,pointerType:'touch'}));
+      setTimeout(()=>{button.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,cancelable:true,pointerId:3,pointerType:'touch'}));done();},320);
+    """)
+    moved_estate_position = driver.execute_script("return [window.__boatswainEstateAvatar.position.x, window.__boatswainEstateAvatar.position.z]")
+    assert moved_estate_position != start_estate_position, "Estate on-screen movement pad should move the 3D visitor avatar"
     view_rect = estate_view.rect
     pad_rect = walk_pad.rect
     assert pad_rect["x"] >= view_rect["x"] and pad_rect["y"] >= view_rect["y"], "Walk pad must be inside the 3D viewport, not below it"
