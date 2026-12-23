@@ -1,5 +1,10 @@
 name: Build Boatswain authored 3D estate asset
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'blender/boatswain_estate_scene.py'
+      - '.github/workflows/build-estate-3d-assets.yml'
   push:
     branches: [main]
     paths:
@@ -36,7 +41,14 @@ jobs:
           test -s assets/3d/boatswain-estate.glb
           file assets/3d/boatswain-estate.glb
           ls -lh assets/3d/boatswain-estate.glb
+      - name: Upload generated GLB for review
+        uses: actions/upload-artifact@v7
+        with:
+          name: boatswain-authored-estate-glb
+          path: assets/3d/boatswain-estate.glb
+          retention-days: 14
       - name: Commit generated runtime asset
+        if: github.event_name != 'pull_request'
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
