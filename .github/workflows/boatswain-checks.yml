@@ -156,7 +156,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install Chromium and Selenium
-        uses: browser-actions/setup-chrome@v1
+        uses: browser-actions/setup-chrome@v2
         with:
           chrome-version: stable
       - name: Install Selenium audit dependency
