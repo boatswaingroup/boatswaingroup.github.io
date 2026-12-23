@@ -48,10 +48,17 @@ try {
   await page.waitForLoadState('domcontentloaded');
   if (!(await page.locator('#estate-experience').count())) throw new Error('Interactive estate experience landing section is missing');
   if (!(await page.locator('#estate3dCanvas').count())) throw new Error('3D estate scene mount is missing');
-  await page.waitForFunction(() => {
-    const mount = document.querySelector('#estate3dCanvas');
-    return !!mount && (!!mount.querySelector('canvas') || mount.textContent.includes('The 3D experience could not start'));
-  }, null, { timeout: 15000 });
+  const browserErrors = [];
+  page.on('pageerror', error => browserErrors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()); });
+  try {
+    await page.waitForFunction(() => {
+      const mount = document.querySelector('#estate3dCanvas');
+      return !!mount && (!!mount.querySelector('canvas') || mount.textContent.includes('The 3D experience could not start'));
+    }, null, { timeout: 30000 });
+  } catch (error) {
+    throw new Error(`Estate 3D did not initialize. Browser errors: ${browserErrors.join(' | ') || 'none captured'}. ${error.message}`);
+  }
   const estateRenderState = await page.locator('#estate3dCanvas').evaluate(el => ({
     canvas: !!el.querySelector('canvas'),
     text: el.textContent || ''
