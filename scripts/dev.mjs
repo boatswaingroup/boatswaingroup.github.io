@@ -12,7 +12,7 @@ const envFile = path.join(backendDir, '.env');
 const webPort = Number(process.env.WEB_PORT || 5173);
 const apiPort = Number(process.env.API_PORT || 5000);
 const apiOrigin = `http://localhost:${apiPort}`;
-const browserApiUrl = process.env.BOATSWAIN_API_URL || "https://vpjqwkmnwdlbbibkzdip.supabase.co/functions/v1/boatswain-api";
+const browserApiUrl = process.env.BOATSWAIN_API_URL || "https://qjhhyspzanbvyayvtsiv.supabase.co/functions/v1/boatswain-api";
 const databaseUrl = process.env.DATABASE_URL || 'postgresql://boatswain:boatswain_dev_only@127.0.0.1:5432/boatswain?schema=public';
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const docker = process.platform === 'win32' ? 'docker.exe' : 'docker';
