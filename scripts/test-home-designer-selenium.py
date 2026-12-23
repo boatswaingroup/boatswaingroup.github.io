@@ -302,7 +302,10 @@ try:
     restore_button = driver.find_element(By.ID, "restoreLibraryAsset")
     assert restore_button.get_attribute("hidden") is None, "Saved asset restore control should remain available in the editor"
     driver.execute_script("arguments[0].click();", restore_button)
-    WebDriverWait(driver, 60).until(lambda d: d.find_element(By.ID, "assetCount").text == "1 imported model")
+    WebDriverWait(driver, 60).until(lambda d: d.find_element(By.ID, "assetCount").text == "1 imported model" or "Could not restore" in d.find_element(By.ID, "animationStatus").text or "Model import failed" in d.find_element(By.ID, "animationStatus").text)
+    restored_count = driver.find_element(By.ID, "assetCount").text
+    restore_status = driver.find_element(By.ID, "animationStatus").text
+    assert restored_count == "1 imported model", "Saved GLB restore did not complete: " + restore_status + " · " + restored_count
     driver.find_element(By.ID, "exportSceneGlb").click()
     wait.until(lambda d: any(marker in d.find_element(By.ID, "sceneExportStatus").text for marker in ("Scene GLB exported", "GLB export failed")))
     export_status = driver.find_element(By.ID, "sceneExportStatus").text
