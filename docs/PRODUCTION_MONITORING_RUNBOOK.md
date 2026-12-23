@@ -2,7 +2,7 @@
 
 ## Automated monitor
 
-The GitHub Actions workflow `.github/workflows/production-monitoring.yml` runs every 15 minutes and on manual dispatch. It checks:
+The GitHub Actions workflow `.github/workflows/production-monitoring.yml` runs on pull requests touching the monitor/runbook and by manual dispatch. The recurring 15-minute schedule is intentionally paused until the configured Supabase hostname resolves reliably and the Academy/API catalogue checks pass. It checks:
 
 1. The public GitHub Pages website returns HTTP 200 and serves the Boatswain HTML.
 2. Supabase Edge API `/health` and `/ready` return HTTP 200 with `ok: true` and `database: connected`.
@@ -35,5 +35,7 @@ A pull-request monitor run on 23 December 2026 returned `curl: (6) Could not res
 - Treat real-device iOS Safari and Android tests as separate release evidence.
 
 ## Scope and limitations
+
+After the DNS/API issue is resolved and the monitor has passed a manual run, re-enable the 15-minute schedule in the workflow. Until then, do not treat an absent scheduled alert as evidence of availability.
 
 The monitor makes unauthenticated public GET requests only. It does not read or write customer data, does not expose secrets, and does not mutate production records. The configured Supabase project URL is the project referenced by the application source; confirm it before changing production infrastructure.
