@@ -82,6 +82,12 @@ jobs:
         run: |
           createdb -h 127.0.0.1 -p 5433 -U boatswain boatswain_workforce_test
           psql -h 127.0.0.1 -p 5433 -U boatswain -d boatswain_workforce_test -v ON_ERROR_STOP=1 -f scripts/test-workforce-academy.sql
+      - name: Test owner bootstrap, customer approval and role enforcement
+        env:
+          PGPASSWORD: boatswain-test
+        run: |
+          createdb -h 127.0.0.1 -p 5433 -U boatswain boatswain_auth_test
+          psql -h 127.0.0.1 -p 5433 -U boatswain -d boatswain_auth_test -v ON_ERROR_STOP=1 -f scripts/test-owner-auth.sql
       - name: Validate and build property API
         working-directory: backend
         env:
