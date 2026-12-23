@@ -168,12 +168,12 @@ document.getElementById('rate').addEventListener('input',updateSummary);document
 </script>
 
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/examples/jsm/"}}
 </script>
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import * as THREE from './vendor/three/three.module.min.js';
+import { GLTFLoader } from './vendor/three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFExporter } from './vendor/three/examples/jsm/exporters/GLTFExporter.js';
 const canvas=document.getElementById('house3d');
 if(canvas){
  const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});const pixelRatio=Math.min(devicePixelRatio,1.5);renderer.setPixelRatio(pixelRatio);renderer.setSize(840,560,false);

@@ -1,6 +1,6 @@
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
-import { VRButton } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/webxr/VRButton.js';
-import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
+import * as THREE from '../vendor/three/three.module.min.js';
+import { VRButton } from '../vendor/three/examples/jsm/webxr/VRButton.js';
+import { GLTFLoader } from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
 
 const mount = document.querySelector('#estate3dCanvas');
 const apiBase = document.querySelector('meta[name="boatswain-api-url"]')?.content.trim().replace(/\/$/, '') || '';

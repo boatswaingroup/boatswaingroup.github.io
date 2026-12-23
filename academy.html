@@ -20,13 +20,13 @@ input,select,textarea{width:100%;border:1px solid #ccd8cd;border-radius:9px;padd
 .course-detail{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}.lesson{border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}.lesson h4{margin:0 0 6px}.lesson p{white-space:pre-wrap;color:var(--muted)}.lesson button{margin-top:8px}
 .admin{margin-top:22px}.hidden{display:none!important}.footer{background:var(--deep);color:#cbd9ce;padding:24px 0;font-size:12px}
 @media(max-width:800px){.grid{grid-template-columns:1fr}.courses{grid-template-columns:1fr}.nav a{margin-left:8px}.hero{padding:48px 0}.form.two{grid-template-columns:1fr}}
-</style>
+\n.academy-connection{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.academy-connection .status{flex:1;min-width:240px;margin:0}.academy-connection button{flex:none}@media(max-width:540px){.academy-connection{align-items:stretch}.academy-connection .status{min-width:100%}.academy-connection button{width:100%}}\n</style>
 </head>
 <body>
 <header><div class="wrap nav"><div class="brand">BOATSWAIN<small>GROUP · ACADEMY</small></div><nav><a href="./index.html">Home</a><a href="./farm-world.html">Farm World</a><a href="./workforce.html">Workforce</a></nav></div></header>
 <section class="hero"><div class="wrap"><div class="eyebrow">Learn · Practise · Progress</div><h1>Boatswain Farming & Estate Management Academy</h1><p>Structured learning for farm operations, livestock care, estate services and property management. Choose a two-month or six-month learning path and track your progress lesson by lesson.</p></div></section>
 <main class="wrap">
-<div id="apiStatus" class="status" role="status" aria-live="polite">Connecting to the learning service…</div>
+<div class="academy-connection"><div id="apiStatus" class="status" role="status" aria-live="polite">Connecting to the learning service…</div><button id="retryAcademyConnection" class="secondary hidden" type="button">Retry connection</button></div>
 <div class="grid">
 <section><div class="panel"><div class="eyebrow">Course catalogue</div><h2>Explore learning paths</h2><p class="muted">Published courses and lesson outlines. Course completion records are tied to your signed-in account.</p><div id="courseCatalog" class="courses"><p class="muted">Loading courses…</p></div></div>
 <div id="myLearning" class="panel hidden" style="margin-top:18px"><div class="eyebrow">Your learning record</div><h2>My courses & progress</h2><div id="enrollments"></div></div>

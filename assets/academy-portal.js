@@ -17,13 +17,21 @@
   let courses = [];
   let lessonDrafts = [];
   const $ = (id) => document.getElementById(id);
-  const status = (message, kind = '') => { $('apiStatus').textContent = message; $('apiStatus').className = 'status ' + kind; };
+  const status = (message, kind = '') => { $('apiStatus').textContent = message; $('apiStatus').className = 'status ' + kind; const retry = $('retryAcademyConnection'); if (retry) retry.classList.toggle('hidden', kind !== 'error'); };
   async function api(path, options = {}) {
     if (!API) throw new Error('The Academy API is not deployed on this website yet. Run the full local application with npm run dev, or configure the approved cloud API before public launch.');
-    const response = await fetch(API + path, {
-      ...options,
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(options.headers || {}) }
-    });
+    let response;
+    try {
+      response = await fetch(API + path, {
+        ...options,
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(options.headers || {}) }
+      });
+    } catch (error) {
+      const detail = error instanceof TypeError && /fetch/i.test(error.message)
+        ? 'The Academy service could not be reached. Check the Supabase Edge Function deployment, the website CORS allowlist and your connection. No enrolment or course progress was changed.'
+        : (error.message || 'The Academy service could not be reached.');
+      throw new Error(detail);
+    }
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'The learning service could not complete this request.');
     return data;
@@ -207,6 +215,18 @@
     $('lessonCount').textContent = lessonDrafts.length + ' lessons added';
     $('lessonDrafts').replaceChildren(...lessonDrafts.map(item => node('li', item.sequence + '. ' + item.title)));
     status('Lesson added to the course draft.');
+  });
+  $('retryAcademyConnection')?.addEventListener('click', async () => {
+    const button = $('retryAcademyConnection');
+    button.disabled = true;
+    status('Reconnecting to the learning service…');
+    try {
+      await loadCatalog();
+      if (token) await loadEnrollments();
+      if (role === 'ADMIN' && token) await loadAdminCourses();
+      status('Learning catalogue connected.', 'success');
+    } catch (error) { status(error.message, 'error'); }
+    finally { button.disabled = false; }
   });
   $('courseForm').addEventListener('submit', async (event) => {
     event.preventDefault();

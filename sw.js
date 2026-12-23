@@ -2,7 +2,7 @@
  * Cache public application pages and static assets only. Never cache API responses,
  * authenticated requests, wallet data, or provider webhooks.
  */
-const CACHE_NAME = "boatswain-shell-v3";
+const CACHE_NAME = "boatswain-shell-v5";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -23,7 +23,12 @@ const APP_SHELL = [
   "./assets/farm-market.js",
   "./assets/estate-experience.js",
   "./assets/construction-studio.js",
-  "./vendor/clipper-lib-6.4.2.js"
+  "./vendor/clipper-lib-6.4.2.js",
+  "./vendor/three/three.module.min.js",
+  "./vendor/three/examples/jsm/loaders/GLTFLoader.js",
+  "./vendor/three/examples/jsm/webxr/VRButton.js",
+  "./vendor/three/examples/jsm/utils/BufferGeometryUtils.js",
+  "./vendor/three/examples/jsm/exporters/GLTFExporter.js"
 ];
 
 self.addEventListener("install", event => {
