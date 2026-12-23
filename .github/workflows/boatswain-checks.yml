@@ -40,6 +40,7 @@ jobs:
           python3 -m py_compile blender/boatswain_estate_scene.py
           bash -n scripts/import-winning-game-foundation.sh
           node --check scripts/dev.mjs
+          node --check scripts/smoke-test-farm-operations.mjs
           node --check scripts/build-android-web.mjs
           node scripts/build-android-web.mjs
           test -s android/www/index.html
@@ -154,6 +155,8 @@ jobs:
           npx playwright install chromium
       - name: Smoke-test Boatswain website in Chromium
         run: node scripts/smoke-test-site.mjs
+      - name: Smoke-test farm operations console in Chromium
+        run: node scripts/smoke-test-farm-operations.mjs
       - name: Set up Python for Selenium reference-site audit
         uses: actions/setup-python@v7
         with:
