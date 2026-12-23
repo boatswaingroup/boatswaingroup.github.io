@@ -306,6 +306,8 @@ try:
     driver.find_element(By.ID, "estateViewFarm").click()
     wait.until(lambda d: d.find_element(By.ID, "estateWalkToggle").get_attribute("aria-pressed") == "false")
     assert not walk_pad.is_displayed(), "Changing scene camera preset should exit walking mode"
+    ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    driver.save_screenshot(str(ARTIFACTS / "estate-3d-desktop.png"))
     driver.set_window_size(390, 844)
     mobile_view = driver.find_element(By.CSS_SELECTOR, ".estate-experience .experience-view")
     mobile_rect = mobile_view.rect
@@ -317,6 +319,7 @@ try:
     assert mobile_pad_rect["x"] + mobile_pad_rect["width"] <= mobile_rect["x"] + mobile_rect["width"] + 2, "Mobile walk pad must not overflow the 3D viewport"
     estate_mobile_overflow = driver.execute_script("return document.documentElement.scrollWidth > window.innerWidth + 1")
     assert not estate_mobile_overflow, "Estate 3D HUD must not cause horizontal overflow on mobile"
+    driver.save_screenshot(str(ARTIFACTS / "estate-3d-mobile.png"))
     browser_errors = driver.execute_script("return window.__browserErrors || []")
     assert not browser_errors, "Browser JavaScript errors: " + " | ".join(browser_errors)
     print("Selenium + Chromium Home Designer and Farm World tests passed: " + json.dumps(results, sort_keys=True))
