@@ -32,6 +32,7 @@ assert.ok(html.includes('.experience-shell.is-walking .visitor-pad') && html.inc
 assert.ok(estateExperience.includes('function syncWalkControls()') && estateExperience.includes("classList.toggle('is-walking',avatarWalking)"), 'Walking HUD visibility must track the avatar movement state');
 assert.ok(estateExperience.includes('renderer.shadowMap.enabled = true;') && estateExperience.includes('sun.castShadow = true;'), 'The estate scene must render real directional shadows on touch devices as well as desktop');
 assert.ok(estateExperience.includes('walkHeading-=dx*.005') && estateExperience.includes('const speed=4.2*delta,fx=-Math.sin(walkHeading)'), 'Visitor look direction and movement must be camera-relative');
+assert.ok(estateExperience.includes('function movementBlocked(dx,dz)') && estateExperience.includes('movementRaycaster.intersectObjects(movementObstacles,true)'), 'Visitor movement must collide with scene obstacles instead of walking through buildings and trees');
 assert.ok(estateExperience.includes("./assets/3d/boatswain-estate.glb"), 'The estate experience must load the authored Blender GLB when available');
 const blenderScene = await fs.readFile(new URL('../blender/boatswain_estate_scene.py', import.meta.url), 'utf8');
 const blenderWorkflow = await fs.readFile(new URL('../.github/workflows/build-estate-3d-assets.yml', import.meta.url), 'utf8');
