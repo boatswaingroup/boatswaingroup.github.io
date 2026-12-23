@@ -129,6 +129,81 @@ def interaction_marker(name, marker_id, marker_type, location):
     return marker
 
 
+def create_demo_livestock():
+    """Low-poly authored animal meshes; operational stock remains database-controlled."""
+    cow_mat = material("Livestock | dairy coat", (.82, .78, .67), .88)
+    patch_mat = material("Livestock | coat markings", (.16, .12, .09), .92)
+    muzzle_mat = material("Livestock | muzzle", (.62, .38, .32), .9)
+    horse_mat = material("Livestock | chestnut coat", (.32, .15, .075), .88)
+    mane_mat = material("Livestock | mane", (.075, .045, .025), .95)
+    chicken_mat = material("Poultry | feather", (.88, .82, .68), .92)
+    beak_mat = material("Poultry | beak", (.85, .42, .08), .78)
+    fish_mat = material("Aquaculture | scaled silver", (.36, .56, .62), .42, .12)
+    fish_fin = material("Aquaculture | fins", (.78, .42, .18), .55)
+
+    def sphere(name, loc, scale, mat, parent=None, seg=12):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=8, radius=1, location=loc)
+        obj=bpy.context.object; obj.name=name; obj.scale=scale; assign(obj,mat)
+        if parent:
+            obj.parent=parent
+            obj.matrix_parent_inverse.identity()
+        return obj
+
+    def animal_root(name, animal_id, kind, loc):
+        root=bpy.data.objects.new(name,None);bpy.context.collection.objects.link(root)
+        root.location=loc;root.empty_display_type="PLAIN_AXES";root.empty_display_size=.4
+        root["animalId"]=animal_id;root["animalType"]=kind;root["animalName"]=name
+        root["boatswain_interaction_type"]="animal-care"
+        return root
+
+    # Cattle in the livestock demonstration pens.
+    for i in range(4):
+        x=-29+i*2.0
+        root=animal_root("Blender Cow %02d"%(i+1),"cow-%d"%(i+1),"Cow",(x,7.2,.0))
+        sphere("Cow body",(0,0,.95),(1.0,.48,.52),cow_mat,root)
+        sphere("Cow head",(.83,-.02,1.2),(.34,.34,.38),cow_mat,root)
+        sphere("Cow muzzle",(1.08,-.02,1.05),(.2,.24,.17),muzzle_mat,root)
+        sphere("Cow marking",(-.12,-.43,1.1),(.38,.055,.3),patch_mat,root)
+        for lx in (-.62,.55):
+            for ly in (-.27,.27):
+                cube_obj=cube("Cow leg",(lx,ly,.42),(.16,.17,.78),cow_mat)
+                cube_obj.parent=root;cube_obj.matrix_parent_inverse.identity()
+        for hx in (-.12,.12):
+            cone_obj=cone("Cow horn",(.78+hx,-.12,1.55),.09,.015,.3,material("Horn ivory",(.78,.7,.52),.85),8)
+            cone_obj.parent=root;cone_obj.matrix_parent_inverse.identity()
+
+    # Horses near the paddock.
+    for i in range(3):
+        x=-30+(i%2)*2.8;y=2.0+(i//2)*2.2
+        root=animal_root("Blender Horse %02d"%(i+1),"horse-%d"%(i+1),"Horse",(x,y,0))
+        sphere("Horse torso",(0,0,1.0),(1.0,.42,.52),horse_mat,root)
+        sphere("Horse neck",(.65,0,1.35),(.28,.32,.72),horse_mat,root)
+        sphere("Horse head",(.82,0,1.85),(.24,.25,.34),horse_mat,root)
+        sphere("Horse mane",(.57,-.12,1.75),(.13,.09,.55),mane_mat,root)
+        for lx in (-.65,.62):
+            for ly in (-.23,.23):
+                leg=cube("Horse leg",(lx,ly,.43),(.13,.14,.86),horse_mat)
+                leg.parent=root;leg.matrix_parent_inverse.identity()
+
+    # Poultry flock: repeated low-poly meshes grouped under individual care IDs.
+    for i in range(20):
+        x=-34+(i%5)*.72;y=-2+(i//5)*.72
+        root=animal_root("Blender Chicken %02d"%(i+1),"chicken-%d"%(i+1),"Chicken",(x,y,0))
+        sphere("Chicken body",(0,0,.34),(.27,.2,.25),chicken_mat,root,10)
+        sphere("Chicken head",(.18,0,.55),(.12,.12,.13),chicken_mat,root,10)
+        beak=cone("Chicken beak",(.3,0,.53),.07,.005,.15,beak_mat,6)
+        beak.rotation_euler[1]=math.radians(90);beak.parent=root;beak.matrix_parent_inverse.identity()
+
+    # Fish in the aquaculture pond; visual specimens are not live stock records.
+    for i in range(24):
+        angle=(i%8)*math.tau/8;radius=.55+(i//8)*.58
+        x=-12+math.cos(angle)*radius;y=6+math.sin(angle)*radius
+        root=animal_root("Blender Pond Fish %02d"%(i+1),"fish-%d"%(i+1),"Fish",(x,y,.28))
+        sphere("Fish body",(0,0,0),(.28,.12,.1),fish_mat,root,10)
+        tail=cone("Fish tail",(-.29,0,0),.14,.01,.22,fish_fin,6)
+        tail.rotation_euler[1]=math.radians(90);tail.parent=root;tail.matrix_parent_inverse.identity()
+
+
 def build_scene():
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
@@ -239,6 +314,8 @@ def build_scene():
     for idx, x in enumerate((-29, -26, -23, -20)):
         cube("Livestock demonstration pen", (x, 7.4, .16), (2.4, 2.4, .2), path_mat, .04)
         cube("Pen | gate", (x, 6.15, .75), (2.2, .08, 1.1), timber, .025)
+
+    create_demo_livestock()
 
     # District/service interaction anchors for game-world entry points.
     for marker_id, label, location, kind in [
