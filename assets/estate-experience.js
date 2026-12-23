@@ -611,7 +611,7 @@ if (mount) {
       });
     }catch(error){list.replaceChildren(Object.assign(document.createElement('li'),{textContent:error.message}));}
   });
-  document.querySelectorAll('[data-avatar-move]').forEach(button=>{const key=button.dataset.avatarMove;button.addEventListener('pointerdown',e=>{e.preventDefault();movementKeys.add(key);button.setPointerCapture?.(e.pointerId)});['pointerup','pointercancel','lostpointercapture','pointerleave'].forEach(type=>button.addEventListener(type,()=>movementKeys.delete(key)));});
+  document.querySelectorAll('[data-avatar-move]').forEach(button=>{const key=button.dataset.avatarMove;button.addEventListener('pointerdown',e=>{e.preventDefault();movementKeys.add(key);try{button.setPointerCapture?.(e.pointerId)}catch(error){/* Pointer capture is optional in embedded and synthetic-input browsers. */}});['pointerup','pointercancel','lostpointercapture','pointerleave'].forEach(type=>button.addEventListener(type,()=>movementKeys.delete(key)));});
   window.addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key)&&avatarWalking){movementKeys.add(key);e.preventDefault();}});
   window.addEventListener('keyup',e=>movementKeys.delete(e.key.toLowerCase()));
   document.querySelector('#estateFullscreen')?.addEventListener('click',async()=>{try{if(!document.fullscreenElement)await mount.requestFullscreen?.();else await document.exitFullscreen?.();}catch{if(detail)detail.textContent='Full-screen mode is not available in this browser.';}});
