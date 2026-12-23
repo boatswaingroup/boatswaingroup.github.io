@@ -46,7 +46,8 @@ try{
   await page.route('https://boatswain-api.test/**',async route=>{
     const request=route.request(),url=new URL(request.url()),method=request.method(),path=url.pathname;
     let data={},status=200;
-    if(method==='GET'&&path==='/api/me')data={customer:{id:'00000000-0000-4000-8000-000000000099',role:'ADMIN',accountStatus:'ACTIVE',fullName:'Test Farm Administrator'}};
+    if(method==='OPTIONS'){status=204;}
+    else if(method==='GET'&&path==='/api/me')data={customer:{id:'00000000-0000-4000-8000-000000000099',role:'ADMIN',accountStatus:'ACTIVE',fullName:'Test Farm Administrator'}};
     else if(method==='GET'&&path==='/api/staff/farm/assets')data={assets:[{id:assetId,code:'CATTLE',displayName:'Cattle',unit:'head',balance:{onHandQuantity:'12',weightedAcquisitionCostKobo:'14500000'},latestQuote:{unitPriceKobo:'18000000',sourceName:'Verified Market Test',observedAt:new Date().toISOString(),indicative:false}}]};
     else if(method==='GET'&&path==='/api/staff/farm/orders')data={orders:[{id:'order-1',orderNumber:'PO-TEST-001',supplierName:'Test Livestock Supplier',status:'PARTIALLY_RECEIVED',lines:[{id:orderLineId,assetId,orderedQuantity:8,receivedQuantity:4,unitCostKobo:14500000,description:'Cattle'}]}]};
     else if(method==='GET'&&path==='/api/staff/farm/sale-requests')data={requests:[{id:saleId,customerId:'customer-1',assetId,quantity:1,status:'PENDING_INSPECTION',createdAt:new Date().toISOString(),customer:{fullName:'Test Customer'},asset:{displayName:'Cattle',unit:'head'},quote:{unitPriceKobo:18000000,sourceName:'Verified Market Test',observedAt:new Date().toISOString(),indicative:false}}]};
@@ -56,7 +57,7 @@ try{
       status=path.includes('/sale-requests/')?200:201;
       data={message:'Mock operation accepted',review:{status:'ACCEPTED'},movement:{id:'movement-1'},quote:{id:'quote-1'},order:{id:'order-2'},plan:{id:'plan-2'},receipt:{id:'receipt-1'}};
     }else{status=404;data={error:'Unexpected test API route: '+method+' '+path};}
-    await route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
+    await route.fulfill({status,headers:{'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'authorization,content-type'},contentType:'application/json',body:JSON.stringify(data)});
   });
   await page.goto(origin+'/farm-operations.html',{waitUntil:'domcontentloaded'});
   await page.locator('#loginForm [name="email"]').fill('admin@example.test');
