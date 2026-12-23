@@ -216,7 +216,19 @@
     $('lessonDrafts').replaceChildren(...lessonDrafts.map(item => node('li', item.sequence + '. ' + item.title)));
     status('Lesson added to the course draft.');
   });
-  $('retryAcademyConnection')?.addEventListener('click', async () => {\n    const button = $('retryAcademyConnection');\n    button.disabled = true;\n    status('Reconnecting to the learning service…');\n    try {\n      await loadCatalog();\n      if (token) await loadEnrollments();\n      if (role === 'ADMIN' && token) await loadAdminCourses();\n      status('Learning catalogue connected.', 'success');\n    } catch (error) { status(error.message, 'error'); }\n    finally { button.disabled = false; }\n  });\n  $('courseForm').addEventListener('submit', async (event) => {
+  $('retryAcademyConnection')?.addEventListener('click', async () => {
+    const button = $('retryAcademyConnection');
+    button.disabled = true;
+    status('Reconnecting to the learning service…');
+    try {
+      await loadCatalog();
+      if (token) await loadEnrollments();
+      if (role === 'ADMIN' && token) await loadAdminCourses();
+      status('Learning catalogue connected.', 'success');
+    } catch (error) { status(error.message, 'error'); }
+    finally { button.disabled = false; }
+  });
+  $('courseForm').addEventListener('submit', async (event) => {
     event.preventDefault();
     if (lessonDrafts.length === 0) { status('Add at least one lesson before creating a course.', 'error'); return; }
     const formElement = event.currentTarget;
