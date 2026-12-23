@@ -16,7 +16,11 @@ for (const route of [
   './construction-studio.html',
   './academy.html',
   './workforce.html',
-  './property-income.html'
+  './property-income.html',
+  './vendor/three/three.module.min.js',
+  './vendor/three/examples/jsm/loaders/GLTFLoader.js',
+  './vendor/three/examples/jsm/webxr/VRButton.js',
+  './vendor/three/examples/jsm/utils/BufferGeometryUtils.js'
 ]) {
   assert.ok(shell.includes(route), `app route must be available offline: ${route}`);
 }
@@ -28,6 +32,6 @@ assert.match(worker, /url\.pathname\.includes\(["']\/api\/["']\)/, 'API routes m
 assert.match(worker, /url\.pathname\.includes\(["']\/functions\/v1\/["']\)/, 'Supabase function routes must bypass the cache');
 assert.match(worker, /request\.headers\.has\(["']authorization["']\)/, 'authenticated requests must bypass the cache');
 assert.match(worker, /caches\.match\(request\)/, 'navigation must fall back to its cached page');
-assert.match(worker, /boatswain-shell-v3/, 'the app shell cache version must be incremented');
+assert.match(worker, /boatswain-shell-v4/, 'the app shell cache version must be incremented');
 
 console.log(`[offline-shell] PASS: ${shell.length} public app-shell entries exist; API and authenticated requests remain network-only.`);
