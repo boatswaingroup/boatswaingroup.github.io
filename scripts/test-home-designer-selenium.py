@@ -9,6 +9,7 @@ from pathlib import Path
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.common.by import By
+from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.support.ui import WebDriverWait
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -115,11 +116,8 @@ try:
     driver.find_element(By.ID, "walkModeBtn").click()
     assert driver.find_element(By.ID, "walkPad").is_displayed(), "Touch movement controls should appear in walk mode"
     start_position = driver.execute_script("return [window.__boatswainAvatar.position.x, window.__boatswainAvatar.position.z]")
-    driver.execute_async_script("""
-      const done=arguments[0],button=document.querySelector('#walkPad [data-move="w"]');
-      button.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));
-      setTimeout(()=>{button.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,cancelable:true}));done();},350);
-    """)
+    move_button = driver.find_element(By.CSS_SELECTOR, '#walkPad [data-move="w"]')
+    ActionChains(driver).move_to_element(move_button).click_and_hold().pause(0.35).release().perform()
     moved_position = driver.execute_script("return [window.__boatswainAvatar.position.x, window.__boatswainAvatar.position.z]")
     assert moved_position != start_position, "On-screen movement should move the visible 3D avatar"
     driver.find_element(By.ID, "planViewBtn").click()
