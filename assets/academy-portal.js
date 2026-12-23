@@ -17,7 +17,7 @@
   let courses = [];
   let lessonDrafts = [];
   const $ = (id) => document.getElementById(id);
-  const status = (message, kind = '') => { $('apiStatus').textContent = message; $('apiStatus').className = 'status ' + kind; };
+  const status = (message, kind = '') => { $('apiStatus').textContent = message; $('apiStatus').className = 'status ' + kind; const retry = $('retryAcademyConnection'); if (retry) retry.classList.toggle('hidden', kind !== 'error'); };
   async function api(path, options = {}) {
     if (!API) throw new Error('The Academy API is not deployed on this website yet. Run the full local application with npm run dev, or configure the approved cloud API before public launch.');
     const response = await fetch(API + path, {
@@ -208,7 +208,7 @@
     $('lessonDrafts').replaceChildren(...lessonDrafts.map(item => node('li', item.sequence + '. ' + item.title)));
     status('Lesson added to the course draft.');
   });
-  $('courseForm').addEventListener('submit', async (event) => {
+  $('retryAcademyConnection')?.addEventListener('click', async () => {\n    const button = $('retryAcademyConnection');\n    button.disabled = true;\n    status('Reconnecting to the learning service…');\n    try {\n      await loadCatalog();\n      if (token) await loadEnrollments();\n      if (role === 'ADMIN' && token) await loadAdminCourses();\n      status('Learning catalogue connected.', 'success');\n    } catch (error) { status(error.message, 'error'); }\n    finally { button.disabled = false; }\n  });\n  $('courseForm').addEventListener('submit', async (event) => {
     event.preventDefault();
     if (lessonDrafts.length === 0) { status('Add at least one lesson before creating a course.', 'error'); return; }
     const formElement = event.currentTarget;
