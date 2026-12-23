@@ -279,8 +279,8 @@ try:
     try:
         wait.until(lambda d: any("selenium-triangle.glb" in option.text for option in d.find_elements(By.CSS_SELECTOR, "#assetLibrarySelect option")))
     except Exception as error:
-        storage_status = driver.find_element(By.ID, "animationStatus").text
-        raise AssertionError("Imported GLB was not saved to IndexedDB; status: " + storage_status) from error
+        storage_status = driver.execute_script("return window.__boatswainAssetLibraryStatus || null")
+        raise AssertionError("Imported GLB was not saved to IndexedDB; status: " + json.dumps(storage_status)) from error
     library = driver.find_element(By.ID, "assetLibrarySelect")
     assert "selenium-triangle.glb" in library.text, "Imported GLB should be saved to the local asset library"
     driver.find_element(By.ID, "environmentPreset").send_keys("night")
