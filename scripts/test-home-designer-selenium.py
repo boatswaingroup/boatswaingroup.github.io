@@ -99,7 +99,7 @@ try:
     walk_toggle.click()
     assert walk_toggle.get_attribute("aria-pressed") == "true", "Walk mode must activate from the in-scene control"
     assert driver.find_element(By.ID, "estateWalkToggle").text == "Stop walking", "Walk control must expose its active state"
-    assert driver.find_element(By.CSS_SELECTOR, ".game-world-toolbar a[href='./?']").is_displayed(), "Game mode must provide a clear exit"
+    assert driver.find_element(By.CSS_SELECTOR, ".game-world-toolbar a[href='./']").is_displayed(), "Game mode must provide a clear exit"
     driver.set_window_size(1440, 1100)
     driver.get("http://127.0.0.1:4173/home-designer.html?plot=P-03-04&startX=4.2&startZ=4&avatar=builder&outfit=gold")
     wait = WebDriverWait(driver, 30)
