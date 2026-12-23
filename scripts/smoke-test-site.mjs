@@ -1,5 +1,4 @@
 import { chromium } from 'playwright';
-import { pathToFileURL } from 'node:url';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -233,7 +232,7 @@ try {
   if (!(await dashboardPage.locator('#loginForm').isVisible())) throw new Error('Successful reset did not return the customer to sign-in');
   await dashboardPage.close();
   const designerPage = await browser.newPage();
-  await designerPage.goto(pathToFileURL(path.resolve('home-designer.html')).href);
+  await designerPage.goto(origin + '/home-designer.html');
   if (!(await designerPage.locator('#plan').count())) throw new Error('Home Designer 2D plan canvas is missing');
   await designerPage.locator('#plan').click({ position: { x: 140, y: 140 } });
   await designerPage.locator('#plan').click({ position: { x: 252, y: 140 } });
@@ -290,7 +289,7 @@ try {
   await designerPage.locator('#walkModeBtn').click();
   await designerPage.close();
   const farmPage = await browser.newPage();
-  await farmPage.goto(pathToFileURL(path.resolve('farm-world.html')).href);
+  await farmPage.goto(origin + '/farm-world.html');
   if (!(await farmPage.locator('#livestock-care-planner').count())) throw new Error('Four-month livestock care planner is missing');
   await farmPage.locator('#careLabour').fill('5000');
   await farmPage.locator('#careMaintenance').fill('2000');
@@ -305,7 +304,7 @@ try {
   if (!(await farmPage.locator('#careSaveStatus').innerText()).includes('restored')) throw new Error('Livestock care planning draft did not restore from local storage');
   await farmPage.close();
   const constructionPage = await browser.newPage();
-  await constructionPage.goto(pathToFileURL(path.resolve('construction-studio.html')).href);
+  await constructionPage.goto(origin + '/construction-studio.html');
   const firstBoqRow = constructionPage.locator('#boqRows tr').first();
   await firstBoqRow.locator('input').nth(2).fill('10');
   await firstBoqRow.locator('input').nth(3).fill('1000');
@@ -315,7 +314,7 @@ try {
   if (!(await constructionPage.locator('#saveStatus').innerText()).includes('restored')) throw new Error('Construction Studio draft did not restore');
   await constructionPage.close();
   const incomePage = await browser.newPage();
-  await incomePage.goto(pathToFileURL(path.resolve('property-income.html')).href);
+  await incomePage.goto(origin + '/property-income.html');
   await incomePage.locator('#nightlyRate').fill('10000');
   await incomePage.locator('#occupancy').fill('50');
   await incomePage.locator('#platformFee').fill('10');
@@ -330,12 +329,12 @@ try {
   if (!(await incomePage.locator('#futureValue').innerText()).includes('220,000')) throw new Error('Retirement contribution calculation is incorrect');
   await incomePage.close();
   const academyPage = await browser.newPage();
-  await academyPage.goto(pathToFileURL(path.resolve('academy.html')).href);
+  await academyPage.goto(origin + '/academy.html');
   if (!(await academyPage.locator('#courseCatalog').count())) throw new Error('Academy course catalogue is missing');
   if (!(await academyPage.locator('#courseForm').count())) throw new Error('Academy instructor course editor is missing');
   await academyPage.close();
   const workforcePage = await browser.newPage();
-  await workforcePage.goto(pathToFileURL(path.resolve('workforce.html')).href);
+  await workforcePage.goto(origin + '/workforce.html');
   if (!(await workforcePage.locator('#workerForm').count())) throw new Error('Workforce directory form is missing');
   if (!(await workforcePage.locator('#timesheets').count())) throw new Error('Workforce timesheet review queue is missing');
   await workforcePage.close();
