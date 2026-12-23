@@ -14,7 +14,7 @@
 .layout.walk-active .canvas-top{color:#eef5ef}
 .layout.walk-active .canvas-top strong{font-size:14px;letter-spacing:.04em}
 .layout.walk-active #planView{display:none!important}
-#walkView:not([hidden]){display:block!important;min-height:0;height:min(78vh,860px);padding:0!important;overflow:hidden!important;border:1px solid #354b40!important;border-radius:14px!important;background:#101b19!important}
+#walkView[hidden]{display:none!important}#walkView:not([hidden]){display:block!important;min-height:0;height:min(78vh,860px);padding:0!important;overflow:hidden!important;border:1px solid #354b40!important;border-radius:14px!important;background:#101b19!important}
 .walk-stage{position:relative;width:100%;height:100%;min-height:520px;overflow:hidden;background:linear-gradient(180deg,#9dbbc0,#dce5d8 55%,#8ca47c)}
 .walk-stage canvas{width:100%!important;height:100%!important;max-width:none!important;display:block;touch-action:none;cursor:grab}
 .walk-stage canvas:active{cursor:grabbing}
