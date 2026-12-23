@@ -383,9 +383,8 @@ if (mount) {
     const length=Math.hypot(strafe,forward);strafe/=length;forward/=length;
     const speed=4.2*delta,fx=-Math.sin(walkHeading),fz=-Math.cos(walkHeading),rx=Math.cos(walkHeading),rz=-Math.sin(walkHeading);
     const dx=(fx*forward+rx*strafe)*speed,dz=(fz*forward+rz*strafe)*speed;
-    const canX= !movementBlocked(dx,0),canZ= !movementBlocked(0,dz),canBoth=!movementBlocked(dx,dz);
-    if(canBoth){avatar.position.x=THREE.MathUtils.clamp(avatar.position.x+dx,-29,29);avatar.position.z=THREE.MathUtils.clamp(avatar.position.z+dz,-24,24);}
-    else{if(canX)avatar.position.x=THREE.MathUtils.clamp(avatar.position.x+dx,-29,29);if(canZ)avatar.position.z=THREE.MathUtils.clamp(avatar.position.z+dz,-24,24);}
+    if(!movementBlocked(dx,dz)){avatar.position.x=THREE.MathUtils.clamp(avatar.position.x+dx,-29,29);avatar.position.z=THREE.MathUtils.clamp(avatar.position.z+dz,-24,24);}
+    else{if(!movementBlocked(dx,0))avatar.position.x=THREE.MathUtils.clamp(avatar.position.x+dx,-29,29);if(!movementBlocked(0,dz))avatar.position.z=THREE.MathUtils.clamp(avatar.position.z+dz,-24,24);}
     if(Math.abs(dx)+Math.abs(dz)>.0001)avatar.rotation.y=walkHeading;
     const swing=Math.sin(performance.now()*.012)*.62;armPivots[0].rotation.x=swing;armPivots[1].rotation.x=-swing;legPivots[0].rotation.x=-swing;legPivots[1].rotation.x=swing;
     return true;
