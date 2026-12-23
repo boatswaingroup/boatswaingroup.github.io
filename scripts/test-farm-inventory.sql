@@ -400,7 +400,7 @@ BEGIN
     CROSS JOIN LATERAL pg_options_to_table(p.proconfig) option
     WHERE p.proname=expected.function_name
       AND option.option_name='search_path'
-      AND option.option_value=''
+      AND option.option_value='""'
   );
   IF missing_count <> 0 THEN
     RAISE EXCEPTION 'All five farm trigger functions must pin an empty search_path; missing %',missing_count;
