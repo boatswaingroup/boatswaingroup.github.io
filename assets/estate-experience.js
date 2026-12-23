@@ -365,6 +365,14 @@ if (mount) {
     avatarWalking=true;
     syncWalkControls();
   }
+  const movementRaycaster=new THREE.Raycaster();
+  const movementObstacles=[communityGroup,farm,landscapeGroup].filter(Boolean);
+  function movementBlocked(dx,dz){
+    const length=Math.hypot(dx,dz);if(length<.00001)return false;
+    movementRaycaster.set(new THREE.Vector3(avatar.position.x, .82, avatar.position.z),new THREE.Vector3(dx/length,0,dz/length));
+    movementRaycaster.far=.82;
+    return movementRaycaster.intersectObjects(movementObstacles,true).length>0;
+  }
   function moveAvatar(delta){
     let strafe=0,forward=0;
     if(movementKeys.has('w')||movementKeys.has('arrowup'))forward+=1;
@@ -375,8 +383,9 @@ if (mount) {
     const length=Math.hypot(strafe,forward);strafe/=length;forward/=length;
     const speed=4.2*delta,fx=-Math.sin(walkHeading),fz=-Math.cos(walkHeading),rx=Math.cos(walkHeading),rz=-Math.sin(walkHeading);
     const dx=(fx*forward+rx*strafe)*speed,dz=(fz*forward+rz*strafe)*speed;
-    avatar.position.x=THREE.MathUtils.clamp(avatar.position.x+dx,-29,29);
-    avatar.position.z=THREE.MathUtils.clamp(avatar.position.z+dz,-24,24);
+    const canX= !movementBlocked(dx,0),canZ= !movementBlocked(0,dz),canBoth=!movementBlocked(dx,dz);
+    if(canBoth){avatar.position.x=THREE.MathUtils.clamp(avatar.position.x+dx,-29,29);avatar.position.z=THREE.MathUtils.clamp(avatar.position.z+dz,-24,24);}
+    else{if(canX)avatar.position.x=THREE.MathUtils.clamp(avatar.position.x+dx,-29,29);if(canZ)avatar.position.z=THREE.MathUtils.clamp(avatar.position.z+dz,-24,24);}
     if(Math.abs(dx)+Math.abs(dz)>.0001)avatar.rotation.y=walkHeading;
     const swing=Math.sin(performance.now()*.012)*.62;armPivots[0].rotation.x=swing;armPivots[1].rotation.x=-swing;legPivots[0].rotation.x=-swing;legPivots[1].rotation.x=swing;
     return true;
