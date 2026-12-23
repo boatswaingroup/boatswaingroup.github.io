@@ -303,7 +303,11 @@ try:
     assert restore_button.get_attribute("hidden") is None, "Saved asset restore control should remain available in the editor"
     driver.execute_script("arguments[0].click();", restore_button)
     WebDriverWait(driver, 10).until(lambda d: d.execute_script("return document.getElementById('animationStatus').textContent.startsWith('Restoring saved model')"))
-    WebDriverWait(driver, 60).until(lambda d: d.execute_script("const count=document.getElementById('assetCount').textContent, status=document.getElementById('animationStatus').textContent; return count === '1 imported model' || status.includes('Could not restore') || status.includes('Model import failed')"))
+    try:
+        WebDriverWait(driver, 15).until(lambda d: d.execute_script("const count=document.getElementById('assetCount').textContent, status=document.getElementById('animationStatus').textContent; return count === '1 imported model' || status.includes('Could not restore') || status.includes('Model import failed')"))
+    except Exception as error:
+        restore_state = driver.execute_script("return {count: document.getElementById('assetCount').textContent, status: document.getElementById('animationStatus').textContent, selected: document.getElementById('assetLibrarySelect').value}")
+        raise AssertionError("Saved GLB restore stalled: " + json.dumps(restore_state)) from error
     restore_state = driver.execute_script("return {count: document.getElementById('assetCount').textContent, status: document.getElementById('animationStatus').textContent}")
     assert restore_state["count"] == "1 imported model", "Saved GLB restore did not complete: " + restore_state["status"] + " · " + restore_state["count"]
     driver.find_element(By.ID, "exportSceneGlb").click()
