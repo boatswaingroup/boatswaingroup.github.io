@@ -308,7 +308,8 @@ function addImportedModel(file,cloudAssetId=null){
  function clearCameraPath(){cameraKeyframes=[];updateCameraKeyframeSummary()}
  function applyCameraPath(progress){if(!cameraKeyframes.length)return;let left=cameraKeyframes[0],right=cameraKeyframes[cameraKeyframes.length-1];for(let i=0;i<cameraKeyframes.length-1;i++){if(progress>=cameraKeyframes[i].progress&&progress<=cameraKeyframes[i+1].progress){left=cameraKeyframes[i];right=cameraKeyframes[i+1];break}}if(progress<=left.progress)right=left;if(progress>=right.progress)left=right;const span=right.progress-left.progress,t=span>0?THREE.MathUtils.clamp((progress-left.progress)/span,0,1):0;yaw=THREE.MathUtils.lerp(left.yaw,right.yaw,t);pitch=THREE.MathUtils.lerp(left.pitch,right.pitch,t);distance=THREE.MathUtils.lerp(left.distance,right.distance,t)}
  function startBuildAnimation(){
-  rebuild(window.__boatswainLatestDesign||{});window.__boatswainShowWalkView?.(window.__boatswainLatestDesign||{});
+  const currentDesign=window.__boatswainDesignDocument?.()||window.__boatswainLatestDesign||{};
+  rebuild(currentDesign);window.__boatswainShowWalkView?.(currentDesign);
   yaw=.8;pitch=.55;distance=38;
   const objects=[...house.children,...assetGroup.children];objects.forEach(object=>{if(!Number.isFinite(object.userData.buildFloorIndex))object.userData.buildFloorIndex=3;object.userData.buildTargetScale=object.scale.clone();object.scale.set(.001,.001,.001)});objects.sort((a,b)=>a.userData.buildFloorIndex-b.userData.buildFloorIndex);
   const floorStages=[...new Set(objects.map(object=>object.userData.buildFloorIndex))].sort((a,b)=>a-b);
