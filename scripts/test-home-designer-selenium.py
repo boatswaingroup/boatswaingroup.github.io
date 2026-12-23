@@ -288,7 +288,8 @@ try:
     driver.find_element(By.ID, "weatherPreset").send_keys("rain")
     assert "Night" in driver.find_element(By.ID, "environmentStatus").text
     assert "Rain" in driver.find_element(By.ID, "environmentStatus").text
-    library.find_elements(By.TAG_NAME, "option")[1].click()
+    driver.execute_script("arguments[0].value = 'selenium-triangle.glb'; arguments[0].dispatchEvent(new Event('change', { bubbles: true }));", library)
+    assert library.get_attribute("value") == "selenium-triangle.glb", "Saved model should be selected before restoration"
     driver.find_element(By.ID, "restoreLibraryAsset").click()
     wait.until(lambda d: d.find_element(By.ID, "assetCount").text == "2 imported models")
     driver.find_element(By.ID, "exportSceneGlb").click()
