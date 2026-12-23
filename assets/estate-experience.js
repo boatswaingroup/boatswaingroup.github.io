@@ -53,8 +53,17 @@ if (mount) {
     authoredEnvironmentActive=true;
     // Hide the old procedural environment so it cannot double up with the
     // authored geometry. Keep the avatar, lights, camera and interaction UI.
-    [ground,road,farmAccessRoad,footpath,streetLights,plotGroup,landscapeGroup,communityGroup,districtGroup,farm]
+    [ground,road,farmAccessRoad,footpath,streetLights,landscapeGroup,communityGroup,districtGroup,farm]
       .filter(Boolean).forEach(layer=>{layer.visible=false;});
+    // Keep plot meshes as invisible raycast proxies over Blender-authored plot
+    // surfaces so the existing live-inventory selection logic remains intact.
+    plotGroup.visible=true;
+    plotGroup.children.forEach(object=>{
+      if(object.isLineSegments){object.visible=false;return;}
+      if(object.isMesh&&object.material){
+        object.material.transparent=true;object.material.opacity=0;object.material.depthWrite=false;
+      }
+    });
     assetStatus.textContent='Blender 3D world loaded';
     assetStatus.style.border='1px solid #d9b85d';
     if(detail)detail.textContent='Blender-authored estate and farm environment loaded. Select a plot or approach an animal to interact.';
