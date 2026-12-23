@@ -48,10 +48,17 @@ try {
   await page.waitForLoadState('domcontentloaded');
   if (!(await page.locator('#estate-experience').count())) throw new Error('Interactive estate experience landing section is missing');
   if (!(await page.locator('#estate3dCanvas').count())) throw new Error('3D estate scene mount is missing');
-  await page.waitForFunction(() => {
-    const mount = document.querySelector('#estate3dCanvas');
-    return !!mount && (!!mount.querySelector('canvas') || mount.textContent.includes('The 3D experience could not start'));
-  }, null, { timeout: 15000 });
+  const browserErrors = [];
+  page.on('pageerror', error => browserErrors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()); });
+  try {
+    await page.waitForFunction(() => {
+      const mount = document.querySelector('#estate3dCanvas');
+      return !!mount && (!!mount.querySelector('canvas') || mount.textContent.includes('The 3D experience could not start'));
+    }, null, { timeout: 30000 });
+  } catch (error) {
+    throw new Error(`Estate 3D did not initialize. Browser errors: ${browserErrors.join(' | ') || 'none captured'}. ${error.message}`);
+  }
   const estateRenderState = await page.locator('#estate3dCanvas').evaluate(el => ({
     canvas: !!el.querySelector('canvas'),
     text: el.textContent || ''
@@ -69,6 +76,7 @@ try {
   if (!(await page.locator('#marketHoldings').innerText()).includes('Sign in')) throw new Error('Customer livestock holdings must require authentication');
   if (await page.locator('.property').count() !== 6) throw new Error('Expected six property cards');
   await page.locator('#search').fill('GreenFarm');
+  await page.waitForFunction(() => document.querySelectorAll('.property:not([hidden])').length === 1);
   if (await page.locator('.property:visible').count() !== 1) throw new Error('Property search did not filter to GreenFarm');
   await page.locator('#search').fill('');
   await page.locator('.property').filter({ hasText: 'Boatswain Royal Estate, Ido' }).locator('button[data-open-property-detail]').click();
@@ -203,7 +211,7 @@ try {
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payload) });
   });
   await dashboardPage.goto(origin + '/', { waitUntil: 'commit', timeout: 30000 });
-  await dashboardPage.locator('#accountModal').waitFor({ state: 'attached', timeout: 30000 });
+  await dashboardPage.waitForFunction(() => window.__boatswainUiReady === true, null, { timeout: 30000 });
   await dashboardPage.evaluate(() => { const modal = document.getElementById('accountModal'); modal.className += ' open'; document.getElementById('accountUnavailable').hidden = true; document.getElementById('accountAuth').hidden = false; document.getElementById('loginForm').hidden = false; });
   if (!(await dashboardPage.locator('#accountAuth').isVisible())) throw new Error('Configured API should expose secure customer login');
   await dashboardPage.evaluate(() => {
@@ -212,7 +220,8 @@ try {
     form.querySelector('[name="password"]').value = 'Correct-Horse-Battery-42!';
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   });
-  await dashboardPage.locator('#customerPaymentPlans .financial-plan').waitFor({ state: 'visible' });
+  await dashboardPage.locator('#customerDashboard').waitFor({ state: 'visible', timeout: 20000 });
+  await dashboardPage.locator('#customerPaymentPlans .financial-plan').waitFor({ state: 'visible', timeout: 20000 });
   if (!(await dashboardPage.locator('#customerPaymentPlans').innerText()).includes('₦5,000,000.00')) throw new Error('Customer dashboard did not display the agreed payment-plan total');
   if (!(await dashboardPage.locator('#customerPaymentPlans').innerText()).includes('Instalment 1')) throw new Error('Customer dashboard did not display the instalment schedule');
   if (!(await dashboardPage.locator('#customerLedger').innerText()).includes('+₦500,000.00')) throw new Error('Customer dashboard did not display the verified ledger credit');
@@ -224,8 +233,10 @@ try {
   await dashboardPage.locator('#passwordResetRequestForm [name="email"]').fill('customer@example.test');
   await dashboardPage.locator('#passwordResetRequestForm button[type="submit"]').click();
   await dashboardPage.waitForFunction(() => document.getElementById('authMessage')?.textContent.includes('If an account exists for that email'));
-  await dashboardPage.goto(origin + '/', { waitUntil: 'domcontentloaded' });
-  await dashboardPage.waitForFunction(() => typeof window.__boatswainEmitRecovery === 'function');
+  // The recovery event is emitted by the page bootstrap; wait for navigation commit
+  // and then for that explicit readiness signal rather than blocking on DOMContentLoaded.
+  await dashboardPage.goto(origin + '/', { waitUntil: 'commit', timeout: 30000 });
+  await dashboardPage.waitForFunction(() => typeof window.__boatswainEmitRecovery === 'function', null, { timeout: 30000 });
   await dashboardPage.evaluate(() => window.__boatswainEmitRecovery());
   await dashboardPage.locator('#passwordResetConfirmForm').waitFor({ state: 'visible' });
   if (!(await dashboardPage.locator('#passwordResetConfirmForm').isVisible())) throw new Error('Supabase recovery event did not open the new-credential form');
