@@ -208,7 +208,13 @@ try:
     animation_button.click()
     assert driver.find_element(By.ID, "walkView").is_displayed(), "Starting animation should switch to the 3D view"
     status = driver.find_element(By.ID, "animationStatus")
-    wait.until(lambda d: "3D build animation" in d.find_element(By.ID, "animationStatus").text)
+    try:
+        wait.until(lambda d: "3D build animation" in d.find_element(By.ID, "animationStatus").text)
+    except Exception:
+        print("Animation status at timeout:", driver.find_element(By.ID, "animationStatus").text)
+        print("Captured JavaScript errors:", driver.execute_script("return window.__browserErrors || []"))
+        print("Chrome console:", driver.get_log("browser")[-20:])
+        raise
     driver.find_element(By.ID, "addCameraKeyframeBtn").click()
     assert "1 keyframe" in driver.find_element(By.ID, "cameraKeyframeSummary").text, "Camera keyframe should be recorded"
     driver.execute_script("""
