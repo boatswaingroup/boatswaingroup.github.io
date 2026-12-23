@@ -38,6 +38,7 @@ jobs:
           node-version: 24
       - name: Check helper script syntax
         run: |
+          set -euxo pipefail
           python3 -m py_compile blender/boatswain_estate_scene.py
           bash -n scripts/import-winning-game-foundation.sh
           node --check scripts/dev.mjs
