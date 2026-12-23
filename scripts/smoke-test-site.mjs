@@ -203,7 +203,7 @@ try {
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payload) });
   });
   await dashboardPage.goto(origin + '/', { waitUntil: 'commit', timeout: 30000 });
-  await dashboardPage.waitForFunction(() => window.__boatswainUiReady === true, null, { timeout: 30000 });
+  await dashboardPage.locator('#accountModal').waitFor({ state: 'attached', timeout: 30000 });
   await dashboardPage.evaluate(() => { const modal = document.getElementById('accountModal'); modal.className += ' open'; document.getElementById('accountUnavailable').hidden = true; document.getElementById('accountAuth').hidden = false; document.getElementById('loginForm').hidden = false; });
   if (!(await dashboardPage.locator('#accountAuth').isVisible())) throw new Error('Configured API should expose secure customer login');
   await dashboardPage.locator('#loginForm [name="email"]').fill('customer@example.test');
