@@ -387,8 +387,16 @@ try:
     mobile_pad_rect = mobile_pad.rect
     assert mobile_pad_rect["x"] >= mobile_rect["x"] and mobile_pad_rect["y"] >= mobile_rect["y"], "Mobile walk controls must stay inside the viewport"
     assert mobile_pad_rect["x"] + mobile_pad_rect["width"] <= mobile_rect["x"] + mobile_rect["width"] + 2, "Mobile walk pad must not overflow the 3D viewport"
-    estate_mobile_overflow = driver.execute_script("return document.documentElement.scrollWidth > window.innerWidth + 1")
-    assert not estate_mobile_overflow, "Estate 3D HUD must not cause horizontal overflow on mobile"
+    estate_mobile_layout = driver.execute_script("""
+      const width = document.documentElement.scrollWidth;
+      const viewport = window.innerWidth;
+      const offenders = [...document.querySelectorAll('body *')].map(el => {
+        const rect = el.getBoundingClientRect();
+        return {tag: el.tagName, id: el.id, className: typeof el.className === 'string' ? el.className : '', left: Math.round(rect.left), right: Math.round(rect.right), width: Math.round(rect.width)};
+      }).filter(item => item.right > viewport + 1 || item.left < -1).sort((a,b) => b.right-a.right).slice(0,12);
+      return {width, viewport, offenders};
+    """)
+    assert estate_mobile_layout["width"] <= estate_mobile_layout["viewport"] + 1, "Estate 3D HUD mobile overflow: " + json.dumps(estate_mobile_layout)
     driver.save_screenshot(str(ARTIFACTS / "estate-3d-mobile.png"))
     browser_errors = driver.execute_script("return window.__browserErrors || []")
     assert not browser_errors, "Browser JavaScript errors: " + " | ".join(browser_errors)
