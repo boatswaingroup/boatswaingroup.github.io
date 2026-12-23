@@ -301,6 +301,7 @@ try:
     assert library.get_attribute("value") == "selenium-triangle.glb", "Saved model should be selected before restoration"
     restore_button = driver.find_element(By.ID, "restoreLibraryAsset")
     assert restore_button.get_attribute("hidden") is None, "Saved asset restore control should remain available in the editor"
+    WebDriverWait(driver, 15).until(lambda d: d.execute_script("return window.__boatswainRestoreReady === true"))
     try:
         driver.set_script_timeout(25)
         restore_state = driver.execute_async_script("""
