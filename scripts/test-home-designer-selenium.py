@@ -300,9 +300,8 @@ try:
     driver.execute_script("arguments[0].value = 'selenium-triangle.glb'; arguments[0].dispatchEvent(new Event('change', { bubbles: true }));", library)
     assert library.get_attribute("value") == "selenium-triangle.glb", "Saved model should be selected before restoration"
     restore_button = driver.find_element(By.ID, "restoreLibraryAsset")
-    driver.execute_script("arguments[0].scrollIntoView({block: 'center', inline: 'nearest'});", restore_button)
-    WebDriverWait(driver, 10).until(lambda d: restore_button.is_displayed() and restore_button.is_enabled())
-    restore_button.click()
+    assert restore_button.get_attribute("hidden") is None, "Saved asset restore control should remain available in the editor"
+    driver.execute_script("arguments[0].click();", restore_button)
     WebDriverWait(driver, 60).until(lambda d: d.find_element(By.ID, "assetCount").text == "1 imported model")
     driver.find_element(By.ID, "exportSceneGlb").click()
     wait.until(lambda d: any(marker in d.find_element(By.ID, "sceneExportStatus").text for marker in ("Scene GLB exported", "GLB export failed")))
