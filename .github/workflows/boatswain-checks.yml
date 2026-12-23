@@ -14,6 +14,7 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16
@@ -34,12 +35,14 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
       - name: Check helper script syntax
         run: |
+          set -euxo pipefail
           python3 -m py_compile blender/boatswain_estate_scene.py
           bash -n scripts/import-winning-game-foundation.sh
           node --check scripts/dev.mjs
+          node --check scripts/smoke-test-farm-operations.mjs
           node --check scripts/build-android-web.mjs
           node scripts/build-android-web.mjs
           test -s android/www/index.html
@@ -47,6 +50,8 @@ jobs:
           test -s android/www/farm-world.html
           test -s android/www/academy.html
           test -s android/www/workforce.html
+          test -s android/www/farm-operations.html
+          test -s android/www/assets/farm-operations.js
           test -s android/www/construction-studio.html
           test -s android/www/property-income.html
           test -s android/www/architectural-model.js
@@ -57,6 +62,7 @@ jobs:
           test -s android/www/vendor/three/examples/jsm/exporters/GLTFExporter.js
           node --check assets/estate-experience.js
           node --check assets/farm-market.js
+          node --check assets/farm-operations.js
           node --check assets/livestock-care-planner.js
           node --check assets/academy-portal.js
           node --check assets/workforce-portal.js
@@ -150,13 +156,17 @@ jobs:
           npm install --no-save playwright
           npx playwright install chromium
       - name: Smoke-test Boatswain website in Chromium
+        timeout-minutes: 5
         run: node scripts/smoke-test-site.mjs
+      - name: Smoke-test farm operations console in Chromium
+        timeout-minutes: 5
+        run: node scripts/smoke-test-farm-operations.mjs
       - name: Set up Python for Selenium reference-site audit
         uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Install Chromium and Selenium
-        uses: browser-actions/setup-chrome@v2
+        uses: browser-actions/setup-chrome@v1
         with:
           chrome-version: stable
       - name: Install Selenium audit dependency

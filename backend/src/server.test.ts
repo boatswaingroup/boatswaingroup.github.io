@@ -3,11 +3,11 @@ import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import { CustomerRole, PrismaClient } from '@prisma/client';
 import jwt from 'jsonwebtoken';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { app, prisma, setPasswordResetEmailSenderForTests } from './server.js';
 import { settleVerifiedWalletFunding } from './wallet-funding-ledger.js';
 
-const suffix = `test-${Date.now()}`;
+const suffix = `test-${randomUUID()}`;
 function testAccountNumber(label: string) {
   const hash = createHash('sha256').update(`${suffix}-${label}`).digest('hex').slice(0, 16);
   return (1000000000n + BigInt(`0x${hash}`) % 9000000000n).toString();

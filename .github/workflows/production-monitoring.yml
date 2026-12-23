@@ -7,6 +7,8 @@ on:
       - "docs/PRODUCTION_MONITORING_RUNBOOK.md"
       - "docs/PRODUCTION_READINESS_MATRIX.md"
   workflow_dispatch:
+  schedule:
+    - cron: "*/15 * * * *"
 
 permissions:
   contents: read
@@ -38,7 +40,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          BASE="https://vpjqwkmnwdlbbibkzdip.supabase.co/functions/v1/boatswain-api"
+          BASE="https://qjhhyspzanbvyayvtsiv.supabase.co/functions/v1/boatswain-api"
           for ROUTE in health ready; do
             BODY="$(mktemp)"
             STATUS="$(curl --silent --show-error --location --retry 3 --retry-all-errors --retry-delay 2 --max-time 25 --output "$BODY" --write-out '%{http_code}' "$BASE/$ROUTE")"
@@ -55,7 +57,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          URL="https://vpjqwkmnwdlbbibkzdip.supabase.co/functions/v1/boatswain-api/api/estates"
+          URL="https://qjhhyspzanbvyayvtsiv.supabase.co/functions/v1/boatswain-api/api/estates"
           BODY="$(mktemp)"
           STATUS="$(curl --silent --show-error --location --retry 2 --retry-all-errors --retry-delay 2 --max-time 25 --output "$BODY" --write-out '%{http_code}' "$URL")"
           if [ "$STATUS" != "200" ]; then
@@ -70,7 +72,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          URL="https://vpjqwkmnwdlbbibkzdip.supabase.co/functions/v1/boatswain-api/api/academy/courses"
+          URL="https://qjhhyspzanbvyayvtsiv.supabase.co/functions/v1/boatswain-api/api/academy/courses"
           BODY="$(mktemp)"
           STATUS="$(curl --silent --show-error --location --retry 2 --retry-all-errors --retry-delay 2 --max-time 25 --output "$BODY" --write-out '%{http_code}' "$URL")"
           if [ "$STATUS" != "200" ]; then

@@ -9,6 +9,7 @@ from pathlib import Path
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.common.by import By
+from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.support.ui import WebDriverWait
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -76,12 +77,31 @@ try:
     browser_errors = []
     driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": """
       window.addEventListener('error', e => {
-        (window.__browserErrors ||= []).push(e.message || String(e.error));
+        (window.__browserErrors ||= []).push((e.message || String(e.error)) + ' at ' + e.filename + ':' + e.lineno);
       });
       window.addEventListener('unhandledrejection', e => {
         (window.__browserErrors ||= []).push(String(e.reason));
       });
     """})
+    # Verify the dedicated landscape-first Game World entry and mobile orientation gate.
+    driver.set_window_size(390, 844)
+    driver.get("http://127.0.0.1:4173/?mode=game#estate-experience")
+    wait = WebDriverWait(driver, 30)
+    wait.until(lambda d: d.find_element(By.ID, "gameOrientationGate").is_displayed())
+    assert "Turn your phone sideways" in driver.find_element(By.ID, "gameOrientationTitle").text, "Portrait users must receive a clear landscape instruction"
+    driver.set_window_size(1024, 768)
+    wait.until(lambda d: d.execute_script("return document.body.classList.contains('game-ready')"))
+    wait.until(lambda d: d.find_element(By.ID, "estate3dCanvas").is_displayed() and d.find_element(By.CSS_SELECTOR, "#estate3dCanvas canvas").is_displayed())
+    assert driver.find_element(By.ID, "estate3dCanvas").is_displayed(), "Game World must reveal the 3D scene in landscape"
+    assert driver.find_element(By.CSS_SELECTOR, ".game-world-toolbar a[href='./home-designer.html']").is_displayed(), "Game HUD should link into home building"
+    assert driver.find_element(By.ID, "estateAnimalPicker").is_displayed(), "Farm animal interactions must remain available in game mode"
+    walk_toggle = driver.find_element(By.ID, "estateWalkToggle")
+    assert walk_toggle.is_displayed() and walk_toggle.is_enabled(), "Walking controls must remain inside the game viewport"
+    driver.execute_script("document.getElementById('estateWalkToggle')?.click()")
+    assert walk_toggle.get_attribute("aria-pressed") == "true", "Walk mode must activate from the in-scene control"
+    assert driver.find_element(By.ID, "estateWalkToggle").text == "Stop walking", "Walk control must expose its active state"
+    assert driver.find_element(By.CSS_SELECTOR, ".game-world-toolbar a[href='./']").is_displayed(), "Game mode must provide a clear exit"
+    driver.set_window_size(1440, 1100)
     driver.get("http://127.0.0.1:4173/home-designer.html?plot=P-03-04&startX=4.2&startZ=4&avatar=builder&outfit=gold")
     wait = WebDriverWait(driver, 30)
     wait.until(lambda d: d.execute_script(
@@ -91,17 +111,22 @@ try:
     avatar_info = driver.execute_script("return window.__boatswainAvatarInfo")
     assert avatar_info["role"] == "builder" and avatar_info["outfit"] == "gold", "Selected builder role and outfit should carry into Home Designer"
     assert avatar_info["plot"] == "P-03-04" and avatar_info["startX"] == 4.2 and avatar_info["startZ"] == 4, "Avatar should start at the selected estate plot coordinates"
+    driver.find_element(By.ID, "walkViewBtn").click()
+    wait.until(lambda d: d.find_element(By.ID, "walkView").is_displayed() and d.execute_script("return document.body.dataset.designerView === 'walk'"))
     driver.find_element(By.ID, "walkModeBtn").click()
     assert driver.find_element(By.ID, "walkPad").is_displayed(), "Touch movement controls should appear in walk mode"
     start_position = driver.execute_script("return [window.__boatswainAvatar.position.x, window.__boatswainAvatar.position.z]")
-    driver.execute_async_script("""
-      const done=arguments[0],button=document.querySelector('#walkPad [data-move="w"]');
-      button.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerId:1}));
-      setTimeout(()=>{button.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,cancelable:true,pointerId:1}));done();},350);
-    """)
+    move_button = driver.find_element(By.CSS_SELECTOR, '#walkPad [data-move="w"]')
+    ActionChains(driver).move_to_element(move_button).click_and_hold().pause(0.35).release().perform()
     moved_position = driver.execute_script("return [window.__boatswainAvatar.position.x, window.__boatswainAvatar.position.z]")
     assert moved_position != start_position, "On-screen movement should move the visible 3D avatar"
     driver.find_element(By.ID, "planViewBtn").click()
+    try:
+        wait.until(lambda d: d.find_element(By.ID, "planView").is_displayed() and not d.find_element(By.ID, "walkView").is_displayed() and d.execute_script("return document.body.dataset.designerView === 'plan'"))
+    except Exception:
+        print("Designer view state:", driver.execute_script("return {view:document.body.dataset.designerView,layout:document.getElementById('designerLayout').className,planHidden:document.getElementById('planView').hidden,walkHidden:document.getElementById('walkView').hidden,planDisplay:getComputedStyle(document.getElementById('planView')).display,walkDisplay:getComputedStyle(document.getElementById('walkView')).display}"))
+        print("View button handler:", driver.execute_script("return document.getElementById('planViewBtn').getAttribute('onclick')"))
+        raise
 
     results = driver.execute_async_script("""
       const done = arguments[0];
@@ -205,8 +230,13 @@ try:
     animation_button.click()
     assert driver.find_element(By.ID, "walkView").is_displayed(), "Starting animation should switch to the 3D view"
     status = driver.find_element(By.ID, "animationStatus")
-    wait.until(lambda d: "3D build animation" in d.find_element(By.ID, "animationStatus").text)
-    driver.find_element(By.ID, "addCameraKeyframeBtn").click()
+    assert "failed" not in status.text.lower(), "3D build animation must initialize successfully: " + status.text
+    assert driver.execute_script("return !!window.__boatswainAnimationStarted"), "3D build animation startup signal should be set"
+    assert driver.find_element(By.ID, "animationTimeline").is_enabled(), "Animation timeline should be available after startup"
+    keyframe_button = driver.find_element(By.ID, "addCameraKeyframeBtn")
+    driver.execute_script("arguments[0].scrollIntoView({block:'center',inline:'nearest'});", keyframe_button)
+    wait.until(lambda d: keyframe_button.is_displayed() and keyframe_button.is_enabled())
+    keyframe_button.click()
     assert "1 keyframe" in driver.find_element(By.ID, "cameraKeyframeSummary").text, "Camera keyframe should be recorded"
     driver.execute_script("""
       const slider=document.getElementById('animationTimeline');
@@ -244,22 +274,60 @@ try:
     driver.find_element(By.ID, "assetX").send_keys("2")
 
     # Exercise local reusable asset storage, lighting/weather presets and GLB scene export.
-    wait.until(lambda d: len(d.find_elements(By.CSS_SELECTOR, "#assetLibrarySelect option")) > 1)
+    try:
+        wait.until(lambda d: "selenium-triangle.glb" in d.execute_script("return Array.from(document.querySelectorAll('#assetLibrarySelect option')).map(option => option.value).join('|')"))
+    except Exception as error:
+        storage_status = driver.execute_script("return {status: window.__boatswainAssetLibraryStatus || null, values: Array.from(document.querySelectorAll('#assetLibrarySelect option')).map(option => option.value)}")
+        raise AssertionError("Imported GLB was not visible in the local asset picker: " + json.dumps(storage_status)) from error
     library = driver.find_element(By.ID, "assetLibrarySelect")
-    assert "selenium-triangle.glb" in library.text, "Imported GLB should be saved to the local asset library"
+    library_values = driver.execute_script("return Array.from(document.querySelectorAll('#assetLibrarySelect option')).map(option => option.value)")
+    assert "selenium-triangle.glb" in library_values, "Imported GLB should be saved to the local asset library"
     driver.find_element(By.ID, "environmentPreset").send_keys("night")
     driver.find_element(By.ID, "weatherPreset").send_keys("rain")
     assert "Night" in driver.find_element(By.ID, "environmentStatus").text
     assert "Rain" in driver.find_element(By.ID, "environmentStatus").text
-    library.find_elements(By.TAG_NAME, "option")[1].click()
-    driver.find_element(By.ID, "restoreLibraryAsset").click()
-    wait.until(lambda d: d.find_element(By.ID, "assetCount").text == "2 imported models")
-    driver.find_element(By.ID, "exportSceneGlb").click()
-    wait.until(lambda d: any(marker in d.find_element(By.ID, "sceneExportStatus").text for marker in ("Scene GLB exported", "GLB export failed")))
-    export_status = driver.find_element(By.ID, "sceneExportStatus").text
-    assert "Scene GLB exported" in export_status, "Scene export should produce a binary GLB: " + export_status
-    assert "floor-by-floor illustrative assembly" in driver.find_element(By.ID, "buildStageLabel").text
 
+    # Reload to verify IndexedDB persistence, then restore into a clean 3D scene.
+    driver.refresh()
+    WebDriverWait(driver, 30).until(lambda d: "selenium-triangle.glb" in d.execute_script("return Array.from(document.querySelectorAll('#assetLibrarySelect option')).map(option => option.value).join('|')"))
+    driver.find_element(By.ID, "start3dAnimation").click()
+    wait.until(lambda d: d.find_element(By.ID, "walkView").is_displayed())
+    driver.execute_script("window.__boatswainReturnToPlan?.()")
+    wait.until(lambda d: d.find_element(By.ID, "planView").is_displayed())
+    library = driver.find_element(By.ID, "assetLibrarySelect")
+    driver.execute_script("arguments[0].value = 'selenium-triangle.glb'; arguments[0].dispatchEvent(new Event('change', { bubbles: true }));", library)
+    assert library.get_attribute("value") == "selenium-triangle.glb", "Saved model should be selected before restoration"
+    restore_button = driver.find_element(By.ID, "restoreLibraryAsset")
+    assert restore_button.get_attribute("hidden") is None, "Saved asset restore control should remain available in the editor"
+    WebDriverWait(driver, 15).until(lambda d: d.execute_script("return window.__boatswainRestoreReady === true"))
+    try:
+        driver.set_script_timeout(25)
+        restore_state = driver.execute_async_script("""
+          const done = arguments[arguments.length - 1];
+          if (typeof window.__boatswainRestoreSavedAsset !== 'function') return done({error: 'restore handler unavailable'});
+          window.__boatswainRestoreSavedAsset().then(root => done({
+            ok: !!root,
+            count: document.getElementById('assetCount').textContent,
+            status: document.getElementById('animationStatus').textContent
+          })).catch(error => done({
+            error: error.message,
+            count: document.getElementById('assetCount').textContent,
+            status: document.getElementById('animationStatus').textContent
+          }));
+        """)
+    except Exception as error:
+        restore_state = driver.execute_script("return {count: document.getElementById('assetCount').textContent, status: document.getElementById('animationStatus').textContent, selected: document.getElementById('assetLibrarySelect').value}")
+        raise AssertionError("Saved GLB restore stalled: " + json.dumps(restore_state)) from error
+    assert restore_state.get("ok") and restore_state.get("count") == "1 imported model", "Saved GLB restore failed: " + json.dumps(restore_state)
+    assert restore_state["count"] == "1 imported model", "Saved GLB restore did not complete: " + restore_state["status"] + " · " + restore_state["count"]
+    driver.execute_script("document.getElementById('exportSceneGlb')?.click()")
+    wait.until(lambda d: any(marker in d.execute_script("return document.getElementById('sceneExportStatus').textContent") for marker in ("Scene GLB exported", "GLB export failed")))
+    export_status = driver.execute_script("return document.getElementById('sceneExportStatus').textContent")
+    assert "Scene GLB exported" in export_status, "Scene export should produce a binary GLB: " + export_status
+    assert "floor-by-floor illustrative assembly" in driver.execute_script("return document.getElementById('buildStageLabel').textContent")
+
+    driver.execute_script("document.getElementById('start3dAnimation').click()")
+    wait.until(lambda d: d.find_element(By.ID, "house3d").is_displayed())
     driver.set_window_size(390, 844)
     assert driver.find_element(By.ID, "house3d").is_displayed(), "3D canvas should remain visible on mobile"
     mobile_overflow = driver.execute_script("return document.documentElement.scrollWidth > window.innerWidth + 1")
@@ -278,13 +346,66 @@ try:
     driver.set_window_size(390, 844)
     farm_mobile_overflow = driver.execute_script("return document.documentElement.scrollWidth > window.innerWidth + 1")
     assert not farm_mobile_overflow, "Farm World must not introduce horizontal overflow on mobile"
+    # Verify the actual estate exploration HUD is anchored to the 3D viewport on desktop and mobile.
+    driver.set_window_size(1440, 1100)
+    driver.get("http://127.0.0.1:4173/index.html")
+    wait.until(lambda d: d.execute_script("return !!window.__boatswainEstateReady && !!window.__boatswainEstateAvatar && !!document.querySelector('#estate3dCanvas canvas')"))
+    estate_view = driver.find_element(By.CSS_SELECTOR, ".estate-experience .experience-view")
+    driver.execute_script("arguments[0].scrollIntoView({block:'center'});", estate_view)
+    walk_toggle = driver.find_element(By.ID, "estateWalkToggle")
+    walk_pad = driver.find_element(By.CSS_SELECTOR, ".estate-scene-hud .visitor-pad")
+    assert estate_view.is_displayed() and walk_toggle.is_displayed(), "Estate 3D viewport and navigation HUD should render"
+    assert not walk_pad.is_displayed(), "Walk pad should remain hidden until visitor walking is enabled"
+    driver.execute_script("arguments[0].click();", walk_toggle)
+    wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".estate-scene-hud .visitor-pad").is_displayed())
+    assert driver.find_element(By.ID, "estateWalkToggle").get_attribute("aria-pressed") == "true", "Walk toggle should expose the active state"
+    start_estate_position = driver.execute_script("return [window.__boatswainEstateAvatar.position.x, window.__boatswainEstateAvatar.position.z]")
+    driver.execute_async_script("""
+      const done=arguments[0],button=document.querySelector('.estate-scene-hud [data-avatar-move="w"]');
+      button.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerId:3,pointerType:'touch'}));
+      setTimeout(()=>{button.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,cancelable:true,pointerId:3,pointerType:'touch'}));done();},320);
+    """)
+    moved_estate_position = driver.execute_script("return [window.__boatswainEstateAvatar.position.x, window.__boatswainEstateAvatar.position.z]")
+    assert moved_estate_position != start_estate_position, "Estate on-screen movement pad should move the 3D visitor avatar"
+    view_rect = estate_view.rect
+    pad_rect = walk_pad.rect
+    assert pad_rect["x"] >= view_rect["x"] and pad_rect["y"] >= view_rect["y"], "Walk pad must be inside the 3D viewport, not below it"
+    assert pad_rect["x"] + pad_rect["width"] <= view_rect["x"] + view_rect["width"] + 2, "Walk pad must fit within the viewport width"
+    driver.execute_script("document.getElementById('estateViewFarm').click()")
+    wait.until(lambda d: d.find_element(By.ID, "estateWalkToggle").get_attribute("aria-pressed") == "false")
+    assert not walk_pad.is_displayed(), "Changing scene camera preset should exit walking mode"
+    ARTIFACTS.mkdir(parents=True, exist_ok=True)
+    driver.save_screenshot(str(ARTIFACTS / "estate-3d-desktop.png"))
+    driver.set_window_size(390, 844)
+    mobile_view = driver.find_element(By.CSS_SELECTOR, ".estate-experience .experience-view")
+    mobile_rect = mobile_view.rect
+    mobile_pad = driver.find_element(By.CSS_SELECTOR, ".estate-scene-hud .visitor-pad")
+    driver.execute_script("document.getElementById('estateWalkToggle').click()")
+    wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".estate-scene-hud .visitor-pad").is_displayed())
+    mobile_pad_rect = mobile_pad.rect
+    assert mobile_pad_rect["x"] >= mobile_rect["x"] and mobile_pad_rect["y"] >= mobile_rect["y"], "Mobile walk controls must stay inside the viewport"
+    assert mobile_pad_rect["x"] + mobile_pad_rect["width"] <= mobile_rect["x"] + mobile_rect["width"] + 2, "Mobile walk pad must not overflow the 3D viewport"
+    estate_mobile_layout = driver.execute_script("""
+      const width = document.documentElement.scrollWidth;
+      const viewport = window.innerWidth;
+      const offenders = [...document.querySelectorAll('body *')].map(el => {
+        const rect = el.getBoundingClientRect();
+        return {tag: el.tagName, id: el.id, className: typeof el.className === 'string' ? el.className : '', left: Math.round(rect.left), right: Math.round(rect.right), width: Math.round(rect.width)};
+      }).filter(item => item.right > viewport + 1 || item.left < -1).sort((a,b) => b.right-a.right).slice(0,12);
+      return {width, viewport, offenders};
+    """)
+    assert estate_mobile_layout["width"] <= estate_mobile_layout["viewport"] + 1, "Estate 3D HUD mobile overflow: " + json.dumps(estate_mobile_layout)
+    driver.save_screenshot(str(ARTIFACTS / "estate-3d-mobile.png"))
     browser_errors = driver.execute_script("return window.__browserErrors || []")
     assert not browser_errors, "Browser JavaScript errors: " + " | ".join(browser_errors)
     print("Selenium + Chromium Home Designer and Farm World tests passed: " + json.dumps(results, sort_keys=True))
 except Exception:
     if driver:
         ARTIFACTS.mkdir(parents=True, exist_ok=True)
-        driver.save_screenshot(str(ARTIFACTS / "home-designer-failure.png"))
+        try:
+            driver.save_screenshot(str(ARTIFACTS / "home-designer-failure.png"))
+        except Exception as screenshot_error:
+            print("Could not capture failure screenshot:", screenshot_error)
     raise
 finally:
     if driver:

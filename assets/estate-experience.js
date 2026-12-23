@@ -14,7 +14,7 @@ if (mount) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   const compactDevice = matchMedia('(max-width: 700px), (pointer: coarse)').matches;
   renderer.setPixelRatio(Math.min(devicePixelRatio, compactDevice ? 1.25 : 2));
-  renderer.shadowMap.enabled = !compactDevice;
+  renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   if (!compactDevice) {
     renderer.shadowMap.autoUpdate = true;
@@ -30,64 +30,62 @@ if (mount) {
   renderer.domElement.setAttribute('aria-label','Interactive 3D estate and farm model. Drag to orbit, pinch or scroll to zoom, right-drag to pan, and use arrow keys when the model is focused.');
   mount.append(renderer.domElement);
 
-  // Optional authored Blender scene. The procedural world remains the
-  // interactive fallback until a reviewed GLB is generated and bundled.
-  const assetControl=document.createElement('div');
-  assetControl.style.cssText='position:absolute;z-index:5;top:12px;right:12px;display:flex;gap:8px;align-items:center;max-width:calc(100% - 24px);';
+  // Blender-authored GLB is the primary environment. Procedural meshes remain
+  // a deliberate fallback only when the authored asset cannot be loaded.
   const assetStatus=document.createElement('span');
-  assetStatus.textContent='3D asset: checking…';
-  assetStatus.style.cssText='background:#102a24e8;color:#fff;padding:7px 10px;border-radius:8px;font:12px/1.3 system-ui;max-width:190px;';
-  const assetButton=document.createElement('button');
-  assetButton.type='button';
-  assetButton.textContent='Load detailed 3D model';
-  assetButton.disabled=true;
-  assetButton.style.cssText='border:1px solid #d5a84b;background:#174b3b;color:#fff;padding:8px 11px;border-radius:8px;font:600 12px system-ui;cursor:pointer;';
-  assetControl.append(assetStatus,assetButton);
+  assetStatus.textContent='Loading Blender-authored estate…';
+  assetStatus.style.cssText='position:absolute;z-index:5;top:58px;left:12px;background:#102a24e8;color:#fff;padding:7px 10px;border-radius:8px;font:12px/1.3 system-ui;max-width:220px;';
   mount.style.position='relative';
-  mount.append(assetControl);
+  mount.append(assetStatus);
+  const authoredLoader=new GLTFLoader();
   let authoredEnvironment=null;
   let authoredEnvironmentActive=false;
-  let previousLayerVisibility=null;
-  const authoredLoader=new GLTFLoader();
   authoredLoader.load('./assets/3d/boatswain-estate.glb',gltf=>{
     authoredEnvironment=gltf.scene;
-    authoredEnvironment.name='Boatswain authored Blender environment';
+    authoredEnvironment.name='Boatswain Blender-authored estate master';
     authoredEnvironment.traverse(object=>{
-      if(object.isMesh){object.castShadow=true;object.receiveShadow=true;}
-    });
-    authoredEnvironment.visible=false;
-    scene.add(authoredEnvironment);
-    assetStatus.textContent='Detailed Blender environment ready';
-    assetButton.disabled=false;
-    assetButton.textContent='Show detailed 3D model';
-    assetButton.addEventListener('click',()=>{
-      authoredEnvironmentActive=!authoredEnvironmentActive;
-      authoredEnvironment.visible=authoredEnvironmentActive;
-      if(authoredEnvironmentActive){
-        previousLayerVisibility=new Map(scene.children.filter(object=>object!==authoredEnvironment&&!(object.isLight||object.isCamera)).map(object=>[object,object.visible]));
-        previousLayerVisibility.forEach((visible,object)=>{object.visible=false;});
-        assetStatus.textContent='Viewing authored 3D environment';
-        assetButton.textContent='Return to interactive world';
-        if(detail)detail.textContent='Blender-authored GLB environment preview. Return to the interactive world to select plots, walk as a visitor and interact with farm animals.';
-      }else{
-        previousLayerVisibility?.forEach((visible,object)=>{object.visible=visible;});
-        previousLayerVisibility=null;
-        assetStatus.textContent='Interactive 3D world active';
-        assetButton.textContent='Show detailed 3D model';
-        if(detail)detail.textContent='Interactive estate and farm world restored.';
+      if(object.isMesh){
+        object.castShadow=true;object.receiveShadow=true;
+        if(object.userData?.animalId && typeof animalTargets!=='undefined')animalTargets.push(object);
       }
     });
+    scene.add(authoredEnvironment);
+    authoredEnvironmentActive=true;
+    // Hide the old procedural environment so it cannot double up with the
+    // authored geometry. Keep the avatar, lights, camera and interaction UI.
+    [ground,road,farmAccessRoad,footpath,streetLights,landscapeGroup,communityGroup,districtGroup,farm]
+      .filter(Boolean).forEach(layer=>{layer.visible=false;});
+    // Keep plot meshes as invisible raycast proxies over Blender-authored plot
+    // surfaces so the existing live-inventory selection logic remains intact.
+    plotGroup.visible=true;
+    plotGroup.children.forEach(object=>{
+      if(object.isLineSegments){object.visible=false;return;}
+      if(object.isMesh&&object.material){
+        object.material.transparent=true;object.material.opacity=0;object.material.depthWrite=false;
+      }
+    });
+    assetStatus.textContent='Blender 3D world loaded';
+    assetStatus.style.border='1px solid #d9b85d';
+    if(detail)detail.textContent='Blender-authored estate and farm environment loaded. Select a plot or approach an animal to interact.';
+    window.__boatswainAuthoredWorld={loaded:true,source:'assets/3d/boatswain-estate.glb',coordinateSystem:'glTF Y-up (exported from Blender XYZ metres)'};
+    // The GLB contains interaction extras; preserve their IDs for raycast systems.
+    const anchors=[];
+    authoredEnvironment.traverse(object=>{
+      const data=object.userData||{};
+      if(data.boatswain_interaction_id)anchors.push({id:data.boatswain_interaction_id,type:data.boatswain_interaction_type,object});
+    });
+    window.__boatswainWorldAnchors=anchors;
   },event=>{
-    if(event.total>0)assetStatus.textContent='Loading detailed 3D model '+Math.round(event.loaded/event.total*100)+'%';
+    if(event.total>0)assetStatus.textContent='Loading Blender world '+Math.round(event.loaded/event.total*100)+'%';
   },error=>{
-    assetStatus.textContent='Procedural 3D world active · GLB not installed';
-    assetButton.hidden=true;
-    console.info('[Boatswain 3D] Optional Blender GLB not present; using interactive procedural scene.',error);
+    assetStatus.textContent='Blender asset unavailable · procedural fallback';
+    console.warn('[Boatswain 3D] Blender GLB failed to load; fallback scene retained.',error);
+    window.__boatswainAuthoredWorld={loaded:false,error:String(error)};
   });
   scene.add(new THREE.HemisphereLight('#f5fff7', '#71836d', 2.1));
   const sun = new THREE.DirectionalLight('#fff2d3', 2.5);
-  sun.position.set(-12, 24, 15); sun.castShadow = !compactDevice;
-  sun.shadow.mapSize.set(compactDevice ? 512 : 2048, compactDevice ? 512 : 2048);
+  sun.position.set(-12, 24, 15); sun.castShadow = true;
+  sun.shadow.mapSize.set(compactDevice ? 1024 : 2048, compactDevice ? 1024 : 2048);
   sun.shadow.camera.left = -42; sun.shadow.camera.right = 42;
   sun.shadow.camera.top = 38; sun.shadow.camera.bottom = -38;
   sun.shadow.normalBias = 0.035; sun.shadow.bias = -0.00012;
@@ -321,12 +319,39 @@ if (mount) {
   }
   const shoes=new THREE.Mesh(new THREE.BoxGeometry(.48,.12,.34),new THREE.MeshStandardMaterial({color:'#302d29'}));shoes.position.set(0,.08,.04);avatar.add(shoes);
   avatar.position.set(2,0,18);scene.add(avatar);
+  // Optional MakeHuman character export (FBX -> Blender -> GLB). Keep the
+  // avatar root so existing walking, collision and spawn-point code controls it.
+  let makeHumanMixer=null;
+  const makeHumanClock=new THREE.Clock();
+  authoredLoader.load('./assets/3d/characters/runtime/visitor.glb',gltf=>{
+    const model=gltf.scene;
+    const box=new THREE.Box3().setFromObject(model);
+    const size=box.getSize(new THREE.Vector3());
+    const height=Math.max(size.y,.01);
+    model.scale.setScalar(1.82/height);
+    const normalizedBox=new THREE.Box3().setFromObject(model);
+    model.position.y-=normalizedBox.min.y;
+    avatar.children.forEach(child=>{child.visible=false;});
+    model.traverse(object=>{if(object.isMesh){object.castShadow=true;object.receiveShadow=true;}});
+    avatar.add(model);
+    if(gltf.animations.length){
+      makeHumanMixer=new THREE.AnimationMixer(model);
+      const idle=gltf.animations.find(clip=>/idle|stand/i.test(clip.name))||gltf.animations[0];
+      makeHumanMixer.clipAction(idle).play();
+    }
+    window.__boatswainMakeHumanCharacter={loaded:true,height:1.82,clips:gltf.animations.map(clip=>clip.name)};
+    if(detail)detail.textContent='MakeHuman character loaded and fitted to the game avatar. Walking controls remain active.';
+  },undefined,error=>{
+    window.__boatswainMakeHumanCharacter={loaded:false,error:String(error)};
+    console.info('[Boatswain 3D] No visitor.glb MakeHuman export found; built-in avatar retained.',error);
+  });
   const avatarRoles={resident:{shirt:'#315c48',trousers:'#34424a'},builder:{shirt:'#d49a38',trousers:'#4c5154'},farmer:{shirt:'#567d3e',trousers:'#6a4933'}};
   function setAvatarRole(role){const style=avatarRoles[role]||avatarRoles.resident;shirtMat.color.set(style.shirt);trouserMat.color.set(style.trousers);builderHelmet.visible=role==='builder';farmerHat.visible=role==='farmer';}
   function setAvatarSkin(tone){const tones={warm:'#a96f4e',deep:'#70432f',light:'#d7a47d',golden:'#bd875e'};skinMat.color.set(tones[tone]||tones.warm);}
   function setAvatarBuild(build){const options={slim:{torsoX:.84,torsoZ:.9,shoulder:.29,stance:.12},average:{torsoX:1,torsoZ:1,shoulder:.34,stance:.14},athletic:{torsoX:1.2,torsoZ:1.12,shoulder:.39,stance:.16}};const style=options[build]||options.average;torso.scale.set(style.torsoX,1,style.torsoZ);armPivots.forEach((arm,index)=>{arm.position.x=(index===0?-1:1)*style.shoulder});legPivots.forEach((leg,index)=>{leg.position.x=(index===0?-1:1)*style.stance});}
   function setAvatarHair(style){hair.visible=style!=='bald';hair.scale.set(1,style==='long'?1.45:style==='short'?.82:1,1);}
-  let avatarWalking=false;const movementKeys=new Set();let walkHeading=0;
+  let avatarWalking=false;const movementKeys=new Set();let walkHeading=0,walkPitch=0;
+  function syncWalkControls(){const shell=document.querySelector('.estate-experience .experience-shell');shell?.classList.toggle('is-walking',avatarWalking);const button=document.querySelector('#estateWalkToggle');if(button){button.textContent=avatarWalking?'Stop walking':'Walk as visitor';button.setAttribute('aria-pressed',String(avatarWalking));}const hint=document.querySelector('#estateSceneHint');if(hint)hint.textContent=avatarWalking?'Hold the on-screen pad or use WASD / arrow keys · Drag to look around':'Drag to orbit · Pinch to zoom · Select a plot to inspect';}
   const animalStatus=document.querySelector('#estateAnimalStatus');
   let activeAnimal=null;
   function selectAnimal(mesh){
@@ -362,20 +387,29 @@ if (mount) {
     else if(value==='plot'&&selectedLivePlot){const point=selected?.userData.source==='live'?selected.position:new THREE.Vector3(14,0,-12);avatar.position.set(point.x,0,point.z+2);setStage(3);cameraGoal.copy(point);cameraGoal.z+=2;}
     else{avatar.position.set(2,0,18);setStage(2);setCameraPreset('estate');}
     avatarWalking=true;
-    const toggle=document.querySelector('#estateWalkToggle');if(toggle){toggle.textContent='Stop walking';toggle.setAttribute('aria-pressed','true');}
+    syncWalkControls();
+  }
+  const movementRaycaster=new THREE.Raycaster();
+  const movementObstacles=[communityGroup,farm,landscapeGroup].filter(Boolean);
+  function movementBlocked(dx,dz){
+    const length=Math.hypot(dx,dz);if(length<.00001)return false;
+    movementRaycaster.set(new THREE.Vector3(avatar.position.x, .82, avatar.position.z),new THREE.Vector3(dx/length,0,dz/length));
+    movementRaycaster.far=.82;
+    return movementRaycaster.intersectObjects(movementObstacles,true).length>0;
   }
   function moveAvatar(delta){
-    let x=0,z=0;
-    if(movementKeys.has('w')||movementKeys.has('arrowup'))z-=1;
-    if(movementKeys.has('s')||movementKeys.has('arrowdown'))z+=1;
-    if(movementKeys.has('a')||movementKeys.has('arrowleft'))x-=1;
-    if(movementKeys.has('d')||movementKeys.has('arrowright'))x+=1;
-    if(!x&&!z)return false;
-    const length=Math.hypot(x,z);x/=length;z/=length;
-    const speed=4.2*delta;
-    avatar.position.x=THREE.MathUtils.clamp(avatar.position.x+x*speed,-29,29);
-    avatar.position.z=THREE.MathUtils.clamp(avatar.position.z+z*speed,-24,24);
-    walkHeading=Math.atan2(x,z);avatar.rotation.y=walkHeading;
+    let strafe=0,forward=0;
+    if(movementKeys.has('w')||movementKeys.has('arrowup'))forward+=1;
+    if(movementKeys.has('s')||movementKeys.has('arrowdown'))forward-=1;
+    if(movementKeys.has('a')||movementKeys.has('arrowleft'))strafe-=1;
+    if(movementKeys.has('d')||movementKeys.has('arrowright'))strafe+=1;
+    if(!strafe&&!forward)return false;
+    const length=Math.hypot(strafe,forward);strafe/=length;forward/=length;
+    const speed=4.2*delta,fx=-Math.sin(walkHeading),fz=-Math.cos(walkHeading),rx=Math.cos(walkHeading),rz=-Math.sin(walkHeading);
+    const dx=(fx*forward+rx*strafe)*speed,dz=(fz*forward+rz*strafe)*speed;
+    if(!movementBlocked(dx,dz)){avatar.position.x=THREE.MathUtils.clamp(avatar.position.x+dx,-29,29);avatar.position.z=THREE.MathUtils.clamp(avatar.position.z+dz,-24,24);}
+    else{if(!movementBlocked(dx,0))avatar.position.x=THREE.MathUtils.clamp(avatar.position.x+dx,-29,29);if(!movementBlocked(0,dz))avatar.position.z=THREE.MathUtils.clamp(avatar.position.z+dz,-24,24);}
+    if(Math.abs(dx)+Math.abs(dz)>.0001)avatar.rotation.y=walkHeading;
     const swing=Math.sin(performance.now()*.012)*.62;armPivots[0].rotation.x=swing;armPivots[1].rotation.x=-swing;legPivots[0].rotation.x=-swing;legPivots[1].rotation.x=swing;
     return true;
   }
@@ -459,12 +493,12 @@ if (mount) {
   document.querySelector('#estateExploreDistrict')?.addEventListener('click',()=>{
     const id=document.querySelector('#estateDistrictSelect')?.value,definition=districtDefinitions.find(item=>item.id===id),target=districtTargets.get(id);
     if(!definition||!target)return;
-    stopTour();avatarWalking=false;movementKeys.clear();setStage(3);cameraGoal.copy(target);cameraGoal.y=.7;orbitGoal=0;tiltGoal=.62;distanceGoal=10;
-    const walkButton=document.querySelector('#estateWalkToggle');if(walkButton){walkButton.textContent='Walk as visitor';walkButton.setAttribute('aria-pressed','false');}
+    stopTour();avatarWalking=false;movementKeys.clear();syncWalkControls();setStage(3);cameraGoal.copy(target);cameraGoal.y=.7;orbitGoal=0;tiltGoal=.62;distanceGoal=10;
+    syncWalkControls();
     const status=document.querySelector('#estateDistrictStatus');if(status)status.textContent=definition.description+' The 3D location is a conceptual marker, not a surveyed boundary.';
   });
   document.querySelector('#estateMasterplanOverview')?.addEventListener('click',()=>{
-    stopTour();avatarWalking=false;movementKeys.clear();setStage(3);cameraGoal.set(0,0,0);orbitGoal=0;tiltGoal=.9;distanceGoal=48;
+    stopTour();avatarWalking=false;movementKeys.clear();syncWalkControls();setStage(3);cameraGoal.set(0,0,0);orbitGoal=0;tiltGoal=.9;distanceGoal=48;
     const walkButton=document.querySelector('#estateWalkToggle');if(walkButton){walkButton.textContent='Walk as visitor';walkButton.setAttribute('aria-pressed','false');}
     const status=document.querySelector('#estateDistrictStatus');if(status)status.textContent='Whole estate overview · 150 proposed acres · 13 districts. Acreage follows the supplied concept schedule; site shape and exact positions await survey confirmation.';
   });
@@ -491,7 +525,7 @@ if (mount) {
     const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;
     if(Math.abs(dx)+Math.abs(dy)>5)dragMoved=true;
     if(panoramicLook){panoramaYaw-=dx*.0045;panoramaPitch=Math.max(-Math.PI/2+.08,Math.min(Math.PI/2-.08,panoramaPitch+dy*.0045));camera.rotation.order='YXZ';camera.rotation.set(panoramaPitch,panoramaYaw,0);}
-    else if(e.pointerType==='touch'||dragButton===0){orbitGoal-=dx*.006;tiltGoal=Math.max(.2,Math.min(1.2,tiltGoal+dy*.004));}else if(dragButton===2){const pan=distance*.0018;cameraGoal.x-=dx*pan*Math.cos(orbit);cameraGoal.z+=dx*pan*Math.sin(orbit);cameraGoal.y+=dy*pan;}
+    else if(e.pointerType==='touch'||dragButton===0){if(avatarWalking){walkHeading-=dx*.005;walkPitch=Math.max(-.32,Math.min(.42,walkPitch+dy*.003));}else{orbitGoal-=dx*.006;tiltGoal=Math.max(.2,Math.min(1.2,tiltGoal+dy*.004));}}else if(dragButton===2){const pan=distance*.0018;cameraGoal.x-=dx*pan*Math.cos(orbit);cameraGoal.z+=dx*pan*Math.sin(orbit);cameraGoal.y+=dy*pan;}
   });
   renderer.domElement.addEventListener('click',e=>{
     if(dragMoved){dragMoved=false;return;}
@@ -513,6 +547,7 @@ if (mount) {
     landscapeGroup.visible=true;
   }
   function setCameraPreset(preset){
+    avatarWalking=false;movementKeys.clear();syncWalkControls();
     const presets={estate:{target:new THREE.Vector3(0,0,0),orbit:0,tilt:.62,distance:34},farm:{target:new THREE.Vector3(-22,0,0),orbit:-.25,tilt:.72,distance:29},community:{target:new THREE.Vector3(0,0,-10),orbit:.25,tilt:.58,distance:25},plots:{target:new THREE.Vector3(0,0,0),orbit:0,tilt:.78,distance:25}};
     const view=presets[preset]||presets.estate;cameraGoal.copy(view.target);orbitGoal=view.orbit;tiltGoal=view.tilt;distanceGoal=view.distance;
   }
@@ -524,7 +559,7 @@ if (mount) {
   document.querySelector('#estate360Toggle')?.addEventListener('click',()=>{
     const button=document.querySelector('#estate360Toggle');panoramicLook=!panoramicLook;
     if(panoramicLook){
-      stopTour();avatarWalking=false;movementKeys.clear();
+      stopTour();avatarWalking=false;movementKeys.clear();syncWalkControls();
       const direction=new THREE.Vector3();camera.getWorldDirection(direction);
       panoramaYaw=Math.atan2(-direction.x,-direction.z);panoramaPitch=Math.asin(Math.max(-1,Math.min(1,direction.y)));
       camera.fov=75;camera.updateProjectionMatrix();camera.rotation.order='YXZ';camera.rotation.set(panoramaPitch,panoramaYaw,0);
@@ -539,7 +574,7 @@ if (mount) {
   document.querySelector('#estateViewPlots')?.addEventListener('click',()=>{stopTour();setCameraPreset('plots');setStage(2)});
   document.querySelector('#estateViewFarm')?.addEventListener('click',()=>{stopTour();setCameraPreset('farm');setStage(3)});
   document.querySelector('#estateTour')?.addEventListener('click',startTour);
-  document.querySelector('#estateWalkToggle')?.addEventListener('click',()=>{avatarWalking=!avatarWalking;const button=document.querySelector('#estateWalkToggle');button.textContent=avatarWalking?'Stop walking':'Walk as visitor';button.setAttribute('aria-pressed',String(avatarWalking));});
+  document.querySelector('#estateWalkToggle')?.addEventListener('click',()=>{avatarWalking=!avatarWalking;if(!avatarWalking)movementKeys.clear();else{walkHeading=avatar.rotation.y||0;walkPitch=0;}syncWalkControls();if(avatarWalking){cameraGoal.set(avatar.position.x,0,avatar.position.z);distanceGoal=11;tiltGoal=.34;}else{distanceGoal=34;tiltGoal=.62;}});
   document.querySelector('#estateStartPoint')?.addEventListener('change',e=>setStartPoint(e.target.value));
   document.querySelector('#estateAvatarRole')?.addEventListener('change',e=>setAvatarRole(e.target.value));
   document.querySelector('#estateAvatarSkin')?.addEventListener('change',e=>setAvatarSkin(e.target.value));
@@ -576,7 +611,7 @@ if (mount) {
       });
     }catch(error){list.replaceChildren(Object.assign(document.createElement('li'),{textContent:error.message}));}
   });
-  document.querySelectorAll('[data-avatar-move]').forEach(button=>{const key=button.dataset.avatarMove;button.addEventListener('pointerdown',e=>{e.preventDefault();movementKeys.add(key);button.setPointerCapture?.(e.pointerId)});['pointerup','pointercancel','lostpointercapture','pointerleave'].forEach(type=>button.addEventListener(type,()=>movementKeys.delete(key)));});
+  document.querySelectorAll('[data-avatar-move]').forEach(button=>{const key=button.dataset.avatarMove;button.addEventListener('pointerdown',e=>{e.preventDefault();movementKeys.add(key);try{button.setPointerCapture?.(e.pointerId)}catch(error){/* Pointer capture is optional in embedded and synthetic-input browsers. */}});['pointerup','pointercancel','lostpointercapture','pointerleave'].forEach(type=>button.addEventListener(type,()=>movementKeys.delete(key)));});
   window.addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key)&&avatarWalking){movementKeys.add(key);e.preventDefault();}});
   window.addEventListener('keyup',e=>movementKeys.delete(e.key.toLowerCase()));
   document.querySelector('#estateFullscreen')?.addEventListener('click',async()=>{try{if(!document.fullscreenElement)await mount.requestFullscreen?.();else await document.exitFullscreen?.();}catch{if(detail)detail.textContent='Full-screen mode is not available in this browser.';}});
@@ -647,15 +682,17 @@ if (mount) {
     fishSchool.rotation.y+=.0018;
     const target=new THREE.Vector3(0,0,0);
     if(!renderer.xr.isPresenting&&!panoramicLook){
-      if(avatarWalking){const delta=Math.min(.05,renderer.info.render.frame?1/60:1/60);moveAvatar(delta);cameraTarget.lerp(new THREE.Vector3(avatar.position.x,avatar.position.y+1.1,avatar.position.z),.16);camera.position.set(avatar.position.x-Math.sin(walkHeading)*7,avatar.position.y+3.5,avatar.position.z-Math.cos(walkHeading)*7);camera.lookAt(cameraTarget);}
+      if(avatarWalking){const delta=Math.min(.05,renderer.info.render.frame?1/60:1/60);moveAvatar(delta);cameraTarget.lerp(new THREE.Vector3(avatar.position.x,avatar.position.y+1.1,avatar.position.z),.16);camera.position.set(avatar.position.x+Math.sin(walkHeading)*4.2,avatar.position.y+2.35,avatar.position.z+Math.cos(walkHeading)*4.2);camera.lookAt(avatar.position.x-Math.sin(walkHeading)*2.2,avatar.position.y+1.48+walkPitch,avatar.position.z-Math.cos(walkHeading)*2.2);}
       else{cameraTarget.lerp(cameraGoal,.085);orbit+=(orbitGoal-orbit)*.085;tilt+=(tiltGoal-tilt)*.085;distance+=(distanceGoal-distance)*.085;camera.position.set(cameraTarget.x+Math.sin(orbit)*Math.cos(tilt)*distance,cameraTarget.y+Math.sin(tilt)*distance,cameraTarget.z+Math.cos(orbit)*Math.cos(tilt)*distance);camera.lookAt(cameraTarget);}
     }
     renderer.render(scene,camera);
   });
   setStage(2);
   setCameraPreset('estate');
+  window.__boatswainEstateAvatar=avatar;
+  window.__boatswainEstateReady=true;
   void loadEstateInventory();
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopTour();movementKeys.clear();}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopTour();movementKeys.clear();avatarWalking=false;syncWalkControls();}});
   } catch (error) {
     console.error('[Boatswain 3D] Unable to initialize the interactive scene:', error);
     mount.replaceChildren();
