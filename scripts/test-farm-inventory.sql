@@ -381,7 +381,7 @@ BEGIN
   END IF;
 END $farm_trade_category_guard$;
 
-\\i supabase/migrations/20261223095000_boatswain_harden_farm_trigger_search_path.sql
+\i supabase/migrations/20261223095000_boatswain_harden_farm_trigger_search_path.sql
 
 DO $farm_trigger_search_path$
 DECLARE missing_count integer;
