@@ -14,6 +14,7 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16
@@ -154,8 +155,10 @@ jobs:
           npm install --no-save playwright
           npx playwright install chromium
       - name: Smoke-test Boatswain website in Chromium
+        timeout-minutes: 5
         run: node scripts/smoke-test-site.mjs
       - name: Smoke-test farm operations console in Chromium
+        timeout-minutes: 5
         run: node scripts/smoke-test-farm-operations.mjs
       - name: Set up Python for Selenium reference-site audit
         uses: actions/setup-python@v7
