@@ -208,6 +208,8 @@ try:
     animation_button.click()
     assert driver.find_element(By.ID, "walkView").is_displayed(), "Starting animation should switch to the 3D view"
     status = driver.find_element(By.ID, "animationStatus")
+    assert "failed" not in status.text.lower(), "3D build animation must initialize successfully: " + status.text
+    assert driver.execute_script("return !!window.__boatswainAnimationStarted"), "3D build animation startup signal should be set"
     try:
         wait.until(lambda d: "3D build animation" in d.find_element(By.ID, "animationStatus").text)
     except Exception:
