@@ -92,7 +92,7 @@ try:
     assert avatar_info["role"] == "builder" and avatar_info["outfit"] == "gold", "Selected builder role and outfit should carry into Home Designer"
     assert avatar_info["plot"] == "P-03-04" and avatar_info["startX"] == 4.2 and avatar_info["startZ"] == 4, "Avatar should start at the selected estate plot coordinates"
     driver.find_element(By.ID, "walkViewBtn").click()
-    wait.until(lambda d: d.find_element(By.ID, "walkView").is_displayed())
+    wait.until(lambda d: d.find_element(By.ID, "walkView").is_displayed() and d.execute_script("return document.body.dataset.designerView === 'walk'"))
     driver.find_element(By.ID, "walkModeBtn").click()
     assert driver.find_element(By.ID, "walkPad").is_displayed(), "Touch movement controls should appear in walk mode"
     start_position = driver.execute_script("return [window.__boatswainAvatar.position.x, window.__boatswainAvatar.position.z]")
@@ -104,7 +104,7 @@ try:
     moved_position = driver.execute_script("return [window.__boatswainAvatar.position.x, window.__boatswainAvatar.position.z]")
     assert moved_position != start_position, "On-screen movement should move the visible 3D avatar"
     driver.find_element(By.ID, "planViewBtn").click()
-    wait.until(lambda d: d.find_element(By.ID, "planView").is_displayed() and not d.find_element(By.ID, "walkView").is_displayed())
+    wait.until(lambda d: d.find_element(By.ID, "planView").is_displayed() and not d.find_element(By.ID, "walkView").is_displayed() and d.execute_script("return document.body.dataset.designerView === 'plan'"))
 
     results = driver.execute_async_script("""
       const done = arguments[0];
