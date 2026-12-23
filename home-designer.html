@@ -14,7 +14,7 @@
 .layout.walk-active .canvas-top{color:#eef5ef}
 .layout.walk-active .canvas-top strong{font-size:14px;letter-spacing:.04em}
 .layout.walk-active #planView{display:none!important}
-.walk-view-wrap{display:block!important;min-height:0;height:min(78vh,860px);padding:0!important;overflow:hidden!important;border:1px solid #354b40!important;border-radius:14px!important;background:#101b19!important}
+#walkView:not([hidden]){display:block!important;min-height:0;height:min(78vh,860px);padding:0!important;overflow:hidden!important;border:1px solid #354b40!important;border-radius:14px!important;background:#101b19!important}
 .walk-stage{position:relative;width:100%;height:100%;min-height:520px;overflow:hidden;background:linear-gradient(180deg,#9dbbc0,#dce5d8 55%,#8ca47c)}
 .walk-stage canvas{width:100%!important;height:100%!important;max-width:none!important;display:block;touch-action:none;cursor:grab}
 .walk-stage canvas:active{cursor:grabbing}
@@ -108,6 +108,7 @@
 <script src="./architectural-model.js"></script>
 <script>
 (()=>{
+document.getElementById('planView').hidden=false;document.getElementById('walkView').hidden=true;document.getElementById('designerLayout')?.classList.remove('walk-active');
 const canvas=document.getElementById('plan'),ctx=canvas.getContext('2d');
 const siteParams=new URLSearchParams(location.search);const siteContext={estateId:siteParams.get('estateId')||'',estateName:siteParams.get('estateName')||'',plotId:siteParams.get('plotId')||'',plotCode:siteParams.get('plotCode')||'',plotSizeSqm:siteParams.get('plotSizeSqm')||''};
 if(siteContext.estateId||siteContext.plotId||siteContext.plotCode){const notice=document.getElementById('siteContextNotice');notice.hidden=false;document.getElementById('siteContextTitle').textContent='Home design · '+(siteContext.plotCode||'Selected Boatswain plot');document.getElementById('siteContextDetails').textContent=(siteContext.estateName||'Boatswain estate')+(siteContext.plotSizeSqm?' · '+siteContext.plotSizeSqm+' m²':'')+' · Approximate area only; confirm surveyed dimensions before final design.';}
