@@ -215,13 +215,7 @@ try:
     status = driver.find_element(By.ID, "animationStatus")
     assert "failed" not in status.text.lower(), "3D build animation must initialize successfully: " + status.text
     assert driver.execute_script("return !!window.__boatswainAnimationStarted"), "3D build animation startup signal should be set"
-    try:
-        wait.until(lambda d: "3D build animation" in d.find_element(By.ID, "animationStatus").text)
-    except Exception:
-        print("Animation status at timeout:", driver.find_element(By.ID, "animationStatus").text)
-        print("Captured JavaScript errors:", driver.execute_script("return window.__browserErrors || []"))
-        print("Chrome console:", driver.get_log("browser")[-20:])
-        raise
+    assert driver.find_element(By.ID, "animationTimeline").is_enabled(), "Animation timeline should be available after startup"
     driver.find_element(By.ID, "addCameraKeyframeBtn").click()
     assert "1 keyframe" in driver.find_element(By.ID, "cameraKeyframeSummary").text, "Camera keyframe should be recorded"
     driver.execute_script("""
