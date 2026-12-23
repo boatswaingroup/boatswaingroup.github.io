@@ -22,7 +22,29 @@ assert.ok(html.includes('estateDistrictSelect') && html.includes('estateExploreD
 assert.ok(html.includes('estateAnimalPicker') && html.includes('estateFeedAnimal') && html.includes('estateWaterAnimal') && html.includes('estateCareHistory'), 'The 3D farm must expose animal interaction and saved-history controls');
 assert.ok(estateExperience.includes('function selectAnimal') && estateExperience.includes('function moveAvatar') && estateExperience.includes('function careForAnimal'), 'The 3D experience must implement avatar navigation and animal interactions');
 assert.ok(estateExperience.includes('districtDefinitions') && estateExperience.includes('/api/me/farm-world/interactions'), 'The 3D experience must navigate estate districts and persist signed-in virtual farm interactions');
+const sceneHud = html.slice(html.indexOf('<div class="experience-view">'), html.indexOf('<div class="experience-controls">'));
+assert.ok(sceneHud.includes('estate-scene-hud') && sceneHud.includes('estateWalkToggle') && sceneHud.includes('estateViewReset'), '3D walk and camera controls must be attached to the 3D viewport');
+assert.ok(sceneHud.includes('data-avatar-move="w"') && sceneHud.includes('data-avatar-move="a"') && sceneHud.includes('data-avatar-move="s"') && sceneHud.includes('data-avatar-move="d"'), 'Touch movement controls must be inside the 3D viewport');
+const visitorPanelStart = html.indexOf('<div class="estate-visitor-tools"');
+const visitorPanel = html.slice(visitorPanelStart, visitorPanelStart + 3000);
+assert.ok(!visitorPanel.includes('data-avatar-move'), 'Walking controls must not be misplaced below the 3D viewport');
+assert.ok(sceneHud.includes('estatePlotSelection') && sceneHud.includes('estateLandscapeHint') && sceneHud.includes('scene-info-panel'), 'Selected plot and landscape context must stay inside the 3D exploration HUD');
+for (const id of ['estateWalkToggle','estateViewReset','estateViewPlots','estateViewFarm','estateTour','estate360Toggle','estateFullscreen','estateVrButton']) assert.equal((html.match(new RegExp('id="' + id + '"','g')) || []).length, 1, '3D control ID must be unique: ' + id);
+assert.ok(html.includes('.experience-shell.is-walking .visitor-pad') && html.includes('.estate-scene-tools'), '3D viewport must position touch movement and camera controls as an overlay');
+assert.ok(estateExperience.includes('function syncWalkControls()') && estateExperience.includes("classList.toggle('is-walking',avatarWalking)"), 'Walking HUD visibility must track the avatar movement state');
+assert.ok(estateExperience.includes('window.__boatswainEstateReady=true') && estateExperience.includes('window.__boatswainEstateAvatar=avatar'), 'Estate 3D runtime must expose a readiness signal after scene and avatar initialization');
+assert.ok(estateExperience.includes('renderer.shadowMap.enabled = true;') && estateExperience.includes('sun.castShadow = true;'), 'The estate scene must render real directional shadows on touch devices as well as desktop');
+assert.ok(estateExperience.includes('walkHeading-=dx*.005') && estateExperience.includes('const speed=4.2*delta,fx=-Math.sin(walkHeading)'), 'Visitor look direction and movement must be camera-relative');
+assert.ok(estateExperience.includes('function movementBlocked(dx,dz)') && estateExperience.includes('movementRaycaster.intersectObjects(movementObstacles,true)'), 'Visitor movement must collide with scene obstacles instead of walking through buildings and trees');
+assert.ok(estateExperience.includes("./assets/3d/boatswain-estate.glb"), 'The estate experience must load the authored Blender GLB when available');
+const blenderScene = await fs.readFile(new URL('../blender/boatswain_estate_scene.py', import.meta.url), 'utf8');
+const blenderWorkflow = await fs.readFile(new URL('../.github/workflows/build-estate-3d-assets.yml', import.meta.url), 'utf8');
+assert.ok(blenderScene.includes('def build_scene()') && blenderScene.includes('bpy.ops.export_scene.gltf'), 'The authored estate scene must have a reproducible Blender GLB exporter');
+assert.ok(blenderWorkflow.includes('blender --background') && blenderWorkflow.includes('boatswain-estate.glb') && blenderWorkflow.includes('actions/upload-artifact@v7'), 'CI must build and retain the authored 3D estate GLB for review');
+
 const designer = await fs.readFile(new URL('../home-designer.html', import.meta.url), 'utf8');
+assert.ok(designer.includes('window.__boatswainReturnToPlan=()=>') && designer.includes('window.__boatswainShowWalkView=(design)=>') && designer.includes('window.__boatswainDesignDocument=designDocument') && designer.includes('onclick="window.__boatswainReturnToPlan?.()"') && designer.includes('onclick="window.__boatswainShowWalkView?.('), 'Home Designer view transitions must be wired from the UI scope into the renderer scope');
+
 const farmWorld = await fs.readFile(new URL('../farm-world.html', import.meta.url), 'utf8');
 const academyPage = await fs.readFile(new URL('../academy.html', import.meta.url), 'utf8');
 const workforcePage = await fs.readFile(new URL('../workforce.html', import.meta.url), 'utf8');
