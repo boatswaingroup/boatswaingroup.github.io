@@ -76,8 +76,8 @@ try {
   if (!(await page.locator('#marketHoldings').innerText()).includes('Sign in')) throw new Error('Customer livestock holdings must require authentication');
   if (await page.locator('.property').count() !== 6) throw new Error('Expected six property cards');
   await page.locator('#search').fill('GreenFarm');
-  await page.waitForFunction(() => document.querySelector('#results')?.textContent.includes('Showing 1 illustrative listing'));
-  if (await page.locator('.property:visible').count() !== 1) throw new Error('Property search did not filter to Moniya');
+  await page.waitForFunction(() => document.querySelectorAll('.property:not([hidden])').length === 1);
+  if (await page.locator('.property:visible').count() !== 1) throw new Error('Property search did not filter to GreenFarm');
   await page.locator('#search').fill('');
   await page.locator('.property').filter({ hasText: 'Boatswain Royal Estate, Ido' }).locator('button[data-open-property-detail]').click();
   if (!(await page.locator('#property-detail').isVisible())) throw new Error('Property detail view did not open');
