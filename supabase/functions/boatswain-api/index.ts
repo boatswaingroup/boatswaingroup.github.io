@@ -10,7 +10,7 @@ const allowedOrigins = new Set([
   "https://boatswaingroup.github.io",
   "https://boatswainproperties.com",
   "https://www.boatswainproperties.com",
-  "https://vpjqwkmnwdlbbibkzdip.supabase.co",
+  "https://qjhhyspzanbvyayvtsiv.supabase.co",
   "http://localhost:4173",
   "http://127.0.0.1:4173",
   "http://localhost:5173",
