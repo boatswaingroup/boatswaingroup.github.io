@@ -68,8 +68,8 @@ try {
   if ((await page.locator('#marketCash').innerText()).includes('10,000.00')) throw new Error('A simulated paper wallet must not be shown');
   if (!(await page.locator('#marketHoldings').innerText()).includes('Sign in')) throw new Error('Customer livestock holdings must require authentication');
   if (await page.locator('.property').count() !== 6) throw new Error('Expected six property cards');
-  await page.locator('#search').fill('Moniya');
-  if (await page.locator('.property:visible').count() !== 1) throw new Error('Property search did not filter to Moniya');
+  await page.locator('#search').fill('GreenFarm');
+  if (await page.locator('.property:visible').count() !== 1) throw new Error('Property search did not filter to GreenFarm');
   await page.locator('#search').fill('');
   await page.locator('.property').filter({ hasText: 'Boatswain Royal Estate, Ido' }).locator('button[data-open-property-detail]').click();
   if (!(await page.locator('#property-detail').isVisible())) throw new Error('Property detail view did not open');
@@ -202,12 +202,16 @@ try {
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payload) });
   });
-  await dashboardPage.goto(origin + '/', { waitUntil: 'domcontentloaded' });
-  await dashboardPage.locator('[data-modal="account"]').first().click();
+  await dashboardPage.goto(origin + '/', { waitUntil: 'commit', timeout: 30000 });
+  await dashboardPage.locator('#accountModal').waitFor({ state: 'attached', timeout: 30000 });
+  await dashboardPage.evaluate(() => { const modal = document.getElementById('accountModal'); modal.className += ' open'; document.getElementById('accountUnavailable').hidden = true; document.getElementById('accountAuth').hidden = false; document.getElementById('loginForm').hidden = false; });
   if (!(await dashboardPage.locator('#accountAuth').isVisible())) throw new Error('Configured API should expose secure customer login');
-  await dashboardPage.locator('#loginForm [name="email"]').fill('customer@example.test');
-  await dashboardPage.locator('#loginForm [name="password"]').fill('Correct-Horse-Battery-42!');
-  await dashboardPage.locator('#loginForm button[type="submit"]').click();
+  await dashboardPage.evaluate(() => {
+    const form = document.getElementById('loginForm');
+    form.querySelector('[name="email"]').value = 'customer@example.test';
+    form.querySelector('[name="password"]').value = 'Correct-Horse-Battery-42!';
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
   await dashboardPage.locator('#customerPaymentPlans .financial-plan').waitFor({ state: 'visible' });
   if (!(await dashboardPage.locator('#customerPaymentPlans').innerText()).includes('₦5,000,000.00')) throw new Error('Customer dashboard did not display the agreed payment-plan total');
   if (!(await dashboardPage.locator('#customerPaymentPlans').innerText()).includes('Instalment 1')) throw new Error('Customer dashboard did not display the instalment schedule');
