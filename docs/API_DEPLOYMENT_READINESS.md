@@ -1,7 +1,7 @@
 # Boatswain Supabase API deployment readiness
 
-**Target project:** `Boatswain Properties` — `vpjqwkmnwdlbbibkzdip` (`eu-west-1`).
-**Production API:** `https://vpjqwkmnwdlbbibkzdip.supabase.co/functions/v1/boatswain-api`.
+**Target project:** `Boatswain Group` — `qjhhyspzanbvyayvtsiv` (`eu-west-1`).
+**Production API:** `https://qjhhyspzanbvyayvtsiv.supabase.co/functions/v1/boatswain-api`.
 **Production website:** GitHub Pages from `main` after PR #29 is approved and merged.
 **Hosting rule:** Render is not part of the target architecture.
 
