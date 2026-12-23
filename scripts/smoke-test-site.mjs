@@ -34,6 +34,9 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({ headless: true, args: ['--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
 try {
   const page = await browser.newPage();
+  page.setDefaultTimeout(10000);
+  page.setDefaultNavigationTimeout(15000);
+  console.log('Smoke phase: estate landing and property catalogue');
   await page.addInitScript(() => {
     window.open = (url) => { window.__boatswainOpenedUrl = String(url); return null; };
     // Exercise the intentional no-API fallback even though the production HTML
@@ -143,7 +146,10 @@ try {
   await page.locator('#accountForm button[type="submit"]').click();
   const openedUrl = await page.evaluate(() => window.__boatswainOpenedUrl || '');
   if (!openedUrl.startsWith('https://wa.me/2348033635755?text=')) throw new Error('WhatsApp enquiry handoff did not generate the expected destination URL');
+  console.log('Smoke phase: customer authentication, payment plan and recovery');
   const dashboardPage = await browser.newPage();
+  dashboardPage.setDefaultTimeout(10000);
+  dashboardPage.setDefaultNavigationTimeout(15000);
   await dashboardPage.addInitScript(() => {
     const originalQuerySelector = Document.prototype.querySelector;
     Document.prototype.querySelector = function (selector) {
@@ -231,7 +237,10 @@ try {
   await dashboardPage.waitForFunction(() => document.getElementById('authMessage')?.textContent.includes('Your password has been reset'));
   if (!(await dashboardPage.locator('#loginForm').isVisible())) throw new Error('Successful reset did not return the customer to sign-in');
   await dashboardPage.close();
+  console.log('Smoke phase: Home Designer');
   const designerPage = await browser.newPage();
+  designerPage.setDefaultTimeout(10000);
+  designerPage.setDefaultNavigationTimeout(15000);
   await designerPage.goto(origin + '/home-designer.html', { waitUntil: 'domcontentloaded' });
   if (!(await designerPage.locator('#plan').count())) throw new Error('Home Designer 2D plan canvas is missing');
   await designerPage.locator('#plan').click({ position: { x: 140, y: 140 } });
@@ -288,7 +297,10 @@ try {
   await designerPage.keyboard.press('w');
   await designerPage.locator('#walkModeBtn').click();
   await designerPage.close();
+  console.log('Smoke phase: Farm care planner');
   const farmPage = await browser.newPage();
+  farmPage.setDefaultTimeout(10000);
+  farmPage.setDefaultNavigationTimeout(15000);
   await farmPage.goto(origin + '/farm-world.html', { waitUntil: 'domcontentloaded' });
   if (!(await farmPage.locator('#livestock-care-planner').count())) throw new Error('Four-month livestock care planner is missing');
   await farmPage.locator('#careLabour').fill('5000');
@@ -303,7 +315,10 @@ try {
   await farmPage.reload();
   if (!(await farmPage.locator('#careSaveStatus').innerText()).includes('restored')) throw new Error('Livestock care planning draft did not restore from local storage');
   await farmPage.close();
+  console.log('Smoke phase: Construction Studio');
   const constructionPage = await browser.newPage();
+  constructionPage.setDefaultTimeout(10000);
+  constructionPage.setDefaultNavigationTimeout(15000);
   await constructionPage.goto(origin + '/construction-studio.html', { waitUntil: 'domcontentloaded' });
   const firstBoqRow = constructionPage.locator('#boqRows tr').first();
   await firstBoqRow.locator('input').nth(2).fill('10');
@@ -313,7 +328,10 @@ try {
   await constructionPage.reload();
   if (!(await constructionPage.locator('#saveStatus').innerText()).includes('restored')) throw new Error('Construction Studio draft did not restore');
   await constructionPage.close();
+  console.log('Smoke phase: Property income and retirement');
   const incomePage = await browser.newPage();
+  incomePage.setDefaultTimeout(10000);
+  incomePage.setDefaultNavigationTimeout(15000);
   await incomePage.goto(origin + '/property-income.html', { waitUntil: 'domcontentloaded' });
   await incomePage.locator('#nightlyRate').fill('10000');
   await incomePage.locator('#occupancy').fill('50');
@@ -328,12 +346,18 @@ try {
   await incomePage.locator('#targetAmount').fill('250000');
   if (!(await incomePage.locator('#futureValue').innerText()).includes('220,000')) throw new Error('Retirement contribution calculation is incorrect');
   await incomePage.close();
+  console.log('Smoke phase: Academy');
   const academyPage = await browser.newPage();
+  academyPage.setDefaultTimeout(10000);
+  academyPage.setDefaultNavigationTimeout(15000);
   await academyPage.goto(origin + '/academy.html', { waitUntil: 'domcontentloaded' });
   if (!(await academyPage.locator('#courseCatalog').count())) throw new Error('Academy course catalogue is missing');
   if (!(await academyPage.locator('#courseForm').count())) throw new Error('Academy instructor course editor is missing');
   await academyPage.close();
+  console.log('Smoke phase: Workforce');
   const workforcePage = await browser.newPage();
+  workforcePage.setDefaultTimeout(10000);
+  workforcePage.setDefaultNavigationTimeout(15000);
   await workforcePage.goto(origin + '/workforce.html', { waitUntil: 'domcontentloaded' });
   if (!(await workforcePage.locator('#workerForm').count())) throw new Error('Workforce directory form is missing');
   if (!(await workforcePage.locator('#timesheets').count())) throw new Error('Workforce timesheet review queue is missing');
