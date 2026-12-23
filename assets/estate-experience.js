@@ -327,6 +327,7 @@ if (mount) {
   function setAvatarBuild(build){const options={slim:{torsoX:.84,torsoZ:.9,shoulder:.29,stance:.12},average:{torsoX:1,torsoZ:1,shoulder:.34,stance:.14},athletic:{torsoX:1.2,torsoZ:1.12,shoulder:.39,stance:.16}};const style=options[build]||options.average;torso.scale.set(style.torsoX,1,style.torsoZ);armPivots.forEach((arm,index)=>{arm.position.x=(index===0?-1:1)*style.shoulder});legPivots.forEach((leg,index)=>{leg.position.x=(index===0?-1:1)*style.stance});}
   function setAvatarHair(style){hair.visible=style!=='bald';hair.scale.set(1,style==='long'?1.45:style==='short'?.82:1,1);}
   let avatarWalking=false;const movementKeys=new Set();let walkHeading=0;
+  function syncWalkControls(){const shell=document.querySelector('.estate-experience .experience-shell');shell?.classList.toggle('is-walking',avatarWalking);const button=document.querySelector('#estateWalkToggle');if(button){button.textContent=avatarWalking?'Stop walking':'Walk as visitor';button.setAttribute('aria-pressed',String(avatarWalking));}const hint=document.querySelector('#estateSceneHint');if(hint)hint.textContent=avatarWalking?'Hold the on-screen pad or use WASD / arrow keys · Drag to look around':'Drag to orbit · Pinch to zoom · Select a plot to inspect';}
   const animalStatus=document.querySelector('#estateAnimalStatus');
   let activeAnimal=null;
   function selectAnimal(mesh){
@@ -362,7 +363,7 @@ if (mount) {
     else if(value==='plot'&&selectedLivePlot){const point=selected?.userData.source==='live'?selected.position:new THREE.Vector3(14,0,-12);avatar.position.set(point.x,0,point.z+2);setStage(3);cameraGoal.copy(point);cameraGoal.z+=2;}
     else{avatar.position.set(2,0,18);setStage(2);setCameraPreset('estate');}
     avatarWalking=true;
-    const toggle=document.querySelector('#estateWalkToggle');if(toggle){toggle.textContent='Stop walking';toggle.setAttribute('aria-pressed','true');}
+    syncWalkControls();
   }
   function moveAvatar(delta){
     let x=0,z=0;
@@ -459,12 +460,12 @@ if (mount) {
   document.querySelector('#estateExploreDistrict')?.addEventListener('click',()=>{
     const id=document.querySelector('#estateDistrictSelect')?.value,definition=districtDefinitions.find(item=>item.id===id),target=districtTargets.get(id);
     if(!definition||!target)return;
-    stopTour();avatarWalking=false;movementKeys.clear();setStage(3);cameraGoal.copy(target);cameraGoal.y=.7;orbitGoal=0;tiltGoal=.62;distanceGoal=10;
-    const walkButton=document.querySelector('#estateWalkToggle');if(walkButton){walkButton.textContent='Walk as visitor';walkButton.setAttribute('aria-pressed','false');}
+    stopTour();avatarWalking=false;movementKeys.clear();syncWalkControls();setStage(3);cameraGoal.copy(target);cameraGoal.y=.7;orbitGoal=0;tiltGoal=.62;distanceGoal=10;
+    syncWalkControls();
     const status=document.querySelector('#estateDistrictStatus');if(status)status.textContent=definition.description+' The 3D location is a conceptual marker, not a surveyed boundary.';
   });
   document.querySelector('#estateMasterplanOverview')?.addEventListener('click',()=>{
-    stopTour();avatarWalking=false;movementKeys.clear();setStage(3);cameraGoal.set(0,0,0);orbitGoal=0;tiltGoal=.9;distanceGoal=48;
+    stopTour();avatarWalking=false;movementKeys.clear();syncWalkControls();setStage(3);cameraGoal.set(0,0,0);orbitGoal=0;tiltGoal=.9;distanceGoal=48;
     const walkButton=document.querySelector('#estateWalkToggle');if(walkButton){walkButton.textContent='Walk as visitor';walkButton.setAttribute('aria-pressed','false');}
     const status=document.querySelector('#estateDistrictStatus');if(status)status.textContent='Whole estate overview · 150 proposed acres · 13 districts. Acreage follows the supplied concept schedule; site shape and exact positions await survey confirmation.';
   });
@@ -524,7 +525,7 @@ if (mount) {
   document.querySelector('#estate360Toggle')?.addEventListener('click',()=>{
     const button=document.querySelector('#estate360Toggle');panoramicLook=!panoramicLook;
     if(panoramicLook){
-      stopTour();avatarWalking=false;movementKeys.clear();
+      stopTour();avatarWalking=false;movementKeys.clear();syncWalkControls();
       const direction=new THREE.Vector3();camera.getWorldDirection(direction);
       panoramaYaw=Math.atan2(-direction.x,-direction.z);panoramaPitch=Math.asin(Math.max(-1,Math.min(1,direction.y)));
       camera.fov=75;camera.updateProjectionMatrix();camera.rotation.order='YXZ';camera.rotation.set(panoramaPitch,panoramaYaw,0);
@@ -539,7 +540,7 @@ if (mount) {
   document.querySelector('#estateViewPlots')?.addEventListener('click',()=>{stopTour();setCameraPreset('plots');setStage(2)});
   document.querySelector('#estateViewFarm')?.addEventListener('click',()=>{stopTour();setCameraPreset('farm');setStage(3)});
   document.querySelector('#estateTour')?.addEventListener('click',startTour);
-  document.querySelector('#estateWalkToggle')?.addEventListener('click',()=>{avatarWalking=!avatarWalking;const button=document.querySelector('#estateWalkToggle');button.textContent=avatarWalking?'Stop walking':'Walk as visitor';button.setAttribute('aria-pressed',String(avatarWalking));});
+  document.querySelector('#estateWalkToggle')?.addEventListener('click',()=>{avatarWalking=!avatarWalking;if(!avatarWalking)movementKeys.clear();syncWalkControls();if(avatarWalking){cameraGoal.set(avatar.position.x,0,avatar.position.z);distanceGoal=11;tiltGoal=.34;}else{distanceGoal=34;tiltGoal=.62;}});
   document.querySelector('#estateStartPoint')?.addEventListener('change',e=>setStartPoint(e.target.value));
   document.querySelector('#estateAvatarRole')?.addEventListener('change',e=>setAvatarRole(e.target.value));
   document.querySelector('#estateAvatarSkin')?.addEventListener('change',e=>setAvatarSkin(e.target.value));
