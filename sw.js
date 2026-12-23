@@ -2,7 +2,7 @@
  * Cache public application pages and static assets only. Never cache API responses,
  * authenticated requests, wallet data, or provider webhooks.
  */
-const CACHE_NAME = "boatswain-shell-v5";
+const CACHE_NAME = "boatswain-shell-v6";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -11,6 +11,7 @@ const APP_SHELL = [
   "./construction-studio.html",
   "./academy.html",
   "./workforce.html",
+  "./farm-operations.html",
   "./property-income.html",
   "./404.html",
   "./manifest.webmanifest",
@@ -18,6 +19,7 @@ const APP_SHELL = [
   "./assets/boatswain-app-icon.svg",
   "./assets/academy-portal.js",
   "./assets/workforce-portal.js",
+  "./assets/farm-operations.js",
   "./assets/livestock-care-planner.js",
   "./assets/property-income-planner.js",
   "./assets/farm-market.js",

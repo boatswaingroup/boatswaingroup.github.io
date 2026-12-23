@@ -16,6 +16,8 @@ for (const route of [
   './construction-studio.html',
   './academy.html',
   './workforce.html',
+  './farm-operations.html',
+  './assets/farm-operations.js',
   './property-income.html',
   './vendor/three/three.module.min.js',
   './vendor/three/examples/jsm/loaders/GLTFLoader.js',
@@ -33,7 +35,7 @@ assert.match(worker, /url\.pathname\.includes\(["']\/api\/["']\)/, 'API routes m
 assert.match(worker, /url\.pathname\.includes\(["']\/functions\/v1\/["']\)/, 'Supabase function routes must bypass the cache');
 assert.match(worker, /request\.headers\.has\(["']authorization["']\)/, 'authenticated requests must bypass the cache');
 assert.match(worker, /caches\.match\(request\)/, 'navigation must fall back to its cached page');
-assert.match(worker, /boatswain-shell-v5/, 'the app shell cache version must be incremented');
+assert.match(worker, /boatswain-shell-v6/, 'the app shell cache version must be incremented');
 
 const estateModule = await readFile(path.join(root, 'assets/estate-experience.js'), 'utf8');
 const landingPage = await readFile(path.join(root, 'index.html'), 'utf8');
