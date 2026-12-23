@@ -32,6 +32,15 @@ const origin='https://boatswaingroup.github.io';
 async function request(path,options={}) {
   return fetch(apiBase+path,{...options,headers:{Origin:origin,...(options.headers||{})}});
 }
+async function requestRetry(path,options={},attempts=3) {
+  let result;
+  for(let attempt=0;attempt<attempts;attempt++){
+    result=await request(path,options);
+    if(result.status!==503||attempt===attempts-1)return result;
+    await new Promise(resolve=>setTimeout(resolve,750*(attempt+1)));
+  }
+  return result;
+}
 let health;
 try {
   health=await request('/health');
@@ -62,8 +71,8 @@ const farmInteractionWrite=await request('/api/me/farm-world/interactions',{meth
 assert.equal(farmInteractionWrite.status,401,'Farm world interaction writes must reject unauthenticated access');
 const financeReviewWrite=await request('/api/staff/finance/fundings/test-funding-id/reviews',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({disposition:'MATCHED',reason:'unauthenticated test'})});
 assert.equal(financeReviewWrite.status,401,'Finance review writes must reject unauthenticated access');
-const farmSaleReviewWrite=await request('/api/staff/farm/sale-requests/test-sale-request/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({decision:'ACCEPT',reason:'unauthenticated test'})});
-assert.equal(farmSaleReviewWrite.status,401,'Farm resale inspection must reject unauthenticated access');
+const farmSaleReviewWrite=await requestRetry('/api/staff/farm/sale-requests/test-sale-request/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({decision:'ACCEPT',reason:'unauthenticated test'})});
+assert.equal(farmSaleReviewWrite.status,401,'Farm resale inspection must reject unauthenticated access; received '+farmSaleReviewWrite.status+' '+await farmSaleReviewWrite.clone().text());
 const authSettingsResponse=await fetch(supabaseUrl+'/auth/v1/settings',{headers:{apikey:publishableKey}});
 assert.equal(authSettingsResponse.status,200,'Supabase Auth public settings must be reachable');
 const authSettings=await authSettingsResponse.json();
