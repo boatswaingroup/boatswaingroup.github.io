@@ -1,8 +1,38 @@
 import { chromium } from 'playwright';
 import { pathToFileURL } from 'node:url';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-const browser = await chromium.launch({ headless: true });
+const root = process.cwd();
+const mime = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.css': 'text/css; charset=utf-8',
+  '.glb': 'model/gltf-binary'
+};
+const server = createServer(async (request, response) => {
+  try {
+    const pathname = decodeURIComponent(new URL(request.url, 'http://127.0.0.1').pathname);
+    const file = path.resolve(root, '.' + pathname);
+    if (file !== root && !file.startsWith(root + path.sep)) {
+      response.writeHead(403); response.end('Forbidden'); return;
+    }
+    const target = file === root ? path.join(root, 'index.html') : file;
+    const body = await readFile(target);
+    response.writeHead(200, { 'Content-Type': mime[path.extname(target)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    response.end(body);
+  } catch {
+    response.writeHead(404); response.end('Not found');
+  }
+});
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+const origin = `http://127.0.0.1:${server.address().port}`;
+const browser = await chromium.launch({ headless: true, args: ['--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] });
 try {
   const page = await browser.newPage();
   await page.addInitScript(() => {
@@ -15,10 +45,21 @@ try {
       return originalQuerySelector.call(this, selector);
     };
   });
-  await page.goto(pathToFileURL(path.resolve('index.html')).href);
+  await page.goto(origin + '/');
   await page.waitForLoadState('domcontentloaded');
   if (!(await page.locator('#estate-experience').count())) throw new Error('Interactive estate experience landing section is missing');
   if (!(await page.locator('#estate3dCanvas').count())) throw new Error('3D estate scene mount is missing');
+  await page.waitForFunction(() => {
+    const mount = document.querySelector('#estate3dCanvas');
+    return !!mount && (!!mount.querySelector('canvas') || mount.textContent.includes('The 3D experience could not start'));
+  }, { timeout: 15000 });
+  const estateRenderState = await page.locator('#estate3dCanvas').evaluate(el => ({
+    canvas: !!el.querySelector('canvas'),
+    text: el.textContent || ''
+  }));
+  if (!estateRenderState.canvas && !estateRenderState.text.includes('The 3D experience could not start')) {
+    throw new Error('Estate 3D module remained on its loading placeholder instead of rendering or showing a WebGL fallback');
+  }
   if (!(await page.locator('#estateStage').count())) throw new Error('Estate development timeline control is missing');
   if (!(await page.locator('#estateDesignHome').isDisabled())) throw new Error('Home design handoff must wait until a plot is selected');
   if (!(await page.locator('#estateVrButton').count())) throw new Error('VR entry point is missing');
@@ -162,7 +203,7 @@ try {
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payload) });
   });
-  await dashboardPage.goto(pathToFileURL(path.resolve('index.html')).href);
+  await dashboardPage.goto(origin + '/');
   await dashboardPage.locator('[data-modal="account"]').first().click();
   if (!(await dashboardPage.locator('#accountAuth').isVisible())) throw new Error('Configured API should expose secure customer login');
   await dashboardPage.locator('#loginForm [name="email"]').fill('customer@example.test');
@@ -180,7 +221,7 @@ try {
   await dashboardPage.locator('#passwordResetRequestForm [name="email"]').fill('customer@example.test');
   await dashboardPage.locator('#passwordResetRequestForm button[type="submit"]').click();
   await dashboardPage.waitForFunction(() => document.getElementById('authMessage')?.textContent.includes('If an account exists for that email'));
-  await dashboardPage.goto(pathToFileURL(path.resolve('index.html')).href);
+  await dashboardPage.goto(origin + '/');
   await dashboardPage.waitForFunction(() => typeof window.__boatswainEmitRecovery === 'function');
   await dashboardPage.evaluate(() => window.__boatswainEmitRecovery());
   await dashboardPage.locator('#passwordResetConfirmForm').waitFor({ state: 'visible' });
@@ -301,4 +342,5 @@ try {
   console.log('Browser smoke test passed: catalogue, property detail, payment planner, customer statement, account recovery, measured room areas, stair placement and Home Designer walkthrough.');
 } finally {
   await browser.close();
+  await new Promise(resolve => server.close(resolve));
 }
