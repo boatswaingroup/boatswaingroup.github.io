@@ -281,6 +281,7 @@ try:
     except Exception as error:
         storage_status = driver.execute_script("return {status: window.__boatswainAssetLibraryStatus || null, values: Array.from(document.querySelectorAll('#assetLibrarySelect option')).map(option => option.value)}")
         raise AssertionError("Imported GLB was not visible in the local asset picker: " + json.dumps(storage_status)) from error
+    library = driver.find_element(By.ID, "assetLibrarySelect")
     library_values = driver.execute_script("return Array.from(document.querySelectorAll('#assetLibrarySelect option')).map(option => option.value)")
     assert "selenium-triangle.glb" in library_values, "Imported GLB should be saved to the local asset library"
     driver.find_element(By.ID, "environmentPreset").send_keys("night")
