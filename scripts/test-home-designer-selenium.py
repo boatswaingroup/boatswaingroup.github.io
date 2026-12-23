@@ -365,9 +365,9 @@ except Exception:
     if driver:
         ARTIFACTS.mkdir(parents=True, exist_ok=True)
         try:
-        driver.save_screenshot(str(ARTIFACTS / "home-designer-failure.png"))
-    except Exception as screenshot_error:
-        print("Could not capture failure screenshot:", screenshot_error)
+            driver.save_screenshot(str(ARTIFACTS / "home-designer-failure.png"))
+        except Exception as screenshot_error:
+            print("Could not capture failure screenshot:", screenshot_error)
     raise
 finally:
     if driver:
