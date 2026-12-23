@@ -38,7 +38,7 @@ jobs:
           mkdir -p assets/3d
           PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}" blender --background --factory-startup --python blender/boatswain_estate_scene.py -- \
             --blend-output assets/3d/boatswain-estate.blend \
-            --glb-output assets/3d/boatswain-estate.glb \\
+            --glb-output assets/3d/boatswain-estate.glb \
             --render-output assets/3d/boatswain-estate-preview.png
           test -s assets/3d/boatswain-estate.blend
           test -s assets/3d/boatswain-estate.glb
@@ -47,6 +47,7 @@ jobs:
             blender --background --factory-startup --python blender/import_makehuman_character.py -- \
               --input-dir assets/3d/characters/source --output-dir assets/3d/characters/runtime
           fi
+          python3 scripts/validate-estate-glb.py assets/3d/boatswain-estate.glb
           file assets/3d/boatswain-estate.glb
           ls -lh assets/3d/boatswain-estate.glb
       - name: Upload generated GLB for review
