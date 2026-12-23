@@ -22,6 +22,14 @@ assert.ok(html.includes('estateDistrictSelect') && html.includes('estateExploreD
 assert.ok(html.includes('estateAnimalPicker') && html.includes('estateFeedAnimal') && html.includes('estateWaterAnimal') && html.includes('estateCareHistory'), 'The 3D farm must expose animal interaction and saved-history controls');
 assert.ok(estateExperience.includes('function selectAnimal') && estateExperience.includes('function moveAvatar') && estateExperience.includes('function careForAnimal'), 'The 3D experience must implement avatar navigation and animal interactions');
 assert.ok(estateExperience.includes('districtDefinitions') && estateExperience.includes('/api/me/farm-world/interactions'), 'The 3D experience must navigate estate districts and persist signed-in virtual farm interactions');
+const sceneHud = html.slice(html.indexOf('<div class="experience-view">'), html.indexOf('<div class="experience-controls">'));
+assert.ok(sceneHud.includes('estate-scene-hud') && sceneHud.includes('estateWalkToggle') && sceneHud.includes('estateViewReset'), '3D walk and camera controls must be attached to the 3D viewport');
+assert.ok(sceneHud.includes('data-avatar-move="w"') && sceneHud.includes('data-avatar-move="a"') && sceneHud.includes('data-avatar-move="s"') && sceneHud.includes('data-avatar-move="d"'), 'Touch movement controls must be inside the 3D viewport');
+const visitorPanel = html.slice(html.indexOf('<div class="estate-visitor-tools"'), html.indexOf('<p class="estate-selection"'));
+assert.ok(!visitorPanel.includes('data-avatar-move'), 'Walking controls must not be misplaced below the 3D viewport');
+for (const id of ['estateWalkToggle','estateViewReset','estateViewPlots','estateViewFarm','estateTour','estate360Toggle','estateFullscreen','estateVrButton']) assert.equal((html.match(new RegExp('id="' + id + '"','g')) || []).length, 1, '3D control ID must be unique: ' + id);
+assert.ok(html.includes('.experience-shell.is-walking .visitor-pad') && html.includes('.estate-scene-tools'), '3D viewport must position touch movement and camera controls as an overlay');
+assert.ok(estateExperience.includes('function syncWalkControls()') && estateExperience.includes("classList.toggle('is-walking',avatarWalking)"), 'Walking HUD visibility must track the avatar movement state');
 const designer = await fs.readFile(new URL('../home-designer.html', import.meta.url), 'utf8');
 const farmWorld = await fs.readFile(new URL('../farm-world.html', import.meta.url), 'utf8');
 const academyPage = await fs.readFile(new URL('../academy.html', import.meta.url), 'utf8');
