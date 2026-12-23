@@ -346,7 +346,7 @@ async function addImportedModel(file,cloudAssetId=null,persistToLibrary=true){
  animationTimeline.addEventListener('input',()=>{if(!buildAnimation)startBuildAnimation();buildAnimation.elapsed=buildAnimation.duration*Number(animationTimeline.value)/100;buildAnimation.lastFrame=performance.now();if(buildAnimation.elapsed>=buildAnimation.duration){buildAnimation.paused=true;playButton.textContent='Replay'}applyCameraPath(buildAnimation.elapsed/buildAnimation.duration);updateAnimationReadout()});
  document.getElementById('addCameraKeyframeBtn').addEventListener('click',addCameraKeyframe);
  document.getElementById('clearCameraKeyframesBtn').addEventListener('click',clearCameraPath);
- document.getElementById('environmentPreset').addEventListener('change',setEnvironment);document.getElementById('weatherPreset').addEventListener('change',setEnvironment);setEnvironment();refreshAssetLibrary();
+ document.getElementById('environmentPreset').addEventListener('change',setEnvironment);document.getElementById('weatherPreset').addEventListener('change',setEnvironment);
  async function restoreSavedAsset(){
   const name=document.getElementById('assetLibrarySelect').value;
   if(!name)return null;
@@ -374,6 +374,7 @@ async function addImportedModel(file,cloudAssetId=null,persistToLibrary=true){
 window.__boatswainRestoreSavedAsset=restoreSavedAsset;
 document.getElementById('restoreLibraryAsset').addEventListener('click',()=>{restoreSavedAsset();});
 window.__boatswainRestoreReady=true;
+ setEnvironment();refreshAssetLibrary();
  document.getElementById('exportSceneGlb').addEventListener('click',()=>{const status=document.getElementById('sceneExportStatus');try{const exportRoot=new THREE.Group();exportRoot.name='Boatswain Home Designer Scene';exportRoot.add(house.clone(true));exportRoot.add(assetGroup.clone(true));exportRoot.updateMatrixWorld(true);const exporter=new GLTFExporter();exporter.parse(exportRoot,result=>{try{if(!(result instanceof ArrayBuffer))throw new Error('Exporter did not return a binary GLB');const blob=new Blob([result],{type:'model/gltf-binary'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='boatswain-home-scene.glb';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);status.textContent='Scene GLB exported'}catch(error){status.textContent='GLB export failed · '+(error?.message||String(error))}},error=>{status.textContent='GLB export failed · '+(error?.message||String(error))},{binary:true,onlyVisible:true})}catch(error){status.textContent='GLB export failed · '+(error?.message||String(error))}});
  function weatherGeometryPositions(){return rainGeometry.attributes.position.array}
  function frame(){const r=canvas.getBoundingClientRect(),w=Math.max(320,r.width),h=Math.max(300,r.height||Math.min(760,w*.66));if(canvas.width!==Math.round(w*pixelRatio)||canvas.height!==Math.round(h*pixelRatio)){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
