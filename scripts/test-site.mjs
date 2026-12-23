@@ -25,8 +25,10 @@ assert.ok(estateExperience.includes('districtDefinitions') && estateExperience.i
 const sceneHud = html.slice(html.indexOf('<div class="experience-view">'), html.indexOf('<div class="experience-controls">'));
 assert.ok(sceneHud.includes('estate-scene-hud') && sceneHud.includes('estateWalkToggle') && sceneHud.includes('estateViewReset'), '3D walk and camera controls must be attached to the 3D viewport');
 assert.ok(sceneHud.includes('data-avatar-move="w"') && sceneHud.includes('data-avatar-move="a"') && sceneHud.includes('data-avatar-move="s"') && sceneHud.includes('data-avatar-move="d"'), 'Touch movement controls must be inside the 3D viewport');
-const visitorPanel = html.slice(html.indexOf('<div class="estate-visitor-tools"'), html.indexOf('<p class="estate-selection"'));
+const visitorPanelStart = html.indexOf('<div class="estate-visitor-tools"');
+const visitorPanel = html.slice(visitorPanelStart, visitorPanelStart + 3000);
 assert.ok(!visitorPanel.includes('data-avatar-move'), 'Walking controls must not be misplaced below the 3D viewport');
+assert.ok(sceneHud.includes('estatePlotSelection') && sceneHud.includes('estateLandscapeHint') && sceneHud.includes('scene-info-panel'), 'Selected plot and landscape context must stay inside the 3D exploration HUD');
 for (const id of ['estateWalkToggle','estateViewReset','estateViewPlots','estateViewFarm','estateTour','estate360Toggle','estateFullscreen','estateVrButton']) assert.equal((html.match(new RegExp('id="' + id + '"','g')) || []).length, 1, '3D control ID must be unique: ' + id);
 assert.ok(html.includes('.experience-shell.is-walking .visitor-pad') && html.includes('.estate-scene-tools'), '3D viewport must position touch movement and camera controls as an overlay');
 assert.ok(estateExperience.includes('function syncWalkControls()') && estateExperience.includes("classList.toggle('is-walking',avatarWalking)"), 'Walking HUD visibility must track the avatar movement state');
