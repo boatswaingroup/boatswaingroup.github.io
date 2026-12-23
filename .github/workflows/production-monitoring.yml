@@ -7,6 +7,8 @@ on:
       - "docs/PRODUCTION_MONITORING_RUNBOOK.md"
       - "docs/PRODUCTION_READINESS_MATRIX.md"
   workflow_dispatch:
+  schedule:
+    - cron: "*/15 * * * *"
 
 permissions:
   contents: read
