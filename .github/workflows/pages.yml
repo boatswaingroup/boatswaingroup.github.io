@@ -59,7 +59,7 @@ jobs:
           test -s public-site/assets/property-income-planner.js
           test -s public-site/vendor/clipper-lib-6.4.2.js
       - name: Upload static website
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: public-site
       - name: Deploy to GitHub Pages
