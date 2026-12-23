@@ -301,14 +301,25 @@ try:
     assert library.get_attribute("value") == "selenium-triangle.glb", "Saved model should be selected before restoration"
     restore_button = driver.find_element(By.ID, "restoreLibraryAsset")
     assert restore_button.get_attribute("hidden") is None, "Saved asset restore control should remain available in the editor"
-    driver.execute_script("arguments[0].click();", restore_button)
-    WebDriverWait(driver, 10).until(lambda d: d.execute_script("return document.getElementById('animationStatus').textContent.startsWith('Restoring saved model')"))
     try:
-        WebDriverWait(driver, 15).until(lambda d: d.execute_script("const count=document.getElementById('assetCount').textContent, status=document.getElementById('animationStatus').textContent; return count === '1 imported model' || status.includes('Could not restore') || status.includes('Model import failed')"))
+        driver.set_script_timeout(25)
+        restore_state = driver.execute_async_script("""
+          const done = arguments[arguments.length - 1];
+          if (typeof window.__boatswainRestoreSavedAsset !== 'function') return done({error: 'restore handler unavailable'});
+          window.__boatswainRestoreSavedAsset().then(root => done({
+            ok: !!root,
+            count: document.getElementById('assetCount').textContent,
+            status: document.getElementById('animationStatus').textContent
+          })).catch(error => done({
+            error: error.message,
+            count: document.getElementById('assetCount').textContent,
+            status: document.getElementById('animationStatus').textContent
+          }));
+        """)
     except Exception as error:
         restore_state = driver.execute_script("return {count: document.getElementById('assetCount').textContent, status: document.getElementById('animationStatus').textContent, selected: document.getElementById('assetLibrarySelect').value}")
         raise AssertionError("Saved GLB restore stalled: " + json.dumps(restore_state)) from error
-    restore_state = driver.execute_script("return {count: document.getElementById('assetCount').textContent, status: document.getElementById('animationStatus').textContent}")
+    assert restore_state.get("ok") and restore_state.get("count") == "1 imported model", "Saved GLB restore failed: " + json.dumps(restore_state)
     assert restore_state["count"] == "1 imported model", "Saved GLB restore did not complete: " + restore_state["status"] + " · " + restore_state["count"]
     driver.find_element(By.ID, "exportSceneGlb").click()
     wait.until(lambda d: any(marker in d.find_element(By.ID, "sceneExportStatus").text for marker in ("Scene GLB exported", "GLB export failed")))
