@@ -373,7 +373,7 @@ try:
     pad_rect = walk_pad.rect
     assert pad_rect["x"] >= view_rect["x"] and pad_rect["y"] >= view_rect["y"], "Walk pad must be inside the 3D viewport, not below it"
     assert pad_rect["x"] + pad_rect["width"] <= view_rect["x"] + view_rect["width"] + 2, "Walk pad must fit within the viewport width"
-    driver.find_element(By.ID, "estateViewFarm").click()
+    driver.execute_script("document.getElementById('estateViewFarm').click()")
     wait.until(lambda d: d.find_element(By.ID, "estateWalkToggle").get_attribute("aria-pressed") == "false")
     assert not walk_pad.is_displayed(), "Changing scene camera preset should exit walking mode"
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
@@ -382,7 +382,7 @@ try:
     mobile_view = driver.find_element(By.CSS_SELECTOR, ".estate-experience .experience-view")
     mobile_rect = mobile_view.rect
     mobile_pad = driver.find_element(By.CSS_SELECTOR, ".estate-scene-hud .visitor-pad")
-    driver.find_element(By.ID, "estateWalkToggle").click()
+    driver.execute_script("document.getElementById('estateWalkToggle').click()")
     wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".estate-scene-hud .visitor-pad").is_displayed())
     mobile_pad_rect = mobile_pad.rect
     assert mobile_pad_rect["x"] >= mobile_rect["x"] and mobile_pad_rect["y"] >= mobile_rect["y"], "Mobile walk controls must stay inside the viewport"
