@@ -22,6 +22,7 @@ def args_after_double_dash():
     parser = argparse.ArgumentParser()
     parser.add_argument("--blend-output", default="assets/3d/boatswain-estate.blend")
     parser.add_argument("--glb-output", default="assets/3d/boatswain-estate.glb")
+    parser.add_argument("--render-output", default="assets/3d/boatswain-estate-preview.png")
     return parser.parse_args(raw)
 
 
@@ -116,6 +117,18 @@ def create_barn():
         cube("Barn ventilation", (x, -8.08, 2.7), (.65, .1, .42), glass, .02)
 
 
+def interaction_marker(name, marker_id, marker_type, location):
+    marker = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(marker)
+    marker.location = location
+    marker.empty_display_type = "SPHERE"
+    marker.empty_display_size = 0.55
+    marker["boatswain_interaction_id"] = marker_id
+    marker["boatswain_interaction_type"] = marker_type
+    marker["coordinate_system"] = "Blender XYZ metres; Z-up"
+    return marker
+
+
 def build_scene():
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
@@ -164,6 +177,17 @@ def build_scene():
                 cube("Plot boundary", (x + dx, y, .23), (.045, 3.76, .035), concrete)
             for dy in (-1.85, 1.85):
                 cube("Plot boundary", (x, y + dy, .23), (3.86, .045, .035), concrete)
+
+    # Stable XYZ plot anchors are exported as glTF nodes/extras.
+    for row in range(5):
+        for col in range(6):
+            if col == 2:
+                continue
+            x = (col - 2.5) * 4.3
+            y = (row - 2) * 4.2
+            interaction_marker("Plot interaction | %02d-%02d" % (row + 1, col + 1),
+                               "plot-%02d-%02d" % (row + 1, col + 1),
+                               "plot-selection", (x, y, 0.45))
 
     # Representative residential and community buildings.
     create_house("Residence A", -14, -14, 6.2, 5.2, wall_mat, roof_mat)
@@ -216,6 +240,17 @@ def build_scene():
         cube("Livestock demonstration pen", (x, 7.4, .16), (2.4, 2.4, .2), path_mat, .04)
         cube("Pen | gate", (x, 6.15, .75), (2.2, .08, 1.1), timber, .025)
 
+    # District/service interaction anchors for game-world entry points.
+    for marker_id, label, location, kind in [
+        ("home-designer", "Home Designer", (-14, -14, 0.5), "home-design"),
+        ("farm-barn", "Farm Barn", (-22, -5, 0.5), "farm-zone"),
+        ("livestock-pens", "Livestock Pens", (-26, 7.4, 0.5), "livestock-care"),
+        ("crop-fields", "Crop Fields", (-27, 15, 0.5), "crop-management"),
+        ("community-academy", "Academy", (14, 13, 0.5), "academy"),
+        ("property-desk", "Property Desk", (14, -14, 0.5), "property-management"),
+    ]:
+        interaction_marker(label + " | interaction", marker_id, kind, location)
+
     # Camera and physically-based lighting.
     bpy.ops.object.camera_add(location=(43, -54, 46))
     camera = bpy.context.object
@@ -252,6 +287,11 @@ def build_scene():
     scene.render.image_settings.file_format = "PNG"
     scene.render.film_transparent = False
     scene.world.color = (.22, .22, .22)
+    scene.world.use_nodes = True
+    background = scene.world.node_tree.nodes.get("Background")
+    if background:
+        background.inputs["Color"].default_value = (.42, .48, .40, 1.0)
+        background.inputs["Strength"].default_value = 0.55
     scene.view_settings.view_transform = "AgX"
     scene.render.filepath = "//boatswain-estate-preview.png"
     scene.unit_settings.system = "METRIC"
@@ -277,6 +317,8 @@ def main():
     glb_path = os.path.abspath(args.glb_output)
     os.makedirs(os.path.dirname(blend_path), exist_ok=True)
     os.makedirs(os.path.dirname(glb_path), exist_ok=True)
+    render_path = os.path.abspath(args.render_output)
+    os.makedirs(os.path.dirname(render_path), exist_ok=True)
     build_scene()
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
     bpy.ops.export_scene.gltf(
@@ -286,8 +328,12 @@ def main():
         export_materials="EXPORT",
         export_cameras=True,
         export_lights=True,
+        export_extras=True,
     )
     print("Boatswain Blender master saved:", blend_path)
+    bpy.context.scene.render.filepath = render_path
+    bpy.ops.render.render(write_still=True)
+    print("Boatswain Blender render saved:", render_path)
     print("Boatswain GLB runtime export saved:", glb_path)
 
 
