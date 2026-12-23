@@ -14,7 +14,7 @@ if (mount) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   const compactDevice = matchMedia('(max-width: 700px), (pointer: coarse)').matches;
   renderer.setPixelRatio(Math.min(devicePixelRatio, compactDevice ? 1.25 : 2));
-  renderer.shadowMap.enabled = !compactDevice;
+  renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   if (!compactDevice) {
     renderer.shadowMap.autoUpdate = true;
@@ -33,7 +33,7 @@ if (mount) {
   // Optional authored Blender scene. The procedural world remains the
   // interactive fallback until a reviewed GLB is generated and bundled.
   const assetControl=document.createElement('div');
-  assetControl.style.cssText='position:absolute;z-index:5;top:12px;right:12px;display:flex;gap:8px;align-items:center;max-width:calc(100% - 24px);';
+  assetControl.style.cssText='position:absolute;z-index:5;top:58px;left:12px;display:flex;gap:8px;align-items:center;max-width:calc(100% - 24px);';
   const assetStatus=document.createElement('span');
   assetStatus.textContent='3D asset: checking…';
   assetStatus.style.cssText='background:#102a24e8;color:#fff;padding:7px 10px;border-radius:8px;font:12px/1.3 system-ui;max-width:190px;';
@@ -86,8 +86,8 @@ if (mount) {
   });
   scene.add(new THREE.HemisphereLight('#f5fff7', '#71836d', 2.1));
   const sun = new THREE.DirectionalLight('#fff2d3', 2.5);
-  sun.position.set(-12, 24, 15); sun.castShadow = !compactDevice;
-  sun.shadow.mapSize.set(compactDevice ? 512 : 2048, compactDevice ? 512 : 2048);
+  sun.position.set(-12, 24, 15); sun.castShadow = true;
+  sun.shadow.mapSize.set(compactDevice ? 1024 : 2048, compactDevice ? 1024 : 2048);
   sun.shadow.camera.left = -42; sun.shadow.camera.right = 42;
   sun.shadow.camera.top = 38; sun.shadow.camera.bottom = -38;
   sun.shadow.normalBias = 0.035; sun.shadow.bias = -0.00012;
