@@ -49,6 +49,11 @@ jobs:
           test -s android/www/workforce.html
           test -s android/www/construction-studio.html
           test -s android/www/property-income.html
+          test -s android/www/architectural-model.js
+          test -s android/www/vendor/three/three.module.min.js
+          test -s android/www/vendor/three/examples/jsm/loaders/GLTFLoader.js
+          test -s android/www/vendor/three/examples/jsm/webxr/VRButton.js
+          test -s android/www/vendor/three/examples/jsm/utils/BufferGeometryUtils.js
           node --check assets/estate-experience.js
           node --check assets/farm-market.js
           node --check assets/livestock-care-planner.js
