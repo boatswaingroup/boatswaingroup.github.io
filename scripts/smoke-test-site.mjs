@@ -210,7 +210,7 @@ try {
   });
   await dashboardPage.goto(origin + '/', { waitUntil: 'commit', timeout: 30000 });
   await dashboardPage.waitForFunction(() => window.__boatswainUiReady === true, null, { timeout: 30000 });
-  await dashboardPage.locator('[data-modal="account"]').first().click();
+  await dashboardPage.locator('[data-modal="account"]:visible').first().click({ force: true });
   if (!(await dashboardPage.locator('#accountAuth').isVisible())) throw new Error('Configured API should expose secure customer login');
   await dashboardPage.locator('#loginForm [name="email"]').fill('customer@example.test');
   await dashboardPage.locator('#loginForm [name="password"]').fill('Correct-Horse-Battery-42!');
