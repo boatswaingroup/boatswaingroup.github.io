@@ -220,7 +220,8 @@ try {
     form.querySelector('[name="password"]').value = 'Correct-Horse-Battery-42!';
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   });
-  await dashboardPage.locator('#customerPaymentPlans .financial-plan').waitFor({ state: 'visible' });
+  await dashboardPage.locator('#customerDashboard').waitFor({ state: 'visible', timeout: 20000 });
+  await dashboardPage.locator('#customerPaymentPlans .financial-plan').waitFor({ state: 'visible', timeout: 20000 });
   if (!(await dashboardPage.locator('#customerPaymentPlans').innerText()).includes('₦5,000,000.00')) throw new Error('Customer dashboard did not display the agreed payment-plan total');
   if (!(await dashboardPage.locator('#customerPaymentPlans').innerText()).includes('Instalment 1')) throw new Error('Customer dashboard did not display the instalment schedule');
   if (!(await dashboardPage.locator('#customerLedger').innerText()).includes('+₦500,000.00')) throw new Error('Customer dashboard did not display the verified ledger credit');
