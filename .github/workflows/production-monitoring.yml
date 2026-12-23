@@ -6,8 +6,6 @@ on:
       - ".github/workflows/production-monitoring.yml"
       - "docs/PRODUCTION_MONITORING_RUNBOOK.md"
       - "docs/PRODUCTION_READINESS_MATRIX.md"
-  schedule:
-    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions:
