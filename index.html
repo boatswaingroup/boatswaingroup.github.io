@@ -295,6 +295,8 @@ modal.addEventListener('click',e=>{if(e.target===modal)closeModal()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
 document.querySelectorAll('[data-enquire]').forEach(b=>b.addEventListener('click',()=>{openModal();if(!apiBase){document.querySelector('#accountForm [name="interest"]').value=b.dataset.enquire==='Agribusiness'?'Agribusiness':'Boatswain Properties';document.querySelector('#accountForm [name="message"]').value='I am interested in: '+b.dataset.enquire}}));
 
+window.__boatswainUiReady = true;
+
 // Public property-detail journey. Catalogue details remain reference information until verified.
 const propertyDetail=document.getElementById('property-detail');
 const propertiesSection=document.getElementById('properties');
