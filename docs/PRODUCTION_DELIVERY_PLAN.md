@@ -2,7 +2,7 @@
 
 **Status:** Active delivery plan; not a production approval.
 **Source branch:** `codex/boatswain-experience-upgrade`
-**Production backend target:** dedicated Supabase project `vpjqwkmnwdlbbibkzdip` (`eu-west-1`)
+**Production backend target:** dedicated Supabase project `qjhhyspzanbvyayvtsiv` (`eu-west-1`)
 **Public web target:** existing GitHub Pages deployment from `main`
 **Explicit exclusion:** Render is not part of the target architecture.
 
