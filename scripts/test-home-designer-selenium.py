@@ -91,6 +91,8 @@ try:
     avatar_info = driver.execute_script("return window.__boatswainAvatarInfo")
     assert avatar_info["role"] == "builder" and avatar_info["outfit"] == "gold", "Selected builder role and outfit should carry into Home Designer"
     assert avatar_info["plot"] == "P-03-04" and avatar_info["startX"] == 4.2 and avatar_info["startZ"] == 4, "Avatar should start at the selected estate plot coordinates"
+    driver.find_element(By.ID, "walkViewBtn").click()
+    wait.until(lambda d: d.find_element(By.ID, "walkView").is_displayed())
     driver.find_element(By.ID, "walkModeBtn").click()
     assert driver.find_element(By.ID, "walkPad").is_displayed(), "Touch movement controls should appear in walk mode"
     start_position = driver.execute_script("return [window.__boatswainAvatar.position.x, window.__boatswainAvatar.position.z]")
