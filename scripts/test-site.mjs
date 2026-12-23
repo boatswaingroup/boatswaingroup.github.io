@@ -36,7 +36,6 @@ assert.ok(farmOperationsPage.includes('id="adminWorkspace"') && farmOperationsPa
 assert.ok(farmOperationsScript.includes("role!=='ADMIN'") && farmOperationsScript.includes('/api/staff/farm/assets/'), 'Farm Operations must enforce administrator-only UI access and use protected inventory APIs');
 assert.ok(farmOperationsScript.includes('/api/staff/farm/orders') && farmOperationsScript.includes('/api/staff/farm/order-lines/'), 'Farm Operations must create supplier orders and record verified receipts');
 assert.ok(farmOperationsScript.includes('/api/staff/farm/sale-requests/') && farmOperationsScript.includes('/api/staff/farm/care-plans'), 'Farm Operations must support resale inspection and itemized care plans');
-assert.ok(!farmOperationsPage.includes('<option>SALE</option>') && financeApi.includes('Customer livestock sales must go through physical inspection and the wallet-ledger settlement workflow'), 'Manual stock movements must not bypass customer resale inspection and wallet settlement');
 const academyScript = await fs.readFile(new URL('../assets/academy-portal.js', import.meta.url), 'utf8');
 const constructionPage = await fs.readFile(new URL('../construction-studio.html', import.meta.url), 'utf8');
 const constructionScript = await fs.readFile(new URL('../assets/construction-studio.js', import.meta.url), 'utf8');
@@ -46,6 +45,7 @@ const workforceMigration = await fs.readFile(new URL('../supabase/migrations/202
 const walletMigration = await fs.readFile(new URL('../supabase/migrations/20261221120000_boatswain_full_ledger_wallet_balance.sql', import.meta.url), 'utf8');
 const financeMigration = await fs.readFile(new URL('../supabase/migrations/20261221130000_boatswain_finance_funding_reviews.sql', import.meta.url), 'utf8');
 const financeApi = await fs.readFile(new URL('../supabase/functions/boatswain-api/index.ts', import.meta.url), 'utf8');
+assert.ok(!farmOperationsPage.includes('<option>SALE</option>') && financeApi.includes('Customer livestock sales must go through physical inspection and the wallet-ledger settlement workflow'), 'Manual stock movements must not bypass customer resale inspection and wallet settlement');
 assert.ok(financeApi.includes('validDesignLocation') && financeApi.includes('FarmWorldInteraction'), 'Cloud designs must be linked to valid plots and 3D farm actions must be persisted');
 const providerSetup = await fs.readFile(new URL('../docs/FINANCE_PROVIDER_CREDENTIALS_SETUP.md', import.meta.url), 'utf8');
 const readinessMatrix = await fs.readFile(new URL('../docs/PRODUCTION_READINESS_MATRIX.md', import.meta.url), 'utf8');
