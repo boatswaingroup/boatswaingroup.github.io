@@ -278,6 +278,37 @@ try:
     driver.set_window_size(390, 844)
     farm_mobile_overflow = driver.execute_script("return document.documentElement.scrollWidth > window.innerWidth + 1")
     assert not farm_mobile_overflow, "Farm World must not introduce horizontal overflow on mobile"
+    # Verify the actual estate exploration HUD is anchored to the 3D viewport on desktop and mobile.
+    driver.set_window_size(1440, 1100)
+    driver.get("http://127.0.0.1:4173/index.html")
+    wait.until(lambda d: d.execute_script("return !!document.querySelector('#estate3dCanvas canvas')"))
+    estate_view = driver.find_element(By.CSS_SELECTOR, ".estate-experience .experience-view")
+    driver.execute_script("arguments[0].scrollIntoView({block:'center'});", estate_view)
+    walk_toggle = driver.find_element(By.ID, "estateWalkToggle")
+    walk_pad = driver.find_element(By.CSS_SELECTOR, ".estate-scene-hud .visitor-pad")
+    assert estate_view.is_displayed() and walk_toggle.is_displayed(), "Estate 3D viewport and navigation HUD should render"
+    assert not walk_pad.is_displayed(), "Walk pad should remain hidden until visitor walking is enabled"
+    walk_toggle.click()
+    wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".estate-scene-hud .visitor-pad").is_displayed())
+    assert driver.find_element(By.ID, "estateWalkToggle").get_attribute("aria-pressed") == "true", "Walk toggle should expose the active state"
+    view_rect = estate_view.rect
+    pad_rect = walk_pad.rect
+    assert pad_rect["x"] >= view_rect["x"] and pad_rect["y"] >= view_rect["y"], "Walk pad must be inside the 3D viewport, not below it"
+    assert pad_rect["x"] + pad_rect["width"] <= view_rect["x"] + view_rect["width"] + 2, "Walk pad must fit within the viewport width"
+    driver.find_element(By.ID, "estateViewFarm").click()
+    wait.until(lambda d: d.find_element(By.ID, "estateWalkToggle").get_attribute("aria-pressed") == "false")
+    assert not walk_pad.is_displayed(), "Changing scene camera preset should exit walking mode"
+    driver.set_window_size(390, 844)
+    mobile_view = driver.find_element(By.CSS_SELECTOR, ".estate-experience .experience-view")
+    mobile_rect = mobile_view.rect
+    mobile_pad = driver.find_element(By.CSS_SELECTOR, ".estate-scene-hud .visitor-pad")
+    driver.find_element(By.ID, "estateWalkToggle").click()
+    wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".estate-scene-hud .visitor-pad").is_displayed())
+    mobile_pad_rect = mobile_pad.rect
+    assert mobile_pad_rect["x"] >= mobile_rect["x"] and mobile_pad_rect["y"] >= mobile_rect["y"], "Mobile walk controls must stay inside the viewport"
+    assert mobile_pad_rect["x"] + mobile_pad_rect["width"] <= mobile_rect["x"] + mobile_rect["width"] + 2, "Mobile walk pad must not overflow the 3D viewport"
+    estate_mobile_overflow = driver.execute_script("return document.documentElement.scrollWidth > window.innerWidth + 1")
+    assert not estate_mobile_overflow, "Estate 3D HUD must not cause horizontal overflow on mobile"
     browser_errors = driver.execute_script("return window.__browserErrors || []")
     assert not browser_errors, "Browser JavaScript errors: " + " | ".join(browser_errors)
     print("Selenium + Chromium Home Designer and Farm World tests passed: " + json.dumps(results, sort_keys=True))
