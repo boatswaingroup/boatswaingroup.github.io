@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import { access, readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const worker = await readFile(path.join(root, 'sw.js'), 'utf8');
+const shellMatch = worker.match(/const APP_SHELL = \[([\s\S]*?)\];/);
+assert.ok(shellMatch, 'service worker must declare an explicit app shell');
+
+const shell = [...shellMatch[1].matchAll(/["']([^"']+)["']/g)].map(match => match[1]);
+assert.ok(shell.includes('./index.html'), 'home page must be cached');
+for (const route of [
+  './farm-world.html',
+  './home-designer.html',
+  './construction-studio.html',
+  './academy.html',
+  './workforce.html',
+  './property-income.html'
+]) {
+  assert.ok(shell.includes(route), `app route must be available offline: ${route}`);
+}
+for (const asset of shell) {
+  const localPath = path.resolve(root, asset.replace(/^\.\//, ''));
+  await access(localPath);
+}
+assert.match(worker, /url\.pathname\.includes\(["']\/api\/["']\)/, 'API routes must bypass the cache');
+assert.match(worker, /url\.pathname\.includes\(["']\/functions\/v1\/["']\)/, 'Supabase function routes must bypass the cache');
+assert.match(worker, /request\.headers\.has\(["']authorization["']\)/, 'authenticated requests must bypass the cache');
+assert.match(worker, /caches\.match\(request\)/, 'navigation must fall back to its cached page');
+assert.match(worker, /boatswain-shell-v3/, 'the app shell cache version must be incremented');
+
+console.log(`[offline-shell] PASS: ${shell.length} public app-shell entries exist; API and authenticated requests remain network-only.`);
