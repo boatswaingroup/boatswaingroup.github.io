@@ -208,7 +208,7 @@ try {
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payload) });
   });
-  await dashboardPage.goto(origin + '/', { waitUntil: 'domcontentloaded' });
+  await dashboardPage.goto(origin + '/', { waitUntil: 'commit', timeout: 30000 });
   await dashboardPage.locator('[data-modal="account"]').first().click();
   if (!(await dashboardPage.locator('#accountAuth').isVisible())) throw new Error('Configured API should expose secure customer login');
   await dashboardPage.locator('#loginForm [name="email"]').fill('customer@example.test');
