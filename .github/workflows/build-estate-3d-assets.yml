@@ -54,6 +54,9 @@ jobs:
           if find assets/3d/characters/source -type f -print -quit 2>/dev/null | grep -q .; then
             blender --background --factory-startup --python blender/import_makehuman_character.py -- \
               --input-dir assets/3d/characters/source --output-dir assets/3d/characters/runtime
+            if find assets/3d/characters/source -type f \\( -iname '*.fbx' -o -iname '*.obj' -o -iname '*.glb' -o -iname '*.gltf' \\) -print -quit | grep -q .; then
+              test -s assets/3d/characters/runtime/visitor.glb
+            fi
           fi
           python3 scripts/validate-estate-glb.py assets/3d/boatswain-estate.glb
           file assets/3d/boatswain-estate.glb
