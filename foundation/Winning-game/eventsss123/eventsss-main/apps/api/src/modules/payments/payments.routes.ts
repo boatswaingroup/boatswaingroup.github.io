@@ -338,13 +338,35 @@ paymentsRouter.post(
     } else if (provider === "flutterwave") {
       const verification = await verifyFlutterwave(transactionId);
       assertVerifiedPayment({ ...verification, reference: verification.txRef }, intent, providerRef);
-      await prisma.paymentIntent.update({
-        where: { id: intent.id },
-        data: { providerTransactionId: transactionId },
-      });
     } else {
       const verification = await verifyStripe(transactionId);
       assertVerifiedPayment({ ...verification, reference: verification.sessionId }, intent, providerRef);
+    }
+
+    // Persist the verified provider transaction identity for every provider.
+    // The composite database constraint prevents one provider transaction
+    // from being attached to multiple intents, even under concurrent delivery.
+    try {
+      const transactionClaim = await prisma.paymentIntent.updateMany({
+        where: {
+          id: intent.id,
+          provider,
+          OR: [
+            { providerTransactionId: null },
+            { providerTransactionId: transactionId },
+          ],
+        },
+        data: { providerTransactionId: transactionId },
+      });
+      if (transactionClaim.count !== 1) {
+        throw new HttpError(409, "PAYMENT_TRANSACTION_ALREADY_CLAIMED", "This provider transaction is already associated with another payment intent");
+      }
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+        throw new HttpError(409, "PAYMENT_TRANSACTION_ALREADY_CLAIMED", "This provider transaction is already associated with another payment intent");
+      }
+      throw error;
     }
 
     await prisma.webhookEvent.upsert({
