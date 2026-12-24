@@ -4,7 +4,9 @@ import { GLTFLoader } from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
 
 const mount = document.querySelector('#estate3dCanvas');
 const apiBase = document.querySelector('meta[name="boatswain-api-url"]')?.content.trim().replace(/\/$/, '') || '';
-if (mount) {
+// Do not create a WebGL renderer, download Blender assets or initialise game
+// interactions on the public landing page. The experience runs only after entry.
+if (mount && new URLSearchParams(window.location.search).get('mode') === 'game') {
   try {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#dce9df');
