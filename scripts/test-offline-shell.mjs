@@ -45,12 +45,12 @@ const geometryUtils = await readFile(path.join(root, 'vendor/three/examples/jsm/
 const gltfExporter = await readFile(path.join(root, 'vendor/three/examples/jsm/exporters/GLTFExporter.js'), 'utf8');
 // The public landing page is a business portal, not the 3D runtime. All
 // interactive 3D should initialise only after the visitor enters Game World.
-assert.match(landingPage, /\.estate-experience\\{display:none/, '3D estate section must be hidden on the landing page');
-assert.match(landingPage, /href="\\.\\/?mode=game#estate-experience"/, 'landing page must provide a direct Game World entry route');
+assert.match(landingPage, /\.estate-experience\{display:none/, '3D estate section must be hidden on the landing page');
+assert.match(landingPage, /href="\.\/?mode=game#estate-experience"/, 'landing page must provide a direct Game World entry route');
 assert.equal((landingPage.match(/Enter the game world/g) || []).length, 1, 'landing page should expose one subtle Game World entry');
-assert.doesNotMatch(landingPage, />3D estate tour<\\/a>/, 'landing navigation must not expose the 3D experience');
-assert.match(landingPage, /body\\.game-mode \\.estate-experience\\{display:block!important/, 'Game World mode must reveal the 3D experience');
-assert.match(estateModule, /new URLSearchParams\\(window\\.location\\.search\\)\\.get\\('mode'\\) === 'game'/, '3D runtime must initialise only in Game World mode');
+assert.doesNotMatch(landingPage, />3D estate tour<\/a>/, 'landing navigation must not expose the 3D experience');
+assert.match(landingPage, /body\.game-mode \.estate-experience\{display:block!important/, 'Game World mode must reveal the 3D experience');
+assert.match(estateModule, /new URLSearchParams\(window\.location\.search\)\.get\('mode'\) === 'game'/, '3D runtime must initialise only in Game World mode');
 assert.match(estateModule, /\.\.\/vendor\/three\/three\.module\.min\.js/, 'estate scene must load the local Three.js runtime');
 assert.match(landingPage, /"three":"\.\/vendor\/three\/three\.module\.min\.js"/, 'landing-page import map must resolve the local Three.js runtime');
 assert.match(homeDesigner, /"three":"\.\/vendor\/three\/three\.module\.min\.js"/, 'Home Designer import map must resolve the local Three.js runtime');
