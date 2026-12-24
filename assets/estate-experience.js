@@ -398,7 +398,7 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     syncWalkControls();
   }
   const movementRaycaster=new THREE.Raycaster();
-  const movementObstacles=[communityGroup,farm].filter(Boolean);
+  const movementObstacles=[];
   function movementBlocked(dx,dz){
     const length=Math.hypot(dx,dz);if(length<.00001)return false;
     movementRaycaster.set(new THREE.Vector3(avatar.position.x, .82, avatar.position.z),new THREE.Vector3(dx/length,0,dz/length));
@@ -619,7 +619,7 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
       });
     }catch(error){list.replaceChildren(Object.assign(document.createElement('li'),{textContent:error.message}));}
   });
-  document.querySelectorAll('[data-avatar-move]').forEach(button=>{const key=button.dataset.avatarMove;const release=()=>movementKeys.delete(key);button.addEventListener('pointerdown',e=>{e.preventDefault();movementKeys.add(key);try{button.setPointerCapture?.(e.pointerId)}catch(error){/* Pointer capture is optional in embedded and synthetic-input browsers. */}});['pointerup','pointercancel','lostpointercapture'].forEach(type=>button.addEventListener(type,release));window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release);});
+  document.querySelectorAll('[data-avatar-move]').forEach(button=>{const key=button.dataset.avatarMove;const release=()=>movementKeys.delete(key);button.addEventListener('pointerdown',e=>{e.preventDefault();movementKeys.add(key);if(avatarWalking)moveAvatar(1/30);try{button.setPointerCapture?.(e.pointerId)}catch(error){/* Pointer capture is optional in embedded and synthetic-input browsers. */}});['pointerup','pointercancel','lostpointercapture'].forEach(type=>button.addEventListener(type,release));window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release);});
   window.addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key)&&avatarWalking){movementKeys.add(key);e.preventDefault();}});
   window.addEventListener('keyup',e=>movementKeys.delete(e.key.toLowerCase()));
   document.querySelector('#estateFullscreen')?.addEventListener('click',async()=>{try{if(!document.fullscreenElement)await mount.requestFullscreen?.();else await document.exitFullscreen?.();}catch{if(detail)detail.textContent='Full-screen mode is not available in this browser.';}});
