@@ -1,12 +1,11 @@
-import * as THREE from '../vendor/three/three.module.min.js';
-import { VRButton } from '../vendor/three/examples/jsm/webxr/VRButton.js';
-import { GLTFLoader } from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
-
 const mount = document.querySelector('#estate3dCanvas');
 const apiBase = document.querySelector('meta[name="boatswain-api-url"]')?.content.trim().replace(/\/$/, '') || '';
-// Do not create a WebGL renderer, download Blender assets or initialise game
-// interactions on the public landing page. The experience runs only after entry.
+// Load the 3D engine itself only after explicit entry into Game World. The
+// public landing page does not download Three.js, WebXR helpers or Blender GLBs.
 if (mount && new URLSearchParams(window.location.search).get('mode') === 'game') {
+  const THREE = await import('../vendor/three/three.module.min.js');
+  const { VRButton } = await import('../vendor/three/examples/jsm/webxr/VRButton.js');
+  const { GLTFLoader } = await import('../vendor/three/examples/jsm/loaders/GLTFLoader.js');
   try {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#dce9df');
