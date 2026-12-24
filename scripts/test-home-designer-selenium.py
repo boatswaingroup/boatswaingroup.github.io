@@ -364,7 +364,7 @@ try:
     assert not farm_mobile_overflow, "Farm World must not introduce horizontal overflow on mobile"
     # Verify the actual estate exploration HUD is anchored to the 3D viewport on desktop and mobile.
     driver.set_window_size(1440, 1100)
-    driver.get("http://127.0.0.1:4173/index.html")
+    driver.get("http://127.0.0.1:4173/?mode=game#estate-experience")
     wait.until(lambda d: d.execute_script("return !!window.__boatswainEstateReady && !!window.__boatswainEstateAvatar && !!document.querySelector('#estate3dCanvas canvas')"))
     estate_view = driver.find_element(By.CSS_SELECTOR, ".estate-experience .experience-view")
     driver.execute_script("arguments[0].scrollIntoView({block:'center'});", estate_view)
