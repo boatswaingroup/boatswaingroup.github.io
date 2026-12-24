@@ -13,6 +13,10 @@ on:
     branches: [main]
     paths:
       - 'blender/boatswain_estate_scene.py'
+      - 'blender/import_makehuman_character.py'
+      - 'assets/3d/characters/source/**'
+      - 'scripts/validate-estate-glb.py'
+      - 'docs/BLENDER_3D_PIPELINE.md'
       - '.github/workflows/build-estate-3d-assets.yml'
   workflow_dispatch:
 permissions:
