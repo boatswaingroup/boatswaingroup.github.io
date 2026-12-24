@@ -54,7 +54,40 @@ jobs:
           if find assets/3d/characters/source -type f -print -quit 2>/dev/null | grep -q .; then
             blender --background --factory-startup --python blender/import_makehuman_character.py -- \
               --input-dir assets/3d/characters/source --output-dir assets/3d/characters/runtime
-            if find assets/3d/characters/source -type f \\( -iname '*.fbx' -o -iname '*.obj' -o -iname '*.glb' -o -iname '*.gltf' \\) -print -quit | grep -q .; then
+            if find assets/3d/characters/source -type f -print | grep -Eiq '\\.(fbx|obj|glb|gltf)
+              test -s assets/3d/characters/runtime/visitor.glb
+            fi
+          fi
+          python3 scripts/validate-estate-glb.py assets/3d/boatswain-estate.glb
+          file assets/3d/boatswain-estate.glb
+          ls -lh assets/3d/boatswain-estate.glb
+      - name: Upload generated GLB for review
+        uses: actions/upload-artifact@v7
+        with:
+          name: boatswain-authored-estate-glb
+          path: |
+            assets/3d/boatswain-estate.glb
+            assets/3d/boatswain-estate.blend
+            assets/3d/boatswain-estate-preview.png
+            assets/3d/characters/runtime/*.glb
+          retention-days: 14
+      - name: Commit generated runtime asset
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/3d/boatswain-estate.glb assets/3d/boatswain-estate-preview.png assets/3d/boatswain-estate.blend
+          if [ -d assets/3d/characters/runtime ]; then
+            git add assets/3d/characters/runtime
+          fi
+          if git diff --cached --quiet; then
+            echo "Authored estate GLB is already current."
+            exit 0
+          fi
+          git commit -m "Build authored Boatswain estate 3D runtime asset"
+          git push origin HEAD:main
+; then
               test -s assets/3d/characters/runtime/visitor.glb
             fi
           fi
