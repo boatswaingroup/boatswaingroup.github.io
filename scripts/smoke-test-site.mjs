@@ -52,20 +52,31 @@ try {
   page.on('pageerror', error => browserErrors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()); });
   try {
-    await page.waitForFunction(() => {
+    if (await page.locator('#estate-experience').isVisible()) throw new Error('3D estate experience must remain hidden on the business landing page');
+  if (await page.locator('#estate3dCanvas canvas').count()) throw new Error('Landing page must not initialize a WebGL canvas before game entry');
+  if (!(await page.locator('#enterGameWorld').isVisible())) throw new Error('Subtle Enter the game world link is missing');
+  const gamePage = await browser.newPage();
+  const gameErrors = [];
+  gamePage.on('pageerror', error => gameErrors.push(error.message));
+  gamePage.on('console', message => { if (message.type() === 'error') gameErrors.push(message.text()); });
+  await gamePage.goto(origin + '/?mode=game#estate-experience', { waitUntil: 'domcontentloaded' });
+  await gamePage.waitForFunction(() => document.body.classList.contains('game-mode'), null, { timeout: 10000 });
+  try {
+    await gamePage.waitForFunction(() => {
       const mount = document.querySelector('#estate3dCanvas');
       return !!mount && (!!mount.querySelector('canvas') || mount.textContent.includes('The 3D experience could not start'));
     }, null, { timeout: 30000 });
   } catch (error) {
-    throw new Error(`Estate 3D did not initialize. Browser errors: ${browserErrors.join(' | ') || 'none captured'}. ${error.message}`);
+    throw new Error(`Estate 3D did not initialize after explicit game entry. Browser errors: ${gameErrors.join(' | ') || 'none captured'}. ${error.message}`);
   }
-  const estateRenderState = await page.locator('#estate3dCanvas').evaluate(el => ({
+  const estateRenderState = await gamePage.locator('#estate3dCanvas').evaluate(el => ({
     canvas: !!el.querySelector('canvas'),
     text: el.textContent || ''
   }));
   if (!estateRenderState.canvas && !estateRenderState.text.includes('The 3D experience could not start')) {
-    throw new Error('Estate 3D module remained on its loading placeholder instead of rendering or showing a WebGL fallback');
+    throw new Error('Game World 3D module remained on its loading placeholder instead of rendering or showing a WebGL fallback');
   }
+  await gamePage.close();
   if (!(await page.locator('#estateStage').count())) throw new Error('Estate development timeline control is missing');
   if (!(await page.locator('#estateDesignHome').isDisabled())) throw new Error('Home design handoff must wait until a plot is selected');
   if (!(await page.locator('#estateVrButton').count())) throw new Error('VR entry point is missing');
