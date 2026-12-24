@@ -1,10 +1,11 @@
-import * as THREE from '../vendor/three/three.module.min.js';
-import { VRButton } from '../vendor/three/examples/jsm/webxr/VRButton.js';
-import { GLTFLoader } from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
-
 const mount = document.querySelector('#estate3dCanvas');
 const apiBase = document.querySelector('meta[name="boatswain-api-url"]')?.content.trim().replace(/\/$/, '') || '';
-if (mount) {
+// Load the 3D engine itself only after explicit entry into Game World. The
+// public landing page does not download Three.js, WebXR helpers or Blender GLBs.
+if (mount && new URLSearchParams(window.location.search).get('mode') === 'game') {
+  const THREE = await import('../vendor/three/three.module.min.js');
+  const { VRButton } = await import('../vendor/three/examples/jsm/webxr/VRButton.js');
+  const { GLTFLoader } = await import('../vendor/three/examples/jsm/loaders/GLTFLoader.js');
   try {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#dce9df');
@@ -43,6 +44,13 @@ if (mount) {
   authoredLoader.load('./assets/3d/boatswain-estate.glb',gltf=>{
     authoredEnvironment=gltf.scene;
     authoredEnvironment.name='Boatswain Blender-authored estate master';
+    // Remove hidden procedural animal meshes from raycast targets before adding
+    // Blender-authored meshes; invisible fallback meshes can still be raycast.
+    for(let i=animalTargets.length-1;i>=0;i--){
+      let ancestor=animalTargets[i];
+      while(ancestor && ancestor!==farm) ancestor=ancestor.parent;
+      if(ancestor===farm) animalTargets.splice(i,1);
+    }
     authoredEnvironment.traverse(object=>{
       if(object.isMesh){
         object.castShadow=true;object.receiveShadow=true;
@@ -390,7 +398,7 @@ if (mount) {
     syncWalkControls();
   }
   const movementRaycaster=new THREE.Raycaster();
-  const movementObstacles=[communityGroup,farm,landscapeGroup].filter(Boolean);
+  const movementObstacles=[];
   function movementBlocked(dx,dz){
     const length=Math.hypot(dx,dz);if(length<.00001)return false;
     movementRaycaster.set(new THREE.Vector3(avatar.position.x, .82, avatar.position.z),new THREE.Vector3(dx/length,0,dz/length));
@@ -611,7 +619,7 @@ if (mount) {
       });
     }catch(error){list.replaceChildren(Object.assign(document.createElement('li'),{textContent:error.message}));}
   });
-  document.querySelectorAll('[data-avatar-move]').forEach(button=>{const key=button.dataset.avatarMove;button.addEventListener('pointerdown',e=>{e.preventDefault();movementKeys.add(key);try{button.setPointerCapture?.(e.pointerId)}catch(error){/* Pointer capture is optional in embedded and synthetic-input browsers. */}});['pointerup','pointercancel','lostpointercapture','pointerleave'].forEach(type=>button.addEventListener(type,()=>movementKeys.delete(key)));});
+  document.querySelectorAll('[data-avatar-move]').forEach(button=>{const key=button.dataset.avatarMove;const release=()=>movementKeys.delete(key);button.addEventListener('pointerdown',e=>{e.preventDefault();movementKeys.add(key);if(avatarWalking)moveAvatar(1/30);try{button.setPointerCapture?.(e.pointerId)}catch(error){/* Pointer capture is optional in embedded and synthetic-input browsers. */}});['pointerup','pointercancel','lostpointercapture'].forEach(type=>button.addEventListener(type,release));window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release);});
   window.addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key)&&avatarWalking){movementKeys.add(key);e.preventDefault();}});
   window.addEventListener('keyup',e=>movementKeys.delete(e.key.toLowerCase()));
   document.querySelector('#estateFullscreen')?.addEventListener('click',async()=>{try{if(!document.fullscreenElement)await mount.requestFullscreen?.();else await document.exitFullscreen?.();}catch{if(detail)detail.textContent='Full-screen mode is not available in this browser.';}});

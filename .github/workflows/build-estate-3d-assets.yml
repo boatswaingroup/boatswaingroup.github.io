@@ -4,11 +4,19 @@ on:
     branches: [main]
     paths:
       - 'blender/boatswain_estate_scene.py'
+      - 'blender/import_makehuman_character.py'
+      - 'assets/3d/characters/source/**'
+      - 'scripts/validate-estate-glb.py'
+      - 'docs/BLENDER_3D_PIPELINE.md'
       - '.github/workflows/build-estate-3d-assets.yml'
   push:
     branches: [main]
     paths:
       - 'blender/boatswain_estate_scene.py'
+      - 'blender/import_makehuman_character.py'
+      - 'assets/3d/characters/source/**'
+      - 'scripts/validate-estate-glb.py'
+      - 'docs/BLENDER_3D_PIPELINE.md'
       - '.github/workflows/build-estate-3d-assets.yml'
   workflow_dispatch:
 permissions:
@@ -21,10 +29,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Check out main
-        uses: actions/checkout@v7
+      - name: Check out source revision
+        uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.ref }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - name: Install Blender
         run: |
@@ -35,7 +43,7 @@ jobs:
       - name: Export Blender master scene to runtime GLB
         run: |
           set -euo pipefail
-          mkdir -p assets/3d
+          mkdir -p assets/3d assets/3d/characters/source
           PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}" blender --background --factory-startup --python blender/boatswain_estate_scene.py -- \
             --blend-output assets/3d/boatswain-estate.blend \
             --glb-output assets/3d/boatswain-estate.glb \
@@ -43,15 +51,18 @@ jobs:
           test -s assets/3d/boatswain-estate.blend
           test -s assets/3d/boatswain-estate.glb
           test -s assets/3d/boatswain-estate-preview.png
-          if find assets/3d/characters/source -type f -print -quit 2>/dev/null | grep -q .; then
+          if find assets/3d/characters/source -type f -print | grep -Eiq '\.(fbx|obj|glb|gltf)$'; then
             blender --background --factory-startup --python blender/import_makehuman_character.py -- \
               --input-dir assets/3d/characters/source --output-dir assets/3d/characters/runtime
+            test -s assets/3d/characters/runtime/visitor.glb
+          else
+            echo "No exported MakeHuman mesh found; keeping the documented runtime fallback."
           fi
           python3 scripts/validate-estate-glb.py assets/3d/boatswain-estate.glb
           file assets/3d/boatswain-estate.glb
           ls -lh assets/3d/boatswain-estate.glb
-      - name: Upload generated GLB for review
-        uses: actions/upload-artifact@v7
+      - name: Upload generated Blender assets for review
+        uses: actions/upload-artifact@v4
         with:
           name: boatswain-authored-estate-glb
           path: |
@@ -59,6 +70,7 @@ jobs:
             assets/3d/boatswain-estate.blend
             assets/3d/boatswain-estate-preview.png
             assets/3d/characters/runtime/*.glb
+          if-no-files-found: warn
           retention-days: 14
       - name: Commit generated runtime asset
         if: github.event_name != 'pull_request'
@@ -67,6 +79,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add assets/3d/boatswain-estate.glb assets/3d/boatswain-estate-preview.png assets/3d/boatswain-estate.blend
+          if [ -d assets/3d/characters/runtime ]; then
+            git add assets/3d/characters/runtime
+          fi
           if git diff --cached --quiet; then
             echo "Authored estate GLB is already current."
             exit 0

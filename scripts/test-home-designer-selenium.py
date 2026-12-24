@@ -83,6 +83,22 @@ try:
         (window.__browserErrors ||= []).push(String(e.reason));
       });
     """})
+    # The public landing page stays clean; its single entry link must open the
+    # dedicated full-screen Game World and create the 3D canvas only after click.
+    driver.set_window_size(1440, 1100)
+    driver.get("http://127.0.0.1:4173/")
+    wait = WebDriverWait(driver, 30)
+    assert not driver.find_element(By.ID, "estate-experience").is_displayed(), "Landing page must not show the 3D estate experience"
+    assert driver.find_elements(By.CSS_SELECTOR, "#estate3dCanvas canvas") == [], "Landing page must not initialise a 3D canvas"
+    game_entry = driver.find_element(By.ID, "enterGameWorld")
+    assert game_entry.is_displayed(), f"Game World entry must be visible (element: {game_entry.get_attribute('outerHTML')})"
+    assert game_entry.get_attribute("href").endswith("/?mode=game#estate-experience"), "Game World entry must navigate to the dedicated game route"
+    game_entry.click()
+    wait.until(lambda d: "game-mode" in (d.find_element(By.TAG_NAME, "body").get_attribute("class") or ""))
+    wait.until(lambda d: d.find_element(By.CSS_SELECTOR, "#estate3dCanvas canvas").is_displayed())
+    assert driver.find_element(By.ID, "estate-experience").is_displayed(), "Game World entry must reveal the 3D scene"
+    assert not driver.find_element(By.CSS_SELECTOR, ".hero").is_displayed(), "Game World should open without the landing introduction"
+
     # Verify the dedicated landscape-first Game World entry and mobile orientation gate.
     driver.set_window_size(390, 844)
     driver.get("http://127.0.0.1:4173/?mode=game#estate-experience")
@@ -348,7 +364,7 @@ try:
     assert not farm_mobile_overflow, "Farm World must not introduce horizontal overflow on mobile"
     # Verify the actual estate exploration HUD is anchored to the 3D viewport on desktop and mobile.
     driver.set_window_size(1440, 1100)
-    driver.get("http://127.0.0.1:4173/index.html")
+    driver.get("http://127.0.0.1:4173/?mode=game#estate-experience")
     wait.until(lambda d: d.execute_script("return !!window.__boatswainEstateReady && !!window.__boatswainEstateAvatar && !!document.querySelector('#estate3dCanvas canvas')"))
     estate_view = driver.find_element(By.CSS_SELECTOR, ".estate-experience .experience-view")
     driver.execute_script("arguments[0].scrollIntoView({block:'center'});", estate_view)

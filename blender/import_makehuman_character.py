@@ -79,8 +79,20 @@ def main():
     if not inputs:
         print("No exported character meshes found; MakeHuman source projects are preserved.")
         return
+    # The browser runtime requests one stable canonical avatar path. Prefer
+    # an explicitly named visitor export; otherwise use the first sorted export
+    # as the default visitor while preserving every source-specific GLB too.
+    visitor_source = next((p for p in inputs if p.stem.lower() == "visitor"), inputs[0])
     for source in inputs:
         export_character(source, output_dir / (source.stem + ".glb"))
+    visitor_output = output_dir / "visitor.glb"
+    source_output = output_dir / (visitor_source.stem + ".glb")
+    if source_output != visitor_output:
+        import shutil
+        shutil.copy2(source_output, visitor_output)
+        print("CANONICAL_VISITOR_GLTF_OK", source_output, "->", visitor_output)
+    if not visitor_output.is_file() or visitor_output.stat().st_size < 20:
+        raise RuntimeError("MakeHuman runtime did not produce assets/3d/characters/runtime/visitor.glb")
 
 
 if __name__ == "__main__":

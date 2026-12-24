@@ -65,6 +65,10 @@ The starter generator currently writes into `assets/3d/` for simplicity. As prod
 
 ## Current implementation boundary
 
-The existing web experience still contains its procedural Three.js scene. This Blender pipeline adds the master-scene authoring route and a GLB delivery target; it does **not** silently replace the existing website scene with an unreviewed generated model. The generated model must be opened in Blender, visually reviewed, optimized and then explicitly wired into the runtime loader.
+The Blender-authored estate master is committed at `assets/3d/boatswain-estate.blend`, with its runtime delivery at `assets/3d/boatswain-estate.glb` and a preview render beside them. `assets/estate-experience.js` loads this GLB as the primary environment and hides the older procedural estate/farm geometry after a successful load. The procedural scene remains a compatibility fallback if the GLB cannot be fetched or parsed; the visitor avatar and live plot-selection proxies remain application-controlled.
 
-No Blender binary asset is committed by this source-only change. The `.blend` and `.glb` are generated locally or by a Blender-enabled build runner; the repository keeps the reproducible scene generator.
+The committed model is still a concept scene, not a surveyed cadastral plan. Do not use its plot geometry for legal allocation, pricing, construction or title documents. Replace conceptual geometry only with approved survey/CAD/GIS data.
+
+### MakeHuman character runtime
+
+The browser loader requests `assets/3d/characters/runtime/visitor.glb` and mounts it under the existing avatar movement root. The Blender importer accepts MakeHuman-exported FBX/OBJ/GLB files; `.mhm` is an authoring descriptor and must first be opened/exported from MakeHuman. When no `visitor.glb` is present, the built-in avatar remains the fallback. The repository currently contains the importer and source instructions, but no visitor character export.
