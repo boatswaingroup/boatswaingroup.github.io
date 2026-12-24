@@ -83,6 +83,21 @@ try:
         (window.__browserErrors ||= []).push(String(e.reason));
       });
     """})
+    # The public landing page stays clean; its single entry link must open the
+    # dedicated full-screen Game World and create the 3D canvas only after click.
+    driver.set_window_size(1440, 1100)
+    driver.get("http://127.0.0.1:4173/")
+    wait = WebDriverWait(driver, 30)
+    assert not driver.find_element(By.ID, "estate-experience").is_displayed(), "Landing page must not show the 3D estate experience"
+    assert driver.find_elements(By.CSS_SELECTOR, "#estate3dCanvas canvas") == [], "Landing page must not initialise a 3D canvas"
+    game_entries = driver.find_elements(By.CSS_SELECTOR, 'a[href="./?mode=game#estate-experience"]')
+    assert len(game_entries) == 1 and game_entries[0].is_displayed(), "Landing page must expose exactly one visible Game World entry"
+    game_entries[0].click()
+    wait.until(lambda d: "game-mode" in (d.find_element(By.TAG_NAME, "body").get_attribute("class") or ""))
+    wait.until(lambda d: d.find_element(By.CSS_SELECTOR, "#estate3dCanvas canvas").is_displayed())
+    assert driver.find_element(By.ID, "estate-experience").is_displayed(), "Game World entry must reveal the 3D scene"
+    assert not driver.find_element(By.CSS_SELECTOR, ".hero").is_displayed(), "Game World should open without the landing introduction"
+
     # Verify the dedicated landscape-first Game World entry and mobile orientation gate.
     driver.set_window_size(390, 844)
     driver.get("http://127.0.0.1:4173/?mode=game#estate-experience")
