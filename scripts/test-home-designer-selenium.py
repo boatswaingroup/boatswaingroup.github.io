@@ -90,8 +90,9 @@ try:
     wait = WebDriverWait(driver, 30)
     assert not driver.find_element(By.ID, "estate-experience").is_displayed(), "Landing page must not show the 3D estate experience"
     assert driver.find_elements(By.CSS_SELECTOR, "#estate3dCanvas canvas") == [], "Landing page must not initialise a 3D canvas"
-    game_entries = driver.find_elements(By.CSS_SELECTOR, 'a[href="./?mode=game#estate-experience"]')
-    assert len(game_entries) == 1 and game_entries[0].is_displayed(), "Landing page must expose exactly one visible Game World entry"
+    game_entries = driver.find_elements(By.XPATH, "//a[contains(normalize-space(.), 'Enter the game world')]")
+    assert len(game_entries) == 1 and game_entries[0].is_displayed(), f"Landing page must expose exactly one visible Game World entry (found {len(game_entries)})"
+    assert game_entries[0].get_attribute("href").endswith("/?mode=game#estate-experience"), "Game World entry must navigate to the dedicated game route"
     game_entries[0].click()
     wait.until(lambda d: "game-mode" in (d.find_element(By.TAG_NAME, "body").get_attribute("class") or ""))
     wait.until(lambda d: d.find_element(By.CSS_SELECTOR, "#estate3dCanvas canvas").is_displayed())
