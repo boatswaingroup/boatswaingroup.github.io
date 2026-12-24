@@ -629,6 +629,8 @@ model PaymentIntent {
   @@index([status, reconciliationNextAttemptAt])
   @@index([reconciliationDeadLetteredAt])
   @@index([checkoutSessionId])
+  // A provider transaction can settle at most one payment intent.
+  @@unique([provider, providerTransactionId])
 }
 
 
