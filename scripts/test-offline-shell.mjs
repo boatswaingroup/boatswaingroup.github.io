@@ -51,6 +51,8 @@ assert.equal((landingPage.match(/Enter the game world/g) || []).length, 1, 'land
 assert.doesNotMatch(landingPage, />3D estate tour<\/a>/, 'landing navigation must not expose the 3D experience');
 assert.match(landingPage, /body\.game-mode \.estate-experience\{display:block!important/, 'Game World mode must reveal the 3D experience');
 assert.match(estateModule, /new URLSearchParams\(window\.location\.search\)\.get\('mode'\) === 'game'/, '3D runtime must initialise only in Game World mode');
+assert.match(estateModule, /await import\('\.\.\/vendor\/three\/three\.module\.min\.js'\)/, 'Three.js must be lazy-loaded after Game World entry');
+assert.doesNotMatch(estateModule, /^import .*three|^import .*VRButton|^import .*GLTFLoader/m, 'landing page must not statically download 3D engine modules');
 assert.match(estateModule, /\.\.\/vendor\/three\/three\.module\.min\.js/, 'estate scene must load the local Three.js runtime');
 assert.match(landingPage, /"three":"\.\/vendor\/three\/three\.module\.min\.js"/, 'landing-page import map must resolve the local Three.js runtime');
 assert.match(homeDesigner, /"three":"\.\/vendor\/three\/three\.module\.min\.js"/, 'Home Designer import map must resolve the local Three.js runtime');
