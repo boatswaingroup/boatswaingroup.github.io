@@ -50,6 +50,12 @@ assert.match(landingPage, /href="\.\/\?mode=game#estate-experience"/, 'landing p
 assert.equal((landingPage.match(/Enter the game world/g) || []).length, 1, 'landing page should expose one subtle Game World entry');
 assert.doesNotMatch(landingPage, />3D estate tour<\/a>/, 'landing navigation must not expose the 3D experience');
 assert.match(landingPage, /body\.game-mode \.estate-experience\{display:block!important/, 'Game World mode must reveal the 3D experience');
+assert.match(landingPage, /world-session-status/, 'Game World must identify the active simulation session');
+assert.match(landingPage, /Estate operations environment/, 'Game World must use an operations-oriented title');
+assert.match(landingPage, /world-nav-link/, 'Game World navigation must use semantic destination links');
+assert.match(landingPage, /Estate overview/, 'Game World must expose a clear estate overview destination');
+assert.doesNotMatch(landingPage, /🎮 Launch Game Mode|🐄 Farm settlement|🐓 Livestock zone|🏠 Build a home/, 'Game World navigation must avoid emoji-heavy arcade-style labels');
+
 assert.match(estateModule, /new URLSearchParams\(window\.location\.search\)\.get\('mode'\) === 'game'/, '3D runtime must initialise only in Game World mode');
 assert.match(estateModule, /await import\('\.\.\/vendor\/three\/three\.module\.min\.js'\)/, 'Three.js must be lazy-loaded after Game World entry');
 assert.doesNotMatch(estateModule, /^import .*three|^import .*VRButton|^import .*GLTFLoader/m, 'landing page must not statically download 3D engine modules');
