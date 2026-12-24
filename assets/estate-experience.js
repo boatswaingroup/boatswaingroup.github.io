@@ -43,6 +43,13 @@ if (mount) {
   authoredLoader.load('./assets/3d/boatswain-estate.glb',gltf=>{
     authoredEnvironment=gltf.scene;
     authoredEnvironment.name='Boatswain Blender-authored estate master';
+    // Remove hidden procedural animal meshes from raycast targets before adding
+    // Blender-authored meshes; invisible fallback meshes can still be raycast.
+    for(let i=animalTargets.length-1;i>=0;i--){
+      let ancestor=animalTargets[i];
+      while(ancestor && ancestor!==farm) ancestor=ancestor.parent;
+      if(ancestor===farm) animalTargets.splice(i,1);
+    }
     authoredEnvironment.traverse(object=>{
       if(object.isMesh){
         object.castShadow=true;object.receiveShadow=true;
