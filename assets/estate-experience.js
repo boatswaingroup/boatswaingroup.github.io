@@ -776,7 +776,7 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   window.addEventListener('orientationchange',resize);
   window.addEventListener('keydown',e=>{
     if(e.key.toLowerCase()==='e'&&nearbyWorldAnchor&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)){
-      e.preventDefault();activateWorldAnchor(nearbyWorldAnchor);return;
+      e.preventDefault();window.__boatswainActivateWorldAnchor?.(nearbyWorldAnchor);return;
     }
   });
   window.addEventListener('keydown',e=>{if(!mount.contains(document.activeElement))return;const step=distance*.06;if(e.key==='ArrowLeft')cameraGoal.x-=step;if(e.key==='ArrowRight')cameraGoal.x+=step;if(e.key==='ArrowUp')cameraGoal.z-=step;if(e.key==='ArrowDown')cameraGoal.z+=step;if(e.key==='+'||e.key==='=')distanceGoal=Math.max(18,distanceGoal-2);if(e.key==='-')distanceGoal=Math.min(62,distanceGoal+2);});
