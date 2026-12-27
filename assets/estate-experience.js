@@ -41,6 +41,8 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   const authoredLoader=new GLTFLoader();
   let authoredEnvironment=null;
   let authoredEnvironmentActive=false;
+  let nearbyWorldAnchor=null;
+  let worldInteractionPrompt=null;
   authoredLoader.load('./assets/3d/boatswain-estate.glb',gltf=>{
     authoredEnvironment=gltf.scene;
     authoredEnvironment.name='Boatswain Blender-authored estate master';
@@ -83,6 +85,45 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
       if(data.boatswain_interaction_id)anchors.push({id:data.boatswain_interaction_id,type:data.boatswain_interaction_type,object});
     });
     window.__boatswainWorldAnchors=anchors;
+    const interactionNames={'home-design':'Home Designer','farm-zone':'Farm Barn','livestock-care':'Livestock Pens','crop-management':'Crop Fields','academy':'Farm Academy','property-management':'Property Desk','plot-selection':'Estate plot'};
+    worldInteractionPrompt=document.createElement('div');
+    worldInteractionPrompt.style.cssText='position:absolute;z-index:30;left:50%;bottom:16px;transform:translateX(-50%);display:none;align-items:center;gap:10px;padding:9px 12px;border:1px solid #e1c36b88;border-radius:10px;background:#102a24ee;color:#fff;font:600 12px/1.3 system-ui;box-shadow:0 8px 28px #06140f66;max-width:calc(100% - 24px);';
+    worldInteractionPrompt.setAttribute('role','status');
+    const promptLabel=document.createElement('span');
+    const promptButton=document.createElement('button');
+    promptButton.type='button';promptButton.textContent='Interact';promptButton.style.cssText='border:0;border-radius:6px;background:#dce8dc;color:#173c2d;font-weight:800;padding:8px 12px;white-space:nowrap;';
+    promptButton.addEventListener('click',()=>{if(nearbyWorldAnchor)activateWorldAnchor(nearbyWorldAnchor);});
+    worldInteractionPrompt.append(promptLabel,promptButton);mount.append(worldInteractionPrompt);
+    function activateWorldAnchor(anchor){
+      if(!anchor)return;
+      const data=anchor.object.userData||{},type=data.boatswain_interaction_type,id=data.boatswain_interaction_id;
+      const position=anchor.object.getWorldPosition(new THREE.Vector3());
+      if(type==='farm-zone'||type==='livestock-care'||type==='crop-management'){
+        avatar.position.set(position.x+1.5,0,position.z+1.5);
+        setStage(3);setCameraPreset('farm');avatarWalking=true;syncWalkControls();
+        if(type==='livestock-care'){
+          const nearest=animalTargets.map(mesh=>({mesh,position:mesh.getWorldPosition(new THREE.Vector3())}))
+            .sort((left,right)=>Math.hypot(left.position.x-position.x,left.position.z-position.z)-Math.hypot(right.position.x-position.x,right.position.z-position.z))[0];
+          if(nearest)selectAnimal(nearest.mesh);
+        }
+        if(detail)detail.textContent=(interactionNames[type]||'Farm area')+' · You are now in this part of the estate. Approach an animal and use the care controls for a virtual interaction.';
+      }else if(type==='plot-selection'){
+        const match=id.match(/^plot-(\d+)-(\d+)$/);
+        const code=match?'MODEL-'+match[1]+'-'+match[2]:'';
+        const plot=plots.find(item=>item.userData.code===code);
+        if(plot){choose(plot);cameraGoal.set(position.x,0,position.z);distanceGoal=18;setStage(2);}
+        if(detail)detail.textContent='Concept plot marker · '+id+' · This is a Blender-authored location marker, not a verified or surveyed live plot allocation.';
+      }else if(type==='home-design'){
+        if(selectedLivePlot)document.querySelector('#estateDesignHome')?.click();
+        else if(detail)detail.textContent='Home Designer · First select a published, available plot from the live estate inventory. Concept plot markers cannot be used to start a property design.';
+      }else if(type==='academy'){
+        window.location.href='./academy.html';
+      }else if(type==='property-management'){
+        if(detail)detail.textContent='Property Desk · Choose a published estate and load its live plot inventory before selecting a property. No payment or allocation is performed in the Game World.';
+      }
+      window.__boatswainWorldInteraction={lastActivated:id,type};
+    }
+    window.__boatswainActivateWorldAnchor=activateWorldAnchor;
     refreshAnimalPicker();
     window.__boatswainAnimalWorld={count:getUniqueAnimalTargets().length,source:'Blender GLB',types:[...new Set(getUniqueAnimalTargets().map(mesh=>mesh.userData.animalType).filter(Boolean))]};
   },event=>{
@@ -733,6 +774,11 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     }
   });
   window.addEventListener('orientationchange',resize);
+  window.addEventListener('keydown',e=>{
+    if(e.key.toLowerCase()==='e'&&nearbyWorldAnchor&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)){
+      e.preventDefault();activateWorldAnchor(nearbyWorldAnchor);return;
+    }
+  });
   window.addEventListener('keydown',e=>{if(!mount.contains(document.activeElement))return;const step=distance*.06;if(e.key==='ArrowLeft')cameraGoal.x-=step;if(e.key==='ArrowRight')cameraGoal.x+=step;if(e.key==='ArrowUp')cameraGoal.z-=step;if(e.key==='ArrowDown')cameraGoal.z+=step;if(e.key==='+'||e.key==='=')distanceGoal=Math.max(18,distanceGoal-2);if(e.key==='-')distanceGoal=Math.min(62,distanceGoal+2);});
   const vrHost=document.querySelector('#estateVrButton');
   renderer.xr.addEventListener('sessionstart',()=>{
@@ -757,6 +803,20 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   renderer.setAnimationLoop(()=>{
     windmill.rotation.z-=.012;
     fishSchool.rotation.y+=.0018;
+    if(worldInteractionPrompt&&window.__boatswainWorldAnchors?.length){
+      const avatarPosition=avatar.getWorldPosition(new THREE.Vector3());
+      const candidates=window.__boatswainWorldAnchors.map(anchor=>({anchor,position:anchor.object.getWorldPosition(new THREE.Vector3())}))
+        .map(item=>({...item,distance:Math.hypot(item.position.x-avatarPosition.x,item.position.z-avatarPosition.z)}))
+        .sort((left,right)=>left.distance-right.distance);
+      const nearest=candidates[0];
+      nearbyWorldAnchor=nearest&&nearest.distance<3.4?nearest.anchor:null;
+      if(nearbyWorldAnchor){
+        const data=nearbyWorldAnchor.object.userData||{};
+        const label=({'home-design':'Home Designer','farm-zone':'Farm Barn','livestock-care':'Livestock Pens','crop-management':'Crop Fields','academy':'Farm Academy','property-management':'Property Desk','plot-selection':'Estate plot'})[data.boatswain_interaction_type]||'Estate facility';
+        worldInteractionPrompt.firstChild.textContent='E · Interact with '+label;
+        worldInteractionPrompt.style.display='flex';
+      }else worldInteractionPrompt.style.display='none';
+    }
     const careNow=performance.now();
     animalTargets.forEach(mesh=>{
       const info=mesh.userData;
