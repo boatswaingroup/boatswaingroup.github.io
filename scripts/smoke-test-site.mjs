@@ -96,6 +96,23 @@ try {
   if (careActionState.action !== 'feed' || careActionState.targetMeshes !== careActionState.affectedMeshes) {
     throw new Error('Virtual care must animate every Blender mesh belonging to the selected animal: ' + JSON.stringify(careActionState));
   }
+  const worldAnchorState = await gamePage.evaluate(() => ({
+    count: window.__boatswainWorldAnchors?.length || 0,
+    types: [...new Set((window.__boatswainWorldAnchors || []).map(anchor => anchor.type))],
+    canActivate: typeof window.__boatswainActivateWorldAnchor === 'function'
+  }));
+  if (worldAnchorState.count < 30 || !worldAnchorState.canActivate) {
+    throw new Error('Blender world must expose all facility and plot interaction anchors: ' + JSON.stringify(worldAnchorState));
+  }
+  await gamePage.evaluate(() => {
+    const anchor = window.__boatswainWorldAnchors.find(item => item.id === 'farm-barn');
+    if (!anchor) throw new Error('Farm Barn interaction anchor is missing');
+    window.__boatswainEstateAvatar.position.set(anchor.object.position.x, anchor.object.position.y, anchor.object.position.z);
+  });
+  await gamePage.locator('#boatswainWorldInteractionPrompt').waitFor({ state: 'visible', timeout: 5000 });
+  await gamePage.locator('#estate3dCanvas canvas').evaluate(canvas => canvas.focus());
+  await gamePage.keyboard.press('e');
+  await gamePage.waitForFunction(() => window.__boatswainWorldInteraction?.lastActivated === 'farm-barn', null, { timeout: 5000 });
   await gamePage.close();
   if (!(await page.locator('#estateStage').count())) throw new Error('Estate development timeline control is missing');
   if (!(await page.locator('#estateDesignHome').isDisabled())) throw new Error('Home design handoff must wait until a plot is selected');
