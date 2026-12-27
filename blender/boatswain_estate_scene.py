@@ -657,9 +657,13 @@ def build_scene():
     scene.unit_settings.scale_length = 1.0
     scene.render.image_settings.color_mode = "RGBA"
     scene["project"] = "Boatswain Group"
-    scene["asset_status"] = "Concept master scene — replace plot geometry with verified survey data"
+    scene["asset_status"] = "Detailed local estate/farm district concept — not the complete 150-acre masterplan"
     scene["runtime_export"] = "glTF 2.0 binary (.glb)"
     scene["units"] = "metres"
+    scene["current_visual_scene_extent_m"] = "76 x 58"
+    scene["current_visual_scene_area_acres_approx"] = 1.09
+    scene["full_development_reference_area_acres"] = 150
+    scene["full_site_geometry_status"] = "Awaiting verified survey and approved masterplan"
 
     # Set a useful material-preview viewport for artists opening the .blend.
     for area in bpy.context.screen.areas if bpy.context.screen else []:
