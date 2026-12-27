@@ -51,8 +51,7 @@ try {
   const browserErrors = [];
   page.on('pageerror', error => browserErrors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()); });
-  try {
-    if (await page.locator('#estate-experience').isVisible()) throw new Error('3D estate experience must remain hidden on the business landing page');
+  if (await page.locator('#estate-experience').isVisible()) throw new Error('3D estate experience must remain hidden on the business landing page');
   if (await page.locator('#estate3dCanvas canvas').count()) throw new Error('Landing page must not initialize a WebGL canvas before game entry');
   if (!(await page.locator('#enterGameWorld').isVisible())) throw new Error('Subtle Enter the game world link is missing');
   const gamePage = await browser.newPage();
