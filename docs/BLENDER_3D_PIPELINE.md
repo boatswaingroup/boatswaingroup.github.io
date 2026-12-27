@@ -67,6 +67,8 @@ The starter generator currently writes into `assets/3d/` for simplicity. As prod
 
 The Blender-authored estate master is committed at `assets/3d/boatswain-estate.blend`, with its runtime delivery at `assets/3d/boatswain-estate.glb` and a preview render beside them. `assets/estate-experience.js` loads this GLB as the primary environment and hides the older procedural estate/farm geometry after a successful load. The procedural scene remains a compatibility fallback if the GLB cannot be fetched or parsed; the visitor avatar and live plot-selection proxies remain application-controlled.
 
+The estate scene has been further developed with a subdivided, gently contoured terrain surface, an articulated arrival opening in the perimeter boundary, gate piers and sign panel, facade surrounds and porch elements for the representative buildings, tropical palms and layered ornamental planting, and additional barn cladding/roof details. These authored details improve the visual language and spatial readability, but they do not turn the starter scene into a construction-ready architectural model.
+
 The committed model is still a concept scene, not a surveyed cadastral plan. Do not use its plot geometry for legal allocation, pricing, construction or title documents. Replace conceptual geometry only with approved survey/CAD/GIS data.
 
 ### MakeHuman character runtime
