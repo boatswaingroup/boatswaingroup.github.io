@@ -84,7 +84,7 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     });
     window.__boatswainWorldAnchors=anchors;
     refreshAnimalPicker();
-    window.__boatswainAnimalWorld={count:animalTargets.length,source:'Blender GLB',types:[...new Set(animalTargets.map(mesh=>mesh.userData.animalType).filter(Boolean))]};
+    window.__boatswainAnimalWorld={count:getUniqueAnimalTargets().length,source:'Blender GLB',types:[...new Set(getUniqueAnimalTargets().map(mesh=>mesh.userData.animalType).filter(Boolean))]};
   },event=>{
     if(event.total>0)assetStatus.textContent='Loading Blender world '+Math.round(event.loaded/event.total*100)+'%';
   },error=>{
@@ -365,11 +365,18 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   const animalStatus=document.querySelector('#estateAnimalStatus');
   const animalPicker=document.querySelector('#estateAnimalPicker');
   let activeAnimal=null;
+  function getUniqueAnimalTargets(){
+    const unique=new Map();
+    animalTargets.forEach(mesh=>{
+      const id=mesh?.userData?.animalId;
+      if(id&&!unique.has(id))unique.set(id,mesh);
+    });
+    return [...unique.values()];
+  }
   function refreshAnimalPicker(){
     if(!animalPicker)return;
     const previous=animalPicker.value;
-    const animals=animalTargets
-      .filter(mesh=>mesh?.userData?.animalId)
+    const animals=getUniqueAnimalTargets()
       .sort((a,b)=>String(a.userData.animalType).localeCompare(String(b.userData.animalType))||String(a.userData.animalName).localeCompare(String(b.userData.animalName),undefined,{numeric:true}));
     const groups=new Map();
     animals.forEach(mesh=>{
