@@ -69,7 +69,11 @@ def add_baked_surface_texture(mat, name, base_rgb, roughness, variation=.07):
     mat.node_tree.links.new(tex.outputs["Color"],bsdf.inputs["Base Color"])
     # Keep a physically sensible roughness for each surface class.
     bsdf.inputs["Roughness"].default_value=roughness
-    image.pack()
+    try:
+        image.pack()
+    except RuntimeError:
+        # Generated images are already stored inside the .blend datablock.
+        pass
     return image
 
 
@@ -161,6 +165,12 @@ def create_plot_parcel(row, col, x, y):
              (4,5,8),(5,6,8),(6,7,8),(7,4,8),(0,3,2,1)]
     mesh=bpy.data.meshes.new("Residential plot %02d-%02d parcel mesh"%(row,col))
     mesh.from_pydata(verts,[],faces);mesh.materials.append(plot_mat);mesh.update()
+    uv_layer=mesh.uv_layers.new(name="UVMap")
+    for polygon in mesh.polygons:
+        for loop_index in polygon.loop_indices:
+            vertex_index=mesh.loops[loop_index].vertex_index
+            vx,vy,_=verts[vertex_index]
+            uv_layer.data[loop_index].uv=((vx-(x-half_x))/ (2*half_x),(vy-(y-half_y))/(2*half_y))
     parcel=bpy.data.objects.new("Plot %02d-%02d | raised 3D land parcel"%(row,col),mesh)
     bpy.context.collection.objects.link(parcel)
     bevel_mod=parcel.modifiers.new("Parcel softened earth edge","BEVEL");bevel_mod.width=.025;bevel_mod.segments=2
@@ -263,6 +273,12 @@ def create_site_terrain():
     mesh.from_pydata(verts, [], faces)
     mesh.materials.append(grass)
     mesh.update()
+    uv_layer=mesh.uv_layers.new(name="UVMap")
+    for polygon in mesh.polygons:
+        for loop_index in polygon.loop_indices:
+            vertex_index=mesh.loops[loop_index].vertex_index
+            vx,vy,_=verts[vertex_index]
+            uv_layer.data[loop_index].uv=((vx+38)/76*6,(vy+29)/58*6)
     terrain = bpy.data.objects.new("Site | contoured terrain", mesh)
     bpy.context.collection.objects.link(terrain)
     for polygon in mesh.polygons:
@@ -523,8 +539,11 @@ def build_scene():
     # Street furniture and perimeter lighting.
     lamp_glow=material("Street lighting | warm LED diffuser",(1.0,.78,.42),.28,.05)
     lamp_bsdf=lamp_glow.node_tree.nodes.get("Principled BSDF")
-    lamp_bsdf.inputs["Emission Color"].default_value=(1.0,.55,.19,1.0)
-    lamp_bsdf.inputs["Emission Strength"].default_value=1.8
+    emission_socket=lamp_bsdf.inputs.get("Emission Color") or lamp_bsdf.inputs.get("Emission")
+    if emission_socket:
+        emission_socket.default_value=(1.0,.55,.19,1.0)
+    if lamp_bsdf.inputs.get("Emission Strength"):
+        lamp_bsdf.inputs["Emission Strength"].default_value=1.8
     for y in range(-22, 23, 8):
         cylinder("Street light | footing",(3.0,y,.20),.22,.36,concrete,16)
         cylinder("Street light | tapered steel pole",(3.0,y,1.95),.065,3.5,timber,16)
