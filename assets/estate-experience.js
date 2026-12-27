@@ -87,6 +87,7 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     window.__boatswainWorldAnchors=anchors;
     const interactionNames={'home-design':'Home Designer','farm-zone':'Farm Barn','livestock-care':'Livestock Pens','crop-management':'Crop Fields','academy':'Farm Academy','property-management':'Property Desk','plot-selection':'Estate plot'};
     worldInteractionPrompt=document.createElement('div');
+    worldInteractionPrompt.id='boatswainWorldInteractionPrompt';
     worldInteractionPrompt.style.cssText='position:absolute;z-index:30;left:50%;bottom:16px;transform:translateX(-50%);display:none;align-items:center;gap:10px;padding:9px 12px;border:1px solid #e1c36b88;border-radius:10px;background:#102a24ee;color:#fff;font:600 12px/1.3 system-ui;box-shadow:0 8px 28px #06140f66;max-width:calc(100% - 24px);';
     worldInteractionPrompt.setAttribute('role','status');
     const promptLabel=document.createElement('span');
