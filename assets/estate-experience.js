@@ -350,27 +350,124 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   }
 
 
-  // A navigable third-person guide avatar; appearance is selectable and movement works with keyboard or touch controls.
+  // Detailed procedural visitor character. This is a full-body fallback while a licensed MakeHuman/GLB export is unavailable.
   const avatar=new THREE.Group();avatar.name='Boatswain visitor avatar';
-  const skinMat=new THREE.MeshStandardMaterial({color:'#a96f4e',roughness:.86});
-  const shirtMat=new THREE.MeshStandardMaterial({color:'#315c48',roughness:.82});
-  const trouserMat=new THREE.MeshStandardMaterial({color:'#34424a',roughness:.9});
-  const hairMat=new THREE.MeshStandardMaterial({color:'#30251f',roughness:1});
-  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.28,.68,4,8),shirtMat);torso.position.y=1.22;torso.castShadow=true;avatar.add(torso);
-  const head=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),skinMat);head.position.y=1.92;head.castShadow=true;avatar.add(head);
-  const eyeWhite=new THREE.MeshStandardMaterial({color:'#fffaf0',roughness:.55}),eyeDark=new THREE.MeshStandardMaterial({color:'#28231f',roughness:.45});
-  for(const side of [-1,1]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.038,8,6),eyeWhite);eye.position.set(side*.075,.025,.19);head.add(eye);const pupil=new THREE.Mesh(new THREE.SphereGeometry(.018,7,5),eyeDark);pupil.position.set(side*.075,.025,.222);head.add(pupil);}
-  const nose=new THREE.Mesh(new THREE.SphereGeometry(.035,7,5),skinMat);nose.scale.set(.8,1.25,.8);nose.position.set(0,-.045,.205);head.add(nose);
-  const builderHelmet=new THREE.Mesh(new THREE.SphereGeometry(.255,12,7,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:'#e6b63e',roughness:.65}));builderHelmet.position.y=2.08;builderHelmet.visible=false;avatar.add(builderHelmet);
-  const farmerHat=new THREE.Mesh(new THREE.CylinderGeometry(.31,.34,.07,12),new THREE.MeshStandardMaterial({color:'#8a6a42',roughness:1}));farmerHat.position.y=2.12;farmerHat.visible=false;avatar.add(farmerHat);
-  const hair=new THREE.Mesh(new THREE.SphereGeometry(.225,12,8,0,Math.PI*2,0,Math.PI*.55),hairMat);hair.position.y=2.02;avatar.add(hair);
+  const skinMat=new THREE.MeshStandardMaterial({color:'#a96f4e',roughness:.78});
+  const shirtMat=new THREE.MeshStandardMaterial({color:'#315c48',roughness:.88});
+  const trouserMat=new THREE.MeshStandardMaterial({color:'#34424a',roughness:.92});
+  const hairMat=new THREE.MeshStandardMaterial({color:'#211a17',roughness:.96});
+  const bootMat=new THREE.MeshStandardMaterial({color:'#30251f',roughness:.72});
+  const leatherMat=new THREE.MeshStandardMaterial({color:'#67452f',roughness:.68});
+  const trimMat=new THREE.MeshStandardMaterial({color:'#c8b68c',roughness:.75});
+  const darkMat=new THREE.MeshStandardMaterial({color:'#25211f',roughness:.78});
+  const metalMat=new THREE.MeshStandardMaterial({color:'#b9b9a8',metalness:.62,roughness:.34});
+  const eyeWhite=new THREE.MeshStandardMaterial({color:'#fff8ed',roughness:.4});
+  const irisMat=new THREE.MeshStandardMaterial({color:'#4b3023',roughness:.42});
+  const pupilMat=new THREE.MeshStandardMaterial({color:'#171311',roughness:.25});
+  const lipMat=new THREE.MeshStandardMaterial({color:'#75483d',roughness:.7});
+  const makePart=(parent,geometry,material,position,scale,rotation)=>{
+    const mesh=new THREE.Mesh(geometry,material);
+    if(position)mesh.position.set(position[0],position[1],position[2]);
+    if(scale)mesh.scale.set(scale[0],scale[1],scale[2]);
+    if(rotation)mesh.rotation.set(rotation[0],rotation[1],rotation[2]);
+    mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
+  };
+  const addStitch=(parent,points,material=trimMat,radius=.006)=>{
+    const curve=new THREE.CatmullRomCurve3(points.map(point=>new THREE.Vector3(point[0],point[1],point[2])));
+    return makePart(parent,new THREE.TubeGeometry(curve,Math.max(8,points.length*5),radius,5,false),material);
+  };
+  // Neck, chest and waist are separate volumes so the silhouette reads as a person rather than a capsule.
+  makePart(avatar,new THREE.CylinderGeometry(.105,.12,.2,18),skinMat,[0,1.64,0]);
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.285,.48,6,16),shirtMat);
+  torso.position.set(0,1.23,0);torso.scale.set(1.04,1.02,.88);torso.castShadow=true;avatar.add(torso);
+  makePart(avatar,new THREE.CylinderGeometry(.265,.28,.18,20),trouserMat,[0,.83,0]);
+  // Polo collar, front placket, buttons, pocket and visible tailoring.
+  const collarLeft=makePart(avatar,new THREE.BoxGeometry(.14,.035,.16),trimMat,[-.085,1.52,.205],[1,1,1],[0,0,-.34]);
+  const collarRight=makePart(avatar,new THREE.BoxGeometry(.14,.035,.16),trimMat,[.085,1.52,.205],[1,1,1],[0,0,.34]);
+  makePart(avatar,new THREE.BoxGeometry(.045,.27,.018),trimMat,[0,1.34,.252]);
+  for(let i=0;i<3;i++)makePart(avatar,new THREE.SphereGeometry(.012,8,6),metalMat,[0,1.45-i*.075,.267]);
+  makePart(avatar,new THREE.BoxGeometry(.105,.13,.025),shirtMat,[.155,1.29,.232]);
+  addStitch(avatar,[[.105,1.355,.248],[.205,1.355,.248],[.205,1.225,.248],[.105,1.225,.248],[.105,1.355,.248]],trimMat,.004);
+  addStitch(avatar,[[-.22,.99,.19],[0,.97,.245],[.22,.99,.19]],trimMat,.004);
+  // Arms pivot independently for walking; sleeves, forearms, cuffs and individual fingers are modelled.
   const armPivots=[],legPivots=[];
   for(const side of [-1,1]){
-    const arm=new THREE.Group();arm.position.set(side*.34,1.48,0);const armMesh=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.48,3,7),shirtMat);armMesh.position.y=-.28;arm.add(armMesh);avatar.add(arm);armPivots.push(arm);
-    const leg=new THREE.Group();leg.position.set(side*.14,.78,0);const legMesh=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.52,3,7),trouserMat);legMesh.position.y=-.27;leg.add(legMesh);avatar.add(leg);legPivots.push(leg);
+    const arm=new THREE.Group();arm.position.set(side*.33,1.46,0);avatar.add(arm);armPivots.push(arm);
+    makePart(arm,new THREE.CapsuleGeometry(.105,.24,5,12),shirtMat,[0,-.13,0],[1,1,.94],[0,0,side*.08]);
+    makePart(arm,new THREE.CylinderGeometry(.086,.095,.035,14),trimMat,[0,-.29,0]);
+    makePart(arm,new THREE.CapsuleGeometry(.068,.29,5,12),skinMat,[0,-.47,.005],[1,1,.94]);
+    makePart(arm,new THREE.CylinderGeometry(.065,.067,.025,12),leatherMat,[0,-.63,.005]);
+    makePart(arm,new THREE.BoxGeometry(.105,.14,.075),skinMat,[0,-.72,.025]);
+    for(let finger=0;finger<4;finger++){
+      const fx=(finger-1.5)*.026;
+      makePart(arm,new THREE.CapsuleGeometry(.012,.065,3,7),skinMat,[fx,-.815,.035],[1,1,.92],[.12,0,0]);
+      makePart(arm,new THREE.SphereGeometry(.012,7,5),skinMat,[fx,-.858,.035]);
+    }
+    makePart(arm,new THREE.CapsuleGeometry(.014,.055,3,7),skinMat,[side*.068,-.745,.055],[1,1,1],[0,0,-side*.72]);
+    // Trouser legs are separate pivots and have shaped knees, cargo pockets and boot cuffs.
+    const leg=new THREE.Group();leg.position.set(side*.145,.79,0);avatar.add(leg);legPivots.push(leg);
+    makePart(leg,new THREE.CapsuleGeometry(.115,.39,5,12),trouserMat,[0,-.22,0],[1,1,.94]);
+    makePart(leg,new THREE.CapsuleGeometry(.095,.28,5,12),trouserMat,[0,-.51,.005],[1,1,.94]);
+    makePart(leg,new THREE.BoxGeometry(.075,.15,.045),trouserMat,[side*.105,-.27,.075]);
+    makePart(leg,new THREE.BoxGeometry(.075,.15,.045),trouserMat,[side*.105,-.27,.075],[1,1,1],[0,0,side*.06]);
+    addStitch(leg,[[side*.14,-.18,.085],[side*.14,-.34,.085],[side*.14,-.4,.085]],trimMat,.0035);
+    makePart(leg,new THREE.CylinderGeometry(.102,.105,.045,14),leatherMat,[0,-.67,.015]);
+    makePart(leg,new THREE.BoxGeometry(.17,.14,.31),bootMat,[0,-.75,.075]);
+    makePart(leg,new THREE.BoxGeometry(.18,.045,.33),darkMat,[0,-.83,.08]);
+    for(let lace=0;lace<4;lace++){
+      makePart(leg,new THREE.BoxGeometry(.095,.008,.012),trimMat,[0,-.704+lace*.025,.237]);
+    }
+    makePart(leg,new THREE.BoxGeometry(.17,.018,.012),metalMat,[0,-.645,.12]);
   }
-  const shoes=new THREE.Mesh(new THREE.BoxGeometry(.48,.12,.34),new THREE.MeshStandardMaterial({color:'#302d29'}));shoes.position.set(0,.08,.04);avatar.add(shoes);
+  // Work belt, buckle, belt loops and trouser seam details.
+  makePart(avatar,new THREE.CylinderGeometry(.276,.276,.045,24),leatherMat,[0,.91,0]);
+  makePart(avatar,new THREE.BoxGeometry(.085,.07,.018),metalMat,[0,.91,.254]);
+  for(const x of [-.19,-.07,.07,.19])makePart(avatar,new THREE.BoxGeometry(.025,.075,.025),trimMat,[x,.91,.245]);
+  // Full head with jaw, ears, face landmarks and eyes facing the positive Z direction.
+  const head=new THREE.Group();head.position.set(0,1.91,0);avatar.add(head);
+  makePart(head,new THREE.SphereGeometry(.205,24,20),skinMat,[0,0,0],[.88,1.12,.83]);
+  makePart(head,new THREE.SphereGeometry(.13,18,14),skinMat,[0,-.105,.07],[.82,.7,.85]);
+  for(const side of [-1,1]){
+    makePart(head,new THREE.SphereGeometry(.055,14,10),skinMat,[side*.185,.005,0],[.7,1.15,.6]);
+    makePart(head,new THREE.SphereGeometry(.032,12,9),leatherMat,[side*.198,-.005,.018],[.7,1,.55]);
+    makePart(head,new THREE.SphereGeometry(.045,14,10),eyeWhite,[side*.078,.035,.158],[1,.76,.55]);
+    makePart(head,new THREE.SphereGeometry(.023,12,9),irisMat,[side*.078,.035,.184]);
+    makePart(head,new THREE.SphereGeometry(.012,10,8),pupilMat,[side*.078,.035,.201]);
+    makePart(head,new THREE.SphereGeometry(.009,8,6),eyeWhite,[side*.07,.045,.209]);
+    makePart(head,new THREE.CapsuleGeometry(.012,.07,3,7),hairMat,[side*.078,.095,.157],[1,1,.7],[0,0,side*.08]);
+  }
+  makePart(head,new THREE.CapsuleGeometry(.025,.085,4,9),skinMat,[0,-.015,.18],[.78,1,.8]);
+  makePart(head,new THREE.SphereGeometry(.04,12,9),skinMat,[0,-.065,.198],[1,.72,.9]);
+  makePart(head,new THREE.SphereGeometry(.034,12,8),lipMat,[0,-.128,.157],[1,.34,.55]);
+  addStitch(head,[[-.035,-.128,.176],[0,-.135,.184],[.035,-.128,.176]],darkMat,.003);
+  // Hair cap, individual curl clusters, sideburns and longer rear locks.
+  const hairGroup=new THREE.Group();head.add(hairGroup);
+  makePart(hairGroup,new THREE.SphereGeometry(.211,24,18,0,Math.PI*2,0,Math.PI*.62),hairMat,[0,.065,-.008],[1.02,1,.92]);
+  for(let row=0;row<3;row++){
+    const count=row===0?11:15;
+    for(let i=0;i<count;i++){
+      const angle=(i/count)*Math.PI*2+(row%2)*.16;
+      const radius=row===0?.16:.188;
+      const y=row===0?.145:.075-row*.018;
+      const curl=makePart(hairGroup,new THREE.SphereGeometry(.034-(row*.003),10,8),hairMat,[Math.cos(angle)*radius,y,Math.sin(angle)*radius-.005],[1,.92,1]);
+    }
+  }
+  const longHairGroup=new THREE.Group();hairGroup.add(longHairGroup);
+  for(const side of [-1,1]){
+    makePart(longHairGroup,new THREE.CapsuleGeometry(.045,.23,5,9),hairMat,[side*.174,-.075,-.055],[1,1.35,1],[0,0,side*.08]);
+    makePart(hairGroup,new THREE.CapsuleGeometry(.025,.1,4,8),hairMat,[side*.175,-.045,.015]);
+  }
+  const beardGroup=new THREE.Group();head.add(beardGroup);
+  makePart(beardGroup,new THREE.SphereGeometry(.13,16,12),hairMat,[0,-.145,.075],[.88,.45,.7]);
+  beardGroup.visible=true;
+  // Optional role headwear sits above, not instead of, the detailed hairstyle.
+  const builderHelmet=new THREE.Mesh(new THREE.CylinderGeometry(.225,.245,.12,20),new THREE.MeshStandardMaterial({color:'#e6b63e',roughness:.62}));
+  builderHelmet.position.y=2.12;builderHelmet.visible=false;avatar.add(builderHelmet);
+  makePart(avatar,new THREE.CylinderGeometry(.33,.34,.055,24),new THREE.MeshStandardMaterial({color:'#8a6a42',roughness:1}),[0,2.08,0]);
+  const farmerHat=new THREE.Mesh(new THREE.CylinderGeometry(.19,.22,.14,20),new THREE.MeshStandardMaterial({color:'#8a6a42',roughness:1}));
+  farmerHat.position.y=2.14;farmerHat.visible=false;avatar.add(farmerHat);
   avatar.position.set(2,0,18);scene.add(avatar);
+  window.__boatswainAvatarAppearance={kind:'detailed-procedural-full-body',hair:true,face:true,clothing:['polo','cargo-trousers','belt','boots'],hands:true,rig:'procedural-limb-pivots'};
   // Optional MakeHuman character export (FBX -> Blender -> GLB). Keep the
   // avatar root so existing walking, collision and spawn-point code controls it.
   let makeHumanMixer=null;
@@ -414,7 +511,7 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   function setAvatarRole(role){const style=avatarRoles[role]||avatarRoles.resident;shirtMat.color.set(style.shirt);trouserMat.color.set(style.trousers);builderHelmet.visible=role==='builder';farmerHat.visible=role==='farmer';}
   function setAvatarSkin(tone){const tones={warm:'#a96f4e',deep:'#70432f',light:'#d7a47d',golden:'#bd875e'};skinMat.color.set(tones[tone]||tones.warm);}
   function setAvatarBuild(build){const options={slim:{torsoX:.84,torsoZ:.9,shoulder:.29,stance:.12},average:{torsoX:1,torsoZ:1,shoulder:.34,stance:.14},athletic:{torsoX:1.2,torsoZ:1.12,shoulder:.39,stance:.16}};const style=options[build]||options.average;torso.scale.set(style.torsoX,1,style.torsoZ);armPivots.forEach((arm,index)=>{arm.position.x=(index===0?-1:1)*style.shoulder});legPivots.forEach((leg,index)=>{leg.position.x=(index===0?-1:1)*style.stance});}
-  function setAvatarHair(style){hair.visible=style!=='bald';hair.scale.set(1,style==='long'?1.45:style==='short'?.82:1,1);}
+  function setAvatarHair(style){hairGroup.visible=style!=='bald';longHairGroup.visible=style==='long';beardGroup.visible=style==='beard'||style==='long';hairGroup.scale.set(1,style==='long'?1.08:style==='short'?.9:1,1);}
   let avatarWalking=false;const movementKeys=new Set();let walkHeading=0,walkPitch=0;
   function syncWalkControls(){const shell=document.querySelector('.estate-experience .experience-shell');shell?.classList.toggle('is-walking',avatarWalking);const button=document.querySelector('#estateWalkToggle');if(button){button.textContent=avatarWalking?'Stop walking':'Walk as visitor';button.setAttribute('aria-pressed',String(avatarWalking));}const hint=document.querySelector('#estateSceneHint');if(hint)hint.textContent=avatarWalking?'Hold the on-screen pad or use WASD / arrow keys · Drag to look around':'Drag to orbit · Pinch to zoom · Select a plot to inspect';}
   const animalStatus=document.querySelector('#estateAnimalStatus');
