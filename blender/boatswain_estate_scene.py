@@ -43,6 +43,36 @@ def assign(obj, mat):
     return obj
 
 
+def add_baked_surface_texture(mat, name, base_rgb, roughness, variation=.07):
+    """Create a small tileable photo-like colour texture embedded in the GLB."""
+    import random
+    size=256
+    image=bpy.data.images.new(name+" | baked PBR colour",width=size,height=size,alpha=True)
+    rng=random.Random(sum(ord(ch) for ch in name))
+    pixels=[]
+    for py in range(size):
+        for px in range(size):
+            u=px/size;v=py/size
+            wave=(math.sin(math.tau*u*9)+math.sin(math.tau*v*7)+math.sin(math.tau*(u+v)*13))/3
+            grain=(rng.random()-.5)*variation
+            shade=max(.62,min(1.35,1+wave*variation*.55+grain))
+            pixels.extend((min(1,base_rgb[0]*shade),min(1,base_rgb[1]*shade),min(1,base_rgb[2]*shade),1.0))
+    image.pixels.foreach_set(pixels)
+    image.update()
+    tex=bpy.data.materials.get(mat.name).node_tree.nodes.new("ShaderNodeTexImage")
+    tex.name=name+" | packed surface map"
+    tex.image=image
+    tex.interpolation="Linear"
+    uv=mat.node_tree.nodes.new("ShaderNodeTexCoord")
+    mat.node_tree.links.new(uv.outputs["UV"],tex.inputs["Vector"])
+    bsdf=mat.node_tree.nodes.get("Principled BSDF")
+    mat.node_tree.links.new(tex.outputs["Color"],bsdf.inputs["Base Color"])
+    # Keep a physically sensible roughness for each surface class.
+    bsdf.inputs["Roughness"].default_value=roughness
+    image.pack()
+    return image
+
+
 def bevel(obj, amount=0.08, segments=3):
     mod = obj.modifiers.new("Soft manufactured edges", "BEVEL")
     mod.width = amount
@@ -189,7 +219,7 @@ def create_crop_field():
             x=-31.7+col*.8
             stem=cylinder("Crop | stem",(x,y,.63),.035,.78,leaf_a,7)
             for side in (-1,1):
-                leaf=sphere_obj=None
+                leaf=None
                 bpy.ops.mesh.primitive_uv_sphere_add(segments=8,ring_count=5,radius=1,location=(x+side*.16,y,.62+((col+row)%3)*.035))
                 leaf=bpy.context.object;leaf.name="Crop | broad leaf";leaf.scale=(.24,.09,.055)
                 leaf.rotation_euler[1]=side*.35;assign(leaf,leaf_a if (row+col)%2 else leaf_b)
@@ -434,7 +464,14 @@ def build_scene():
     concrete = material("Foundation | concrete", (.37, .38, .34), .9)
     timber = material("Joinery | dark timber", (.16, .085, .045), .62)
     glass = material("Glazing | blue tinted", (.12, .34, .39), .2, .25)
-    # The shader stays glTF-compatible; the dark body and high roughness read as weathered asphalt.
+    # Embedded UV colour maps give the exported GLB real surface variation, not flat viewport colours.
+    add_baked_surface_texture(grass,"Tropical grass",(.24,.39,.22),.96,.12)
+    add_baked_surface_texture(asphalt_mat,"Tarred asphalt",(.055,.065,.07),.94,.08)
+    add_baked_surface_texture(plot_mat,"Residential plot soil",(.48,.38,.25),.96,.13)
+    add_baked_surface_texture(concrete,"Cast concrete",(.37,.38,.34),.9,.07)
+    add_baked_surface_texture(wall_mat,"Ivory exterior render",(.78,.75,.66),.86,.035)
+    add_baked_surface_texture(roof_mat,"Terracotta roof tile",(.28,.12,.075),.88,.09)
+    add_baked_surface_texture(barn_red,"Farm barn painted timber",(.48,.16,.09),.9,.08)
 
     bark = material("Trees | bark", (.19, .11, .06), .98)
     foliage = material("Trees | deep green canopy", (.075, .23, .11), .92)
@@ -446,6 +483,12 @@ def build_scene():
     # Site base and circulation.
     create_site_terrain()
     create_asphalt_road()
+    # Secondary paved streets give the residential blocks proper three-dimensional access.
+    for y in (-10.5,10.5):
+        cube("Road | residential cross street sub-base",(0,y,-.10),(37,4.0,.20),concrete)
+        cube("Road | residential cross street asphalt",(0,y,.015),(36.5,3.65,.12),asphalt_mat,.025)
+        for side in (-1,1):
+            cube("Road | residential cross street kerb",(0,y+side*1.95,.12),(36.5,.18,.22),concrete,.025)
     cube("Estate | farm access road", (-14, 0, .025), (29, 3.2, .09), road_mat,.025)
     cube("Estate | pedestrian promenade", (6.1, 0, .04), (1.8, 46, .08), path_mat,.025)
 
@@ -478,9 +521,16 @@ def build_scene():
     add_building_facade_details("Community pavilion", 14, 13, 7.2, 5.8)
 
     # Street furniture and perimeter lighting.
+    lamp_glow=material("Street lighting | warm LED diffuser",(1.0,.78,.42),.28,.05)
+    lamp_bsdf=lamp_glow.node_tree.nodes.get("Principled BSDF")
+    lamp_bsdf.inputs["Emission Color"].default_value=(1.0,.55,.19,1.0)
+    lamp_bsdf.inputs["Emission Strength"].default_value=1.8
     for y in range(-22, 23, 8):
-        cylinder("Street light | pole", (3.0, y, 1.75), .065, 3.5, timber, 12)
-        cube("Street light | luminaire", (3.0, y, 3.52), (.42, .28, .12), selected_mat, .04)
+        cylinder("Street light | footing",(3.0,y,.20),.22,.36,concrete,16)
+        cylinder("Street light | tapered steel pole",(3.0,y,1.95),.065,3.5,timber,16)
+        cube("Street light | outreach arm",(3.22,y,3.56),(.55,.075,.075),timber,.025)
+        cube("Street light | LED housing",(3.48,y,3.50),(.48,.30,.15),roof_dark,.045)
+        cube("Street light | glowing diffuser",(3.48,y,3.405),(.36,.22,.035),lamp_glow,.025)
 
     # Tropical landscape rows, keeping central circulation clear.
     for row in range(4):
