@@ -86,6 +86,17 @@ try {
     throw new Error('Every Blender-authored animal must appear exactly once in the farm interaction selector: ' + JSON.stringify(animalWorldState));
   }
   if (!animalWorldState.groups.length) throw new Error('Farm interaction selector must group authored animals by species');
+  const firstAnimal = gamePage.locator('#estateAnimalPicker option').filter({ hasNot: gamePage.locator(':disabled') }).nth(1);
+  await gamePage.locator('#estateAnimalPicker').selectOption({ index: 1 });
+  await gamePage.locator('#estateFeedAnimal').click();
+  await gamePage.waitForFunction(() => {
+    const action = window.__boatswainAnimalWorld?.lastCareAction;
+    return !!action && action.targetMeshes > 0 && action.affectedMeshes === action.targetMeshes;
+  }, null, { timeout: 5000 });
+  const careActionState = await gamePage.evaluate(() => window.__boatswainAnimalWorld.lastCareAction);
+  if (careActionState.action !== 'feed' || careActionState.targetMeshes !== careActionState.affectedMeshes) {
+    throw new Error('Virtual care must animate every Blender mesh belonging to the selected animal: ' + JSON.stringify(careActionState));
+  }
   await gamePage.close();
   if (!(await page.locator('#estateStage').count())) throw new Error('Estate development timeline control is missing');
   if (!(await page.locator('#estateDesignHome').isDisabled())) throw new Error('Home design handoff must wait until a plot is selected');
