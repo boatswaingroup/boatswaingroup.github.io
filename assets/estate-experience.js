@@ -467,7 +467,8 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   const farmerHat=new THREE.Mesh(new THREE.CylinderGeometry(.19,.22,.14,20),new THREE.MeshStandardMaterial({color:'#8a6a42',roughness:1}));
   farmerHat.position.y=2.14;farmerHat.visible=false;avatar.add(farmerHat);
   avatar.position.set(2,0,18);scene.add(avatar);
-  window.__boatswainAvatarAppearance={kind:'detailed-procedural-full-body',hair:true,face:true,clothing:['polo','cargo-trousers','belt','boots'],hands:true,rig:'procedural-limb-pivots'};
+  let visitorMeshCount=0;avatar.traverse(object=>{if(object.isMesh)visitorMeshCount++;});
+  window.__boatswainAvatarAppearance={kind:'detailed-procedural-full-body',hair:true,face:true,clothing:['polo','cargo-trousers','belt','boots'],hands:true,rig:'procedural-limb-pivots',meshCount:visitorMeshCount,hairStyles:['short','long','bald']};
   // Optional MakeHuman character export (FBX -> Blender -> GLB). Keep the
   // avatar root so existing walking, collision and spawn-point code controls it.
   let makeHumanMixer=null;
@@ -511,7 +512,7 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   function setAvatarRole(role){const style=avatarRoles[role]||avatarRoles.resident;shirtMat.color.set(style.shirt);trouserMat.color.set(style.trousers);builderHelmet.visible=role==='builder';farmerHat.visible=role==='farmer';}
   function setAvatarSkin(tone){const tones={warm:'#a96f4e',deep:'#70432f',light:'#d7a47d',golden:'#bd875e'};skinMat.color.set(tones[tone]||tones.warm);}
   function setAvatarBuild(build){const options={slim:{torsoX:.84,torsoZ:.9,shoulder:.29,stance:.12},average:{torsoX:1,torsoZ:1,shoulder:.34,stance:.14},athletic:{torsoX:1.2,torsoZ:1.12,shoulder:.39,stance:.16}};const style=options[build]||options.average;torso.scale.set(style.torsoX,1,style.torsoZ);armPivots.forEach((arm,index)=>{arm.position.x=(index===0?-1:1)*style.shoulder});legPivots.forEach((leg,index)=>{leg.position.x=(index===0?-1:1)*style.stance});}
-  function setAvatarHair(style){hairGroup.visible=style!=='bald';longHairGroup.visible=style==='long';beardGroup.visible=style==='beard'||style==='long';hairGroup.scale.set(1,style==='long'?1.08:style==='short'?.9:1,1);}
+  function setAvatarHair(style){hairGroup.visible=style!=='bald';longHairGroup.visible=style==='long';beardGroup.visible=style!=='bald';hairGroup.scale.set(1,style==='long'?1.08:style==='short'?.9:style==='afro'?1.22:1,1);}
   let avatarWalking=false;const movementKeys=new Set();let walkHeading=0,walkPitch=0;
   function syncWalkControls(){const shell=document.querySelector('.estate-experience .experience-shell');shell?.classList.toggle('is-walking',avatarWalking);const button=document.querySelector('#estateWalkToggle');if(button){button.textContent=avatarWalking?'Stop walking':'Walk as visitor';button.setAttribute('aria-pressed',String(avatarWalking));}const hint=document.querySelector('#estateSceneHint');if(hint)hint.textContent=avatarWalking?'Hold the on-screen pad or use WASD / arrow keys · Drag to look around':'Drag to orbit · Pinch to zoom · Select a plot to inspect';}
   const animalStatus=document.querySelector('#estateAnimalStatus');
