@@ -332,7 +332,16 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   // Optional MakeHuman character export (FBX -> Blender -> GLB). Keep the
   // avatar root so existing walking, collision and spawn-point code controls it.
   let makeHumanMixer=null;
+  let makeHumanActions={idle:null,walk:null};
+  let makeHumanActiveAction=null;
   const makeHumanClock=new THREE.Clock();
+  function setMakeHumanMotion(moving){
+    const next=moving?makeHumanActions.walk:makeHumanActions.idle;
+    if(!next||next===makeHumanActiveAction)return;
+    next.reset().play();
+    if(makeHumanActiveAction)makeHumanActiveAction.crossFadeTo(next,.22,false);
+    makeHumanActiveAction=next;
+  }
   authoredLoader.load('./assets/3d/characters/runtime/visitor.glb',gltf=>{
     const model=gltf.scene;
     const box=new THREE.Box3().setFromObject(model);
@@ -347,9 +356,13 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     if(gltf.animations.length){
       makeHumanMixer=new THREE.AnimationMixer(model);
       const idle=gltf.animations.find(clip=>/idle|stand/i.test(clip.name))||gltf.animations[0];
-      makeHumanMixer.clipAction(idle).play();
+      const walk=gltf.animations.find(clip=>/walk|run|locomotion/i.test(clip.name));
+      makeHumanActions.idle=makeHumanMixer.clipAction(idle);
+      makeHumanActions.walk=walk?makeHumanMixer.clipAction(walk):makeHumanActions.idle;
+      makeHumanActiveAction=makeHumanActions.idle;
+      makeHumanActions.idle.play();
     }
-    window.__boatswainMakeHumanCharacter={loaded:true,height:1.82,clips:gltf.animations.map(clip=>clip.name)};
+    window.__boatswainMakeHumanCharacter={loaded:true,height:1.82,clips:gltf.animations.map(clip=>clip.name),locomotionAvailable:gltf.animations.some(clip=>/walk|run|locomotion/i.test(clip.name))};
     if(detail)detail.textContent='MakeHuman character loaded and fitted to the game avatar. Walking controls remain active.';
   },undefined,error=>{
     window.__boatswainMakeHumanCharacter={loaded:false,error:String(error)};
@@ -754,10 +767,12 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
       mesh.scale.copy(info.careBaseScale).multiplyScalar(1+Math.sin(progress*Math.PI*4)*.065);
     });
     const target=new THREE.Vector3(0,0,0);
+    let visitorMoving=false;
     if(!renderer.xr.isPresenting&&!panoramicLook){
-      if(avatarWalking){const delta=Math.min(.05,renderer.info.render.frame?1/60:1/60);moveAvatar(delta);cameraTarget.lerp(new THREE.Vector3(avatar.position.x,avatar.position.y+1.1,avatar.position.z),.16);camera.position.set(avatar.position.x+Math.sin(walkHeading)*4.2,avatar.position.y+2.35,avatar.position.z+Math.cos(walkHeading)*4.2);camera.lookAt(avatar.position.x-Math.sin(walkHeading)*2.2,avatar.position.y+1.48+walkPitch,avatar.position.z-Math.cos(walkHeading)*2.2);}
+      if(avatarWalking){const delta=Math.min(.05,renderer.info.render.frame?1/60:1/60);visitorMoving=moveAvatar(delta);cameraTarget.lerp(new THREE.Vector3(avatar.position.x,avatar.position.y+1.1,avatar.position.z),.16);camera.position.set(avatar.position.x+Math.sin(walkHeading)*4.2,avatar.position.y+2.35,avatar.position.z+Math.cos(walkHeading)*4.2);camera.lookAt(avatar.position.x-Math.sin(walkHeading)*2.2,avatar.position.y+1.48+walkPitch,avatar.position.z-Math.cos(walkHeading)*2.2);}
       else{cameraTarget.lerp(cameraGoal,.085);orbit+=(orbitGoal-orbit)*.085;tilt+=(tiltGoal-tilt)*.085;distance+=(distanceGoal-distance)*.085;camera.position.set(cameraTarget.x+Math.sin(orbit)*Math.cos(tilt)*distance,cameraTarget.y+Math.sin(tilt)*distance,cameraTarget.z+Math.cos(orbit)*Math.cos(tilt)*distance);camera.lookAt(cameraTarget);}
     }
+    if(makeHumanMixer){setMakeHumanMotion(visitorMoving);makeHumanMixer.update(makeHumanClock.getDelta());}
     renderer.render(scene,camera);
   });
   setStage(2);
