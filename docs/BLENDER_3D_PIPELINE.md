@@ -89,6 +89,8 @@ The current authored scene pass adds:
 - More complete house openings and facade details: window frames, glazing, mullions, sills, lintels, door surround/leaf, roof ridge, fascia, foundation and damp-proof course.
 - A dedicated 3D Home Designer walkthrough with textured wall/floor/roof finishes, extruded floor slabs, detailed door/window openings and walk-mode exploration.
 
+**Scale limitation that must remain visible:** the current detailed local scene spans approximately 76 m × 58 m (about 1.09 acres). It is not the complete 150-acre development. The wider masterplan must be built as a separate site-scale terrain and district layout, using the verified site boundary and the approved land-use plan. Do not stretch this small local scene and present it as a 150-acre model.
+
 ### Reference-led modelling approach
 
 Real-world reference images guide proportions, materials, planting patterns, road details and environmental composition. The team should use photographs and scans only when the source licence and capture permissions allow it. A photograph can guide a model or be converted into a PBR material; a single image does not provide reliable hidden geometry or measured dimensions. For geometry reconstruction, use multiple overlapping views, photogrammetry or LiDAR/depth capture where available, then clean and retopologize the result in Blender. Keep the editable .blend, source images, licence/provenance notes, texture maps and optimized GLB together in the asset pipeline.
