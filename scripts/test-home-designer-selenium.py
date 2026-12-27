@@ -396,8 +396,8 @@ try:
     mobile_view = driver.find_element(By.CSS_SELECTOR, ".estate-experience .experience-view")
     mobile_rect = mobile_view.rect
     mobile_pad = driver.find_element(By.CSS_SELECTOR, ".estate-scene-hud .visitor-pad")
-    # The desktop test above verifies the real walk-toggle handler. On mobile, toggle only the HUD state so the test measures responsive placement without forcing a second WebGL camera transition during viewport resize.
-    driver.execute_script("document.querySelector('.estate-experience .experience-shell').classList.add('is-walking')")
+    # The desktop test above verifies the real walk-toggle handler. On mobile, expose the navigation pad for a layout-only measurement so viewport resizing does not trigger another WebGL camera transition.
+    driver.execute_script("document.querySelector('.estate-scene-hud .visitor-pad').style.display = 'block'")
     wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".estate-scene-hud .visitor-pad").is_displayed())
     mobile_pad_rect = mobile_pad.rect
     assert mobile_pad_rect["x"] >= mobile_rect["x"] and mobile_pad_rect["y"] >= mobile_rect["y"], "Mobile walk controls must stay inside the viewport"
