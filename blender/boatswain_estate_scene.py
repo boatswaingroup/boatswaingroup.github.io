@@ -482,6 +482,10 @@ def build_scene():
     concrete = material("Foundation | concrete", (.37, .38, .34), .9)
     timber = material("Joinery | dark timber", (.16, .085, .045), .62)
     glass = material("Glazing | blue tinted", (.12, .34, .39), .2, .25)
+    bark = material("Trees | bark", (.19, .11, .06), .98)
+    foliage = material("Trees | deep green canopy", (.075, .23, .11), .92)
+    barn_red = material("Farm | barn red", (.48, .16, .09), .86)
+    roof_dark = material("Farm | roof charcoal", (.12, .13, .12), .78)
     # Embedded UV colour maps give the exported GLB real surface variation, not flat viewport colours.
     add_baked_surface_texture(grass,"Tropical grass",(.24,.39,.22),.96,.12)
     add_baked_surface_texture(asphalt_mat,"Tarred asphalt",(.055,.065,.07),.94,.08)
@@ -490,11 +494,6 @@ def build_scene():
     add_baked_surface_texture(wall_mat,"Ivory exterior render",(.78,.75,.66),.86,.035)
     add_baked_surface_texture(roof_mat,"Terracotta roof tile",(.28,.12,.075),.88,.09)
     add_baked_surface_texture(barn_red,"Farm barn painted timber",(.48,.16,.09),.9,.08)
-
-    bark = material("Trees | bark", (.19, .11, .06), .98)
-    foliage = material("Trees | deep green canopy", (.075, .23, .11), .92)
-    barn_red = material("Farm | barn red", (.48, .16, .09), .86)
-    roof_dark = material("Farm | roof charcoal", (.12, .13, .12), .78)
     crop_mat = material("Farm | crop foliage", (.18, .36, .12), .9)
     water = material("Pond | water", (.035, .25, .31), .18, .12)
 
