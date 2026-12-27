@@ -166,8 +166,10 @@ def create_site_edge():
     for y in range(-24, 25, 4):
         for x in (-37.5, 37.5):
             cylinder("Estate perimeter | masonry post", (x, y, .72), .13, 1.45, concrete, 12)
-    for y in (-27.5, 27.5):
-        cube("Estate perimeter | low rendered wall", (0, y, .48), (75, .22, .9), wall_mat, .04)
+    # Keep the main arrival opening clear; the gate itself closes this controlled gap.
+    cube("Estate perimeter | front wall west", (-20.5, -27.5, .48), (34, .22, .9), wall_mat, .04)
+    cube("Estate perimeter | front wall east", (20.5, -27.5, .48), (34, .22, .9), wall_mat, .04)
+    cube("Estate perimeter | rear wall", (0, 27.5, .48), (75, .22, .9), wall_mat, .04)
     for x in (-37.5, 37.5):
         cube("Estate perimeter | low rendered wall", (x, 0, .48), (.22, 55, .9), wall_mat, .04)
     # Main entrance interrupts the front boundary with gate piers and a sliding metal gate.
@@ -178,6 +180,8 @@ def create_site_edge():
         cylinder("Main entrance | metal gate vertical", (x, -27.5, 1.35), .035, 2.4, timber, 8)
     cube("Main entrance | gate top rail", (0, -27.5, 2.48), (6.2, .08, .08), timber)
     cube("Main entrance | gate bottom rail", (0, -27.5, .22), (6.2, .08, .08), timber)
+    cube("Main entrance | estate name sign", (0, -27.5, 3.65), (5.2, .18, .72), timber, .08)
+    cube("Main entrance | sign inset", (0, -27.61, 3.65), (4.85, .035, .48), selected_mat, .025)
 
 
 def add_building_facade_details(name, x, y, width, depth):
@@ -203,6 +207,14 @@ def create_barn():
         roof.rotation_euler[0] = math.radians(sign * 28)
     for x in (-25, -19):
         cube("Barn ventilation", (x, -8.08, 2.7), (.65, .1, .42), glass, .02)
+    # Visible vertical cladding, roof seams and eaves make the barn read as a working facility.
+    for x in range(-25, -18):
+        cube("Farm barn | timber cladding seam", (x, -8.115, 1.65), (.035, .035, 3.0), timber)
+    for sign in (-1, 1):
+        for offset in (-1.1, 0, 1.1):
+            seam = cube("Farm barn | roof standing seam", (-22, -5 + sign * 1.7 + offset, 3.81),
+                        (8.65, .045, .035), timber)
+        cube("Farm barn | eaves fascia", (-22, -5 + sign * 1.7, 3.48), (8.9, .12, .16), timber, .025)
 
 
 def interaction_marker(name, marker_id, marker_type, location):
