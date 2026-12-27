@@ -83,6 +83,8 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
       if(data.boatswain_interaction_id)anchors.push({id:data.boatswain_interaction_id,type:data.boatswain_interaction_type,object});
     });
     window.__boatswainWorldAnchors=anchors;
+    refreshAnimalPicker();
+    window.__boatswainAnimalWorld={count:animalTargets.length,source:'Blender GLB',types:[...new Set(animalTargets.map(mesh=>mesh.userData.animalType).filter(Boolean))]};
   },event=>{
     if(event.total>0)assetStatus.textContent='Loading Blender world '+Math.round(event.loaded/event.total*100)+'%';
   },error=>{
@@ -361,11 +363,46 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   let avatarWalking=false;const movementKeys=new Set();let walkHeading=0,walkPitch=0;
   function syncWalkControls(){const shell=document.querySelector('.estate-experience .experience-shell');shell?.classList.toggle('is-walking',avatarWalking);const button=document.querySelector('#estateWalkToggle');if(button){button.textContent=avatarWalking?'Stop walking':'Walk as visitor';button.setAttribute('aria-pressed',String(avatarWalking));}const hint=document.querySelector('#estateSceneHint');if(hint)hint.textContent=avatarWalking?'Hold the on-screen pad or use WASD / arrow keys · Drag to look around':'Drag to orbit · Pinch to zoom · Select a plot to inspect';}
   const animalStatus=document.querySelector('#estateAnimalStatus');
+  const animalPicker=document.querySelector('#estateAnimalPicker');
   let activeAnimal=null;
+  function refreshAnimalPicker(){
+    if(!animalPicker)return;
+    const previous=animalPicker.value;
+    const animals=animalTargets
+      .filter(mesh=>mesh?.userData?.animalId)
+      .sort((a,b)=>String(a.userData.animalType).localeCompare(String(b.userData.animalType))||String(a.userData.animalName).localeCompare(String(b.userData.animalName),undefined,{numeric:true}));
+    const groups=new Map();
+    animals.forEach(mesh=>{
+      const type=mesh.userData.animalType||'Other';
+      if(!groups.has(type))groups.set(type,[]);
+      groups.get(type).push(mesh);
+    });
+    animalPicker.replaceChildren();
+    const placeholder=document.createElement('option');
+    placeholder.value='';
+    placeholder.textContent=animals.length?'Choose an animal in the world…':'No interactive animals loaded';
+    animalPicker.append(placeholder);
+    groups.forEach((members,type)=>{
+      const group=document.createElement('optgroup');
+      group.label=type+' · '+members.length;
+      members.forEach(mesh=>{
+        const option=document.createElement('option');
+        option.value=mesh.userData.animalId;
+        option.textContent=mesh.userData.animalName||mesh.userData.animalId;
+        group.append(option);
+      });
+      animalPicker.append(group);
+    });
+    animalPicker.disabled=animals.length===0;
+    if(animals.some(mesh=>mesh.userData.animalId===previous))animalPicker.value=previous;
+    const summary=[...groups.entries()].map(([type,members])=>members.length+' '+type.toLowerCase()+(members.length===1?'':'s')).join(' · ');
+    if(animalStatus&&animals.length&&!activeAnimal)animalStatus.textContent=animals.length+' interactive animals loaded · '+summary+'. Select one to inspect or interact.';
+  }
   function selectAnimal(mesh){
     activeAnimal=mesh;
     const info=mesh.userData;
-    if(animalStatus)animalStatus.textContent=info.animalName+' selected · '+info.animalType+' · Choose Feed or Water to perform a local care action.';
+    if(animalPicker&&info.animalId)animalPicker.value=info.animalId;
+    if(animalStatus)animalStatus.textContent=info.animalName+' selected · '+info.animalType+' · Choose Feed or Water to perform a virtual care interaction. Operational livestock records are unchanged.';
   }
   async function careForAnimal(action){
     if(!activeAnimal){if(animalStatus)animalStatus.textContent='Select an animal in the 3D farm first.';return;}
@@ -594,7 +631,8 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     const params=new URLSearchParams({estateId:liveEstate.id||'',estateName:liveEstate.name||'',plotId:plot.id||'',plotCode:plot.code||'',plotSizeSqm:String(plot.sizeSqm||'')});
     window.location.href='./home-designer.html?'+params.toString();
   });
-  document.querySelector('#estateAnimalPicker')?.addEventListener('change',e=>{const target=animalTargets.find(mesh=>mesh.userData.animalId===e.target.value);if(target)selectAnimal(target);});
+  refreshAnimalPicker();
+  document.querySelector('#estateAnimalPicker')?.addEventListener('change',e=>{const target=animalTargets.find(mesh=>mesh.userData.animalId===e.target.value);if(target)selectAnimal(target);else activeAnimal=null;});
   document.querySelector('#estateFeedAnimal')?.addEventListener('click',()=>{void careForAnimal('feed')});
   document.querySelector('#estateWaterAnimal')?.addEventListener('click',()=>{void careForAnimal('water')});
   document.querySelector('#estateInspectAnimal')?.addEventListener('click',()=>{void careForAnimal('inspect')});
