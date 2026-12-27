@@ -40,7 +40,7 @@ assert.ok(estateExperience.includes("./assets/3d/boatswain-estate.glb"), 'The es
 const blenderScene = await fs.readFile(new URL('../blender/boatswain_estate_scene.py', import.meta.url), 'utf8');
 const blenderWorkflow = await fs.readFile(new URL('../.github/workflows/build-estate-3d-assets.yml', import.meta.url), 'utf8');
 assert.ok(blenderScene.includes('def build_scene()') && blenderScene.includes('bpy.ops.export_scene.gltf'), 'The authored estate scene must have a reproducible Blender GLB exporter');
-assert.ok(blenderWorkflow.includes('blender --background') && blenderWorkflow.includes('boatswain-estate.glb') && blenderWorkflow.includes('actions/upload-artifact@v7'), 'CI must build and retain the authored 3D estate GLB for review');
+assert.ok(blenderWorkflow.includes('blender --background') && blenderWorkflow.includes('boatswain-estate.glb') && blenderWorkflow.includes('actions/upload-artifact@v4'), 'CI must build and retain the authored 3D estate GLB for review');
 
 const designer = await fs.readFile(new URL('../home-designer.html', import.meta.url), 'utf8');
 assert.ok(designer.includes('window.__boatswainReturnToPlan=()=>') && designer.includes('window.__boatswainShowWalkView=(design)=>') && designer.includes('window.__boatswainDesignDocument=designDocument') && designer.includes('onclick="window.__boatswainReturnToPlan?.()"') && designer.includes('onclick="window.__boatswainShowWalkView?.('), 'Home Designer view transitions must be wired from the UI scope into the renderer scope');
