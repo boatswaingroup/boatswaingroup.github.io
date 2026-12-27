@@ -106,6 +106,94 @@ def create_tree(x, y, scale=1.0):
         assign(crown, foliage)
 
 
+
+def create_site_terrain():
+    """A gently contoured, subdivided tropical site surface with a natural edge."""
+    verts, faces = [], []
+    nx, ny = 48, 38
+    for j in range(ny + 1):
+        y = -29 + 58 * j / ny
+        for i in range(nx + 1):
+            x = -38 + 76 * i / nx
+            # Low-amplitude, broad undulations; circulation and building pads remain level.
+            z = .035 * math.sin(x * .19) * math.cos(y * .16) + .022 * math.sin((x + y) * .31)
+            z *= min(1.0, max(.15, (38 - abs(x)) / 7), max(.15, (29 - abs(y)) / 6))
+            verts.append((x, y, z - .015))
+    for j in range(ny):
+        for i in range(nx):
+            a = j * (nx + 1) + i
+            faces.append((a, a + 1, a + nx + 2, a + nx + 1))
+    mesh = bpy.data.meshes.new("Contoured tropical terrain mesh")
+    mesh.from_pydata(verts, [], faces)
+    mesh.materials.append(grass)
+    mesh.update()
+    terrain = bpy.data.objects.new("Site | contoured terrain", mesh)
+    bpy.context.collection.objects.link(terrain)
+    for polygon in mesh.polygons:
+        polygon.use_smooth = True
+    solid = terrain.modifiers.new("Terrain depth", "SOLIDIFY")
+    solid.thickness = .22
+    terrain["surface_type"] = "gently contoured tropical estate terrain"
+    return terrain
+
+
+def create_shrub(x, y, scale=1.0):
+    for dx, dy, radius in ((0, 0, .52), (.34, .08, .39), (-.31, .12, .42)):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=radius * scale,
+                                             location=(x + dx * scale, y + dy * scale, .48 * scale))
+        obj = bpy.context.object
+        obj.name = "Landscape | clipped ornamental shrub"
+        obj.scale.z = .78
+        assign(obj, foliage)
+
+
+def create_palm(x, y, scale=1.0):
+    cylinder("Landscape | palm trunk", (x, y, 2.0 * scale), .19 * scale, 4.0 * scale, bark, 12)
+    for index in range(9):
+        angle = math.tau * index / 9
+        frond = cube("Landscape | palm frond", (x + math.cos(angle) * 1.0 * scale,
+                    y + math.sin(angle) * 1.0 * scale, 3.75 * scale),
+                    (2.25 * scale, .12 * scale, .075 * scale), foliage)
+        frond.rotation_euler[1] = math.sin(angle) * .42
+        frond.rotation_euler[2] = angle
+
+
+def create_site_edge():
+    """Perimeter boundary, entrance piers and a recognizable arrival gate."""
+    for x in range(-36, 37, 4):
+        for y in (-27.5, 27.5):
+            cylinder("Estate perimeter | masonry post", (x, y, .72), .13, 1.45, concrete, 12)
+    for y in range(-24, 25, 4):
+        for x in (-37.5, 37.5):
+            cylinder("Estate perimeter | masonry post", (x, y, .72), .13, 1.45, concrete, 12)
+    for y in (-27.5, 27.5):
+        cube("Estate perimeter | low rendered wall", (0, y, .48), (75, .22, .9), wall_mat, .04)
+    for x in (-37.5, 37.5):
+        cube("Estate perimeter | low rendered wall", (x, 0, .48), (.22, 55, .9), wall_mat, .04)
+    # Main entrance interrupts the front boundary with gate piers and a sliding metal gate.
+    for x in (-3.7, 3.7):
+        cube("Main entrance | stone gate pier", (x, -27.5, 1.55), (.75, .75, 3.1), concrete, .08)
+        cube("Main entrance | pier cap", (x, -27.5, 3.15), (1.0, 1.0, .18), path_mat, .05)
+    for x in (-2.7, -1.8, -0.9, 0, .9, 1.8, 2.7):
+        cylinder("Main entrance | metal gate vertical", (x, -27.5, 1.35), .035, 2.4, timber, 8)
+    cube("Main entrance | gate top rail", (0, -27.5, 2.48), (6.2, .08, .08), timber)
+    cube("Main entrance | gate bottom rail", (0, -27.5, .22), (6.2, .08, .08), timber)
+
+
+def add_building_facade_details(name, x, y, width, depth):
+    """Fine-scale facade elements that break up the starter block silhouettes."""
+    for side in (-1, 1):
+        wx = x + side * width * .28
+        wy = y - depth / 2 - .105
+        cube(name + " | window surround", (wx, wy, 2.05), (.96, .13, .88), timber, .025)
+        cube(name + " | window glazing inset", (wx, wy - .075, 2.05), (.78, .035, .68), glass, .015)
+        cube(name + " | window sill", (wx, wy - .11, 1.61), (1.02, .22, .10), path_mat, .025)
+    cube(name + " | entrance canopy", (x, y - depth / 2 - .52, 2.35), (1.7, .95, .14), roof_mat, .04)
+    for dx in (-.68, .68):
+        cylinder(name + " | porch column", (x + dx, y - depth / 2 - .72, 1.2), .07, 2.3, concrete, 12)
+    cube(name + " | eaves fascia", (x, y, 3.32), (width + .45, depth + .45, .12), timber, .025)
+
+
 def create_barn():
     cube("Farm barn | body", (-22, -5, 1.65), (8, 6, 3.3), barn_red, .08)
     cube("Farm barn | sliding door", (-22, -8.06, 1.45), (2.5, .12, 2.6), timber, .04)
@@ -234,7 +322,7 @@ def build_scene():
     water = material("Pond | water", (.035, .25, .31), .18, .12)
 
     # Site base and circulation.
-    cube("Site | landscaped ground", (0, 0, -.22), (76, 58, .4), grass)
+    create_site_terrain()
     cube("Estate | central access road", (0, 0, .015), (5.4, 53, .08), road_mat)
     cube("Estate | farm access road", (-14, 0, .025), (29, 3.2, .09), road_mat)
     cube("Estate | pedestrian promenade", (4.3, 0, .04), (1.8, 46, .08), path_mat)
@@ -271,6 +359,9 @@ def build_scene():
     create_house("Residence A", -14, -14, 6.2, 5.2, wall_mat, roof_mat)
     create_house("Residence B", 14, -14, 5.6, 4.8, wall_mat, roof_mat)
     create_house("Community pavilion", 14, 13, 7.2, 5.8, wall_mat, roof_mat)
+    add_building_facade_details("Residence A", -14, -14, 6.2, 5.2)
+    add_building_facade_details("Residence B", 14, -14, 5.6, 4.8)
+    add_building_facade_details("Community pavilion", 14, 13, 7.2, 5.8)
 
     # Street furniture and perimeter lighting.
     for y in range(-22, 23, 8):
@@ -286,6 +377,14 @@ def build_scene():
                 continue
             create_tree(x, y, .82 + .08 * ((row + col) % 3))
 
+    # Site boundary, arrival sequence and layered tropical planting.
+    create_site_edge()
+    for x in (-31, -25, -8, 8, 25, 31):
+        for y in (-24, 24):
+            create_palm(x, y, .82 + .08 * ((int(x) + int(y)) % 3))
+    for x in range(-30, 31, 3):
+        create_shrub(x, -25.0, .75)
+        create_shrub(x, 25.0, .75)
     # Farm compound and barn.
     create_barn()
     for side in (-1, 1):
