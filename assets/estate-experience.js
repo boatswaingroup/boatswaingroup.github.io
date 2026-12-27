@@ -405,19 +405,30 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     const summary=[...groups.entries()].map(([type,members])=>members.length+' '+type.toLowerCase()+(members.length===1?'':'s')).join(' · ');
     if(animalStatus&&animals.length&&!activeAnimal)animalStatus.textContent=animals.length+' interactive animals loaded · '+summary+'. Select one to inspect or interact.';
   }
+  function getAnimalMeshes(animalId){
+    return animalTargets.filter(mesh=>mesh?.userData?.animalId===animalId);
+  }
   function selectAnimal(mesh){
     activeAnimal=mesh;
     const info=mesh.userData;
     if(animalPicker&&info.animalId)animalPicker.value=info.animalId;
-    if(animalStatus)animalStatus.textContent=info.animalName+' selected · '+info.animalType+' · Choose Feed or Water to perform a virtual care interaction. Operational livestock records are unchanged.';
+    const parts=getAnimalMeshes(info.animalId);
+    if(animalStatus)animalStatus.textContent=info.animalName+' selected · '+info.animalType+' · '+parts.length+' Blender model part(s) linked to this animal. Feed, water, inspect or pet acts on the complete model. Operational livestock records are unchanged.';
   }
   async function careForAnimal(action){
     if(!activeAnimal){if(animalStatus)animalStatus.textContent='Select an animal in the 3D farm first.';return;}
-    const animal=activeAnimal,info=animal.userData;
-    info[action+'Count']=(info[action+'Count']||0)+1;
-    info.careBaseScale=info.careBaseScale||animal.scale.clone();info.carePulseUntil=performance.now()+850;
-    const actionLabels={feed:'Fed',water:'Water provided',inspect:'Inspected',pet:'Petted'};const actionColors={feed:'#567b36',water:'#397d99',inspect:'#b48b39',pet:'#9a6eaa'};animal.material.emissive=new THREE.Color(actionColors[action]||'#567b36');
-    animal.material.emissiveIntensity=.28;
+    const info=activeAnimal.userData;
+    const parts=getAnimalMeshes(info.animalId);
+    const pulseUntil=performance.now()+850;
+    parts.forEach(part=>{
+      const partInfo=part.userData;
+      partInfo[action+'Count']=(partInfo[action+'Count']||0)+1;
+      partInfo.careBaseScale=partInfo.careBaseScale||part.scale.clone();
+      partInfo.carePulseUntil=pulseUntil;
+    });
+    window.__boatswainAnimalWorld=window.__boatswainAnimalWorld||{};
+    window.__boatswainAnimalWorld.lastCareAction={animalId:info.animalId,action,targetMeshes:parts.length,affectedMeshes:parts.filter(part=>part.userData.carePulseUntil===pulseUntil).length};
+    const actionLabels={feed:'Fed',water:'Water provided',inspect:'Inspected',pet:'Petted'};
     const token=window.BoatswainGetAccessToken?.();
     if(!token){
       if(animalStatus)animalStatus.textContent=info.animalName+' · '+(actionLabels[action]||'Interacted')+' in this visit. Sign in to save this interaction to your account; this does not update operational farm records.';
@@ -733,6 +744,15 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   renderer.setAnimationLoop(()=>{
     windmill.rotation.z-=.012;
     fishSchool.rotation.y+=.0018;
+    const careNow=performance.now();
+    animalTargets.forEach(mesh=>{
+      const info=mesh.userData;
+      if(!info.carePulseUntil||!info.careBaseScale)return;
+      const remaining=info.carePulseUntil-careNow;
+      if(remaining<=0){mesh.scale.copy(info.careBaseScale);info.carePulseUntil=0;return;}
+      const progress=1-remaining/850;
+      mesh.scale.copy(info.careBaseScale).multiplyScalar(1+Math.sin(progress*Math.PI*4)*.065);
+    });
     const target=new THREE.Vector3(0,0,0);
     if(!renderer.xr.isPresenting&&!panoramicLook){
       if(avatarWalking){const delta=Math.min(.05,renderer.info.render.frame?1/60:1/60);moveAvatar(delta);cameraTarget.lerp(new THREE.Vector3(avatar.position.x,avatar.position.y+1.1,avatar.position.z),.16);camera.position.set(avatar.position.x+Math.sin(walkHeading)*4.2,avatar.position.y+2.35,avatar.position.z+Math.cos(walkHeading)*4.2);camera.lookAt(avatar.position.x-Math.sin(walkHeading)*2.2,avatar.position.y+1.48+walkPitch,avatar.position.z-Math.cos(walkHeading)*2.2);}
