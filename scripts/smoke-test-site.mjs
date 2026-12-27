@@ -76,6 +76,13 @@ try {
   if (!estateRenderState.canvas && !estateRenderState.text.includes('The 3D experience could not start')) {
     throw new Error('Game World 3D module remained on its loading placeholder instead of rendering or showing a WebGL fallback');
   }
+  await gamePage.waitForFunction(() => window.__boatswainEstateReady === true && !!window.__boatswainAvatarAppearance, null, { timeout: 10000 });
+  const visitorAppearance = await gamePage.evaluate(() => window.__boatswainAvatarAppearance);
+  if (visitorAppearance.kind !== 'detailed-procedural-full-body' || visitorAppearance.meshCount < 45 ||
+      !visitorAppearance.hair || !visitorAppearance.face ||
+      !['polo','cargo-trousers','belt','boots'].every(item => visitorAppearance.clothing.includes(item))) {
+    throw new Error('Game World visitor must render a detailed full-body character with hair, face, clothing and footwear: ' + JSON.stringify(visitorAppearance));
+  }
   await gamePage.waitForFunction(() => window.__boatswainAnimalWorld?.source === 'Blender GLB', null, { timeout: 20000 });
   const animalWorldState = await gamePage.evaluate(() => ({
     count: window.__boatswainAnimalWorld?.count || 0,
