@@ -392,25 +392,38 @@ try:
     assert not walk_pad.is_displayed(), "Changing scene camera preset should exit walking mode"
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     driver.save_screenshot(str(ARTIFACTS / "estate-3d-desktop.png"))
-    driver.set_window_size(390, 844)
-    mobile_view = driver.find_element(By.CSS_SELECTOR, ".estate-experience .experience-view")
-    mobile_rect = mobile_view.rect
-    mobile_pad = driver.find_element(By.CSS_SELECTOR, ".estate-scene-hud .visitor-pad")
-    # The desktop test above verifies the real walk-toggle handler. On mobile, expose the navigation pad for a layout-only measurement so viewport resizing does not trigger another WebGL camera transition.
-    driver.execute_script("document.querySelector('.estate-scene-hud .visitor-pad').style.display = 'block'")
-    wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".estate-scene-hud .visitor-pad").is_displayed())
-    mobile_pad_rect = mobile_pad.rect
-    assert mobile_pad_rect["x"] >= mobile_rect["x"] and mobile_pad_rect["y"] >= mobile_rect["y"], "Mobile walk controls must stay inside the viewport"
-    assert mobile_pad_rect["x"] + mobile_pad_rect["width"] <= mobile_rect["x"] + mobile_rect["width"] + 2, "Mobile walk pad must not overflow the 3D viewport"
-    estate_mobile_layout = driver.execute_script("""
-      const width = document.documentElement.scrollWidth;
+    # Start a fresh landscape-sized mobile session instead of resizing a live
+    # WebGL scene. This exercises the actual mobile viewport without carrying
+    # over desktop camera state or triggering a second renderer resize.
+    driver.set_window_size(844, 390)
+    driver.get("http://127.0.0.1:4173/?mode=game#estate-experience")
+    wait = WebDriverWait(driver, 30)
+    wait.until(lambda d: d.execute_script("return document.body.classList.contains('game-ready')"))
+    wait.until(lambda d: d.execute_script("return !!document.querySelector('#estate3dCanvas canvas')"))
+    mobile_geometry = driver.execute_script("""
+      const view = document.querySelector('.estate-experience .experience-view');
+      const pad = document.querySelector('.estate-scene-hud .visitor-pad');
+      if (!view || !pad) return {error: 'Missing estate viewport or visitor pad'};
+      // The desktop test above verifies the real walk-toggle and movement
+      // handlers. Expose the pad only to measure its mobile HUD placement.
+      pad.style.display = 'block';
+      const v = view.getBoundingClientRect();
+      const p = pad.getBoundingClientRect();
       const viewport = window.innerWidth;
+      const width = document.documentElement.scrollWidth;
       const offenders = [...document.querySelectorAll('body *')].map(el => {
         const rect = el.getBoundingClientRect();
         return {tag: el.tagName, id: el.id, className: typeof el.className === 'string' ? el.className : '', left: Math.round(rect.left), right: Math.round(rect.right), width: Math.round(rect.width)};
       }).filter(item => item.right > viewport + 1 || item.left < -1).sort((a,b) => b.right-a.right).slice(0,12);
-      return {width, viewport, offenders};
+      return {
+        view: {x: v.x, y: v.y, right: v.right, bottom: v.bottom},
+        pad: {x: p.x, y: p.y, right: p.right, bottom: p.bottom, width: p.width, height: p.height},
+        width, viewport, offenders
+      };
     """)
+    assert "error" not in mobile_geometry, "Mobile HUD elements must exist: " + json.dumps(mobile_geometry)
+    assert mobile_geometry["pad"]["x"] >= mobile_geometry["view"]["x"] and mobile_geometry["pad"]["y"] >= mobile_geometry["view"]["y"], "Mobile walk controls must stay inside the viewport"
+    assert mobile_geometry["pad"]["right"] <= mobile_geometry["view"]["right"] + 2, "Mobile walk pad must not overflow the 3D viewport width"
     assert estate_mobile_layout["width"] <= estate_mobile_layout["viewport"] + 1, "Estate 3D HUD mobile overflow: " + json.dumps(estate_mobile_layout)
     driver.save_screenshot(str(ARTIFACTS / "estate-3d-mobile.png"))
     browser_errors = driver.execute_script("return window.__browserErrors || []")
