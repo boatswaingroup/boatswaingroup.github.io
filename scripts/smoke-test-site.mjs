@@ -76,6 +76,16 @@ try {
   if (!estateRenderState.canvas && !estateRenderState.text.includes('The 3D experience could not start')) {
     throw new Error('Game World 3D module remained on its loading placeholder instead of rendering or showing a WebGL fallback');
   }
+  await gamePage.waitForFunction(() => window.__boatswainAnimalWorld?.source === 'Blender GLB', null, { timeout: 20000 });
+  const animalWorldState = await gamePage.evaluate(() => ({
+    count: window.__boatswainAnimalWorld?.count || 0,
+    selectable: [...document.querySelectorAll('#estateAnimalPicker option')].filter(option => option.value).length,
+    groups: [...document.querySelectorAll('#estateAnimalPicker optgroup')].map(group => group.label)
+  }));
+  if (animalWorldState.count < 1 || animalWorldState.selectable !== animalWorldState.count) {
+    throw new Error('Every Blender-authored animal must appear exactly once in the farm interaction selector: ' + JSON.stringify(animalWorldState));
+  }
+  if (!animalWorldState.groups.length) throw new Error('Farm interaction selector must group authored animals by species');
   await gamePage.close();
   if (!(await page.locator('#estateStage').count())) throw new Error('Estate development timeline control is missing');
   if (!(await page.locator('#estateDesignHome').isDisabled())) throw new Error('Home design handoff must wait until a plot is selected');
