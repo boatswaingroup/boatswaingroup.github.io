@@ -21,6 +21,8 @@ assert.ok(html.includes('estateAvatarRole') && html.includes('estateStartPoint')
 assert.ok(html.includes('estateDistrictSelect') && html.includes('estateExploreDistrict') && html.includes('estate360Toggle'), 'The 3D estate must expose district navigation and 360-degree view controls');
 assert.ok(html.includes('estateAnimalPicker') && html.includes('estateFeedAnimal') && html.includes('estateWaterAnimal') && html.includes('estateCareHistory'), 'The 3D farm must expose animal interaction and saved-history controls');
 assert.ok(estateExperience.includes('function selectAnimal') && estateExperience.includes('function moveAvatar') && estateExperience.includes('function careForAnimal'), 'The 3D experience must implement avatar navigation and animal interactions');
+assert.ok(estateExperience.includes('function getAnimalMeshes') && estateExperience.includes('partInfo.carePulseUntil=pulseUntil'), 'Virtual animal care must apply to every Blender mesh part for the selected animal');
+assert.ok(estateExperience.includes('makeHumanMixer.update(makeHumanClock.getDelta())') && estateExperience.includes('locomotionAvailable'), 'MakeHuman runtime must advance imported idle and locomotion animation clips');
 assert.ok(estateExperience.includes('districtDefinitions') && estateExperience.includes('/api/me/farm-world/interactions'), 'The 3D experience must navigate estate districts and persist signed-in virtual farm interactions');
 const sceneHud = html.slice(html.indexOf('<div class="experience-view">'), html.indexOf('<div class="experience-controls">'));
 assert.ok(sceneHud.includes('estate-scene-hud') && sceneHud.includes('estateWalkToggle') && sceneHud.includes('estateViewReset'), '3D walk and camera controls must be attached to the 3D viewport');
