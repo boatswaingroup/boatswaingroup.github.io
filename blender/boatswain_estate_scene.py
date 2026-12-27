@@ -313,8 +313,10 @@ def create_palm(x, y, scale=1.0):
 def create_site_edge():
     """Perimeter boundary, entrance piers and a recognizable arrival gate."""
     for x in range(-36, 37, 4):
-        for y in (-27.5, 27.5):
-            cylinder("Estate perimeter | masonry post", (x, y, .72), .13, 1.45, concrete, 12)
+        # Leave the full gate opening unobstructed; front posts resume beyond the piers.
+        if x <= -8 or x >= 8:
+            cylinder("Estate perimeter | masonry post", (x, -27.5, .72), .13, 1.45, concrete, 12)
+        cylinder("Estate perimeter | masonry post", (x, 27.5, .72), .13, 1.45, concrete, 12)
     for y in range(-24, 25, 4):
         for x in (-37.5, 37.5):
             cylinder("Estate perimeter | masonry post", (x, y, .72), .13, 1.45, concrete, 12)
