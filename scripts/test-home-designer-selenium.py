@@ -179,6 +179,8 @@ try:
         menu.find_element(By.TAG_NAME, "summary").click()
     driver.get("http://127.0.0.1:4173/home-designer.html")
     wait.until(lambda d: d.execute_script("return !!window.BoatswainArchitecture && !!document.querySelector('#plan')"))
+    # Re-open the work panels for the remaining functional asset/import checks.
+    driver.execute_script("document.querySelectorAll('.mobile-workspace-panel').forEach(panel => panel.open = true)")
 
     results = driver.execute_async_script("""
       const done = arguments[0];
