@@ -126,6 +126,28 @@ try:
     assert walk_toggle.get_attribute("aria-pressed") == "true", "Walk mode must activate from the in-scene control"
     assert driver.find_element(By.ID, "estateWalkToggle").text == "Stop walking", "Walk control must expose its active state"
     assert driver.find_element(By.CSS_SELECTOR, ".game-world-toolbar a[href='./']").is_displayed(), "Game mode must provide a clear exit"
+    # Mobile Home Designer and supporting module navigation checks run before
+    # the detailed desktop modelling session, keeping WebGL asset tests stable.
+    driver.set_window_size(390, 844)
+    driver.get("http://127.0.0.1:4173/home-designer.html")
+    wait = WebDriverWait(driver, 30)
+    wait.until(lambda d: d.execute_script("return !!window.BoatswainArchitecture && !!document.querySelector('#plan')"))
+    assert not driver.find_element(By.CSS_SELECTOR, ".mobile-workspace-panel").get_attribute("open"), "Mobile design tools panel should start collapsed"
+    assert not driver.find_element(By.CSS_SELECTOR, ".right .mobile-workspace-panel").get_attribute("open"), "Mobile summary and asset panel should start collapsed"
+    assert not driver.find_element(By.CSS_SELECTOR, ".designer-canvas-menu").get_attribute("open"), "Mobile canvas actions should start in a compact menu"
+    assert driver.find_element(By.CSS_SELECTOR, ".mobile-workspace-panel > summary").is_displayed(), "Mobile workspace panel menu should be visible"
+    mobile_designer_width = driver.execute_script("return {width:document.documentElement.scrollWidth,viewport:window.innerWidth}")
+    assert mobile_designer_width["width"] <= mobile_designer_width["viewport"] + 1, "Home Designer mobile layout should not overflow horizontally: " + json.dumps(mobile_designer_width)
+    assert not driver.find_element(By.CSS_SELECTOR, ".app-mobile-menu").get_attribute("open"), "Home Designer navigation should collapse into its mobile menu"
+    for page in ["farm-world.html", "academy.html", "workforce.html", "construction-studio.html", "property-income.html", "farm-operations.html"]:
+        driver.get("http://127.0.0.1:4173/" + page)
+        wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".app-mobile-menu > summary").is_displayed())
+        menu = driver.find_element(By.CSS_SELECTOR, ".app-mobile-menu")
+        assert not menu.get_attribute("open"), page + " navigation should start collapsed on mobile"
+        menu.find_element(By.TAG_NAME, "summary").click()
+        assert menu.find_element(By.CSS_SELECTOR, ".app-mobile-menu-panel a").is_displayed(), page + " navigation should open from its menu trigger"
+        menu.find_element(By.TAG_NAME, "summary").click()
+
     driver.set_window_size(1440, 1100)
     driver.get("http://127.0.0.1:4173/home-designer.html?plot=P-03-04&startX=4.2&startZ=4&avatar=builder&outfit=gold")
     wait = WebDriverWait(driver, 30)
@@ -152,36 +174,6 @@ try:
         print("Designer view state:", driver.execute_script("return {view:document.body.dataset.designerView,layout:document.getElementById('designerLayout').className,planHidden:document.getElementById('planView').hidden,walkHidden:document.getElementById('walkView').hidden,planDisplay:getComputedStyle(document.getElementById('planView')).display,walkDisplay:getComputedStyle(document.getElementById('walkView')).display}"))
         print("View button handler:", driver.execute_script("return document.getElementById('planViewBtn').getAttribute('onclick')"))
         raise
-
-    # Mobile Home Designer should prioritise the plan canvas and collapse
-    # secondary tool panels and view/export actions behind explicit menus.
-    driver.set_window_size(390, 844)
-    driver.get("http://127.0.0.1:4173/home-designer.html")
-    wait = WebDriverWait(driver, 30)
-    wait.until(lambda d: d.execute_script("return !!window.BoatswainArchitecture && !!document.querySelector('#plan')"))
-    assert not driver.find_element(By.CSS_SELECTOR, ".mobile-workspace-panel").get_attribute("open"), "Mobile design tools panel should start collapsed"
-    assert not driver.find_element(By.CSS_SELECTOR, ".right .mobile-workspace-panel").get_attribute("open"), "Mobile summary and asset panel should start collapsed"
-    assert not driver.find_element(By.CSS_SELECTOR, ".designer-canvas-menu").get_attribute("open"), "Mobile canvas actions should start in a compact menu"
-    assert driver.find_element(By.CSS_SELECTOR, ".mobile-workspace-panel > summary").is_displayed(), "Mobile workspace panel menu should be visible"
-    mobile_designer_width = driver.execute_script("return {width:document.documentElement.scrollWidth,viewport:window.innerWidth}")
-    assert mobile_designer_width["width"] <= mobile_designer_width["viewport"] + 1, "Home Designer mobile layout should not overflow horizontally: " + json.dumps(mobile_designer_width)
-    assert not driver.find_element(By.CSS_SELECTOR, ".app-mobile-menu").get_attribute("open"), "Home Designer navigation should collapse into its mobile menu"
-
-    # Every supporting module should keep its navigation hidden until the
-    # visitor opens the menu, rather than covering the mobile workspace.
-    for page in ["farm-world.html", "academy.html", "workforce.html", "construction-studio.html", "property-income.html", "farm-operations.html"]:
-        driver.get("http://127.0.0.1:4173/" + page)
-        wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".app-mobile-menu > summary").is_displayed())
-        menu = driver.find_element(By.CSS_SELECTOR, ".app-mobile-menu")
-        assert not menu.get_attribute("open"), page + " navigation should start collapsed on mobile"
-        menu.find_element(By.TAG_NAME, "summary").click()
-        assert menu.find_element(By.CSS_SELECTOR, ".app-mobile-menu-panel a").is_displayed(), page + " navigation should open from its menu trigger"
-        menu.find_element(By.TAG_NAME, "summary").click()
-    driver.set_window_size(1440, 1100)
-    driver.get("http://127.0.0.1:4173/home-designer.html")
-    wait.until(lambda d: d.execute_script("return !!window.BoatswainArchitecture && !!document.querySelector('#plan')"))
-    # Re-open the work panels for the remaining functional asset/import checks.
-    driver.execute_script("document.querySelectorAll('.mobile-workspace-panel').forEach(panel => panel.open = true)")
 
     results = driver.execute_async_script("""
       const done = arguments[0];
