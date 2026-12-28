@@ -18,11 +18,11 @@ BEGIN
     RAISE EXCEPTION 'An administrator already exists; owner bootstrap is locked for manual review';
   END IF;
 
-  INSERT INTO public."OwnerBootstrap" ("email","status","invitedAt","failureReason","updatedAt")
+  INSERT INTO public."OwnerBootstrap" AS bootstrap ("email","status","invitedAt","failureReason","updatedAt")
   VALUES (v_owner_email,'INVITING',now(),NULL,now())
   ON CONFLICT ("email") DO UPDATE
     SET "status"='INVITING',"invitedAt"=now(),"failureReason"=NULL,"updatedAt"=now()
-    WHERE public."OwnerBootstrap"."status"='FAILED'
+    WHERE bootstrap."status"='FAILED'
   RETURNING "email" INTO v_claimed_email;
 
   IF v_claimed_email IS NULL THEN
