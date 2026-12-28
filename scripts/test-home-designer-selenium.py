@@ -80,6 +80,12 @@ try:
     driver.set_page_load_timeout(25)
     browser_errors = []
     driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": """
+      // Simulate a touch-first device so phone rotation policy is exercised
+      // independently of the desktop runner's physical input capabilities.
+      const nativeMatchMedia = window.matchMedia.bind(window);
+      window.matchMedia = query => query === '(pointer: coarse)'
+        ? { matches: true, media: query, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }
+        : nativeMatchMedia(query);
       window.addEventListener('error', e => {
         (window.__browserErrors ||= []).push((e.message || String(e.error)) + ' at ' + e.filename + ':' + e.lineno);
       });
@@ -109,10 +115,11 @@ try:
     wait = WebDriverWait(driver, 30)
     wait.until(lambda d: d.find_element(By.ID, "gameOrientationGate").is_displayed())
     assert "Turn your phone sideways" in driver.find_element(By.ID, "gameOrientationTitle").text, "Portrait users must receive a clear landscape instruction"
-    driver.set_window_size(1024, 768)
+    driver.set_window_size(768, 1024)
     wait.until(lambda d: d.execute_script("return document.body.classList.contains('game-ready')"))
+    assert not driver.find_element(By.ID, "gameOrientationGate").is_displayed(), "Tablet portrait view must not be forced to rotate"
     wait.until(lambda d: d.find_element(By.ID, "estate3dCanvas").is_displayed() and d.find_element(By.CSS_SELECTOR, "#estate3dCanvas canvas").is_displayed())
-    assert driver.find_element(By.ID, "estate3dCanvas").is_displayed(), "Game World must reveal the 3D scene in landscape"
+    assert driver.find_element(By.ID, "estate3dCanvas").is_displayed(), "Game World must remain usable in tablet portrait orientation"
     world_menu = driver.find_element(By.CSS_SELECTOR, ".game-world-menu")
     assert world_menu.find_element(By.TAG_NAME, "summary").is_displayed(), "Game World destinations should be grouped behind one menu"
     driver.execute_script("arguments[0].open = true", world_menu)
