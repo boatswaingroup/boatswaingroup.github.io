@@ -123,11 +123,12 @@ try {
   await gamePage.waitForFunction(() => window.__boatswainWorldInteraction?.lastActivated === 'farm-barn', null, { timeout: 5000 });
   // Device-orientation policy: only a narrow, touch-first phone should be
   // asked to rotate. Tablets and desktop windows must keep their orientation.
-  await gamePage.addInitScript(() => {
+  await gamePage.evaluate(() => {
     const nativeMatchMedia = window.matchMedia.bind(window);
     window.matchMedia = query => query === '(pointer: coarse)'
       ? { matches: true, media: query, addEventListener() {}, removeEventListener() {} }
       : nativeMatchMedia(query);
+    window.dispatchEvent(new Event('resize'));
   });
   await gamePage.setViewportSize({ width: 390, height: 844 });
   await gamePage.waitForFunction(() => document.getElementById('gameOrientationGate')?.classList.contains('is-required'));
