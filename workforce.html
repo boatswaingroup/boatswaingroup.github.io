@@ -14,9 +14,24 @@ input,select,textarea{width:100%;padding:10px 11px;border:1px solid #ccd8cd;bord
 .toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}.workers{display:grid;gap:10px}.worker{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fff}.worker-top{display:flex;justify-content:space-between;gap:12px;align-items:start}.worker h3{margin:0 0 4px;font-size:17px}.tag{display:inline-block;background:#edf2ed;color:#315b40;border-radius:20px;padding:3px 8px;font-size:10px;font-weight:800;text-transform:uppercase}.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{font-size:10px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
 .hidden{display:none!important}.footer{background:var(--deep);color:#cbd9ce;padding:22px 0;font-size:12px}
 @media(max-width:850px){.layout{grid-template-columns:1fr}.form.two{grid-template-columns:1fr}.nav a{margin-left:8px}}
+
+/* Shared compact navigation for mobile app modules. */
+.app-mobile-menu{position:relative;z-index:25;flex:0 0 auto}
+.app-mobile-menu>summary{display:none;list-style:none;cursor:pointer;user-select:none;border:1px solid #ffffff55;border-radius:10px;padding:9px 13px;background:#102a24;color:#fff;font-size:12px;font-weight:850;white-space:nowrap}
+.app-mobile-menu>summary::-webkit-details-marker{display:none}
+.app-mobile-menu-panel{display:flex;align-items:center;gap:16px}
+.app-mobile-menu-panel a{margin:0!important}
+@media(max-width:760px){
+ header .nav,.head{position:relative}
+ .app-mobile-menu>summary{display:block}
+ .app-mobile-menu-panel{display:none;position:absolute;top:calc(100% + 8px);right:0;min-width:min(280px,calc(100vw - 28px));max-height:68dvh;overflow:auto;overscroll-behavior:contain;padding:10px;border:1px solid #ffffff35;border-radius:13px;background:#102a24fa;color:#fff;box-shadow:0 16px 38px #0005;flex-direction:column;align-items:stretch;gap:5px}
+ .app-mobile-menu[open] .app-mobile-menu-panel{display:flex}
+ .app-mobile-menu-panel a{display:block;padding:10px 11px;border-radius:8px;color:#fff!important;font-size:13px}
+ .app-mobile-menu-panel a.btn{justify-content:center;background:#d5a84b;color:#142b24!important}
+}
 </style></head>
 <body>
-<header><div class="wrap nav"><div class="brand">BOATSWAIN<small>GROUP · WORKFORCE</small></div><nav><a href="./index.html">Home</a><a href="./farm-world.html">Farm World</a><a href="./farm-operations.html">Farm Operations</a><a href="./academy.html">Academy</a></nav></div></header>
+<header><div class="wrap nav"><div class="brand">BOATSWAIN<small>GROUP · WORKFORCE</small></div><details class="app-mobile-menu"><summary>☰ Menu</summary><div class="app-mobile-menu-panel"><a href="./index.html">Home</a><a href="./farm-world.html">Farm World</a><a href="./farm-operations.html">Farm Operations</a><a href="./academy.html">Academy</a></div></details></div></header>
 <section class="hero"><div class="wrap"><div class="eyebrow">People · Work · Accountability</div><h1>Workforce & daily operations</h1><p>Manage employees, contractors and daily labourers across construction, farms, livestock, greenery, hotels, offices, feed mill and artisan teams. Record assignments and hours, with independent review before payroll processing.</p></div></section>
 <main class="wrap"><div id="apiStatus" class="status" role="status" aria-live="polite">Connecting to workforce service…</div>
 <div class="layout">
