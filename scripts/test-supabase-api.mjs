@@ -5,7 +5,7 @@ const html=await fs.readFile(new URL('../index.html',import.meta.url),'utf8');
 const edgeApi=await fs.readFile(new URL('../supabase/functions/boatswain-api/index.ts',import.meta.url),'utf8');
 const farmMigration=await fs.readFile(new URL('../supabase/migrations/20261221140000_boatswain_farm_inventory_ledger.sql',import.meta.url),'utf8');
 const farmWorldMigration=await fs.readFile(new URL('../supabase/migrations/20261222123000_boatswain_farm_world_interactions.sql',import.meta.url),'utf8');
-const ownerInvitationMigration=await fs.readFile(new URL('../supabase/migrations/20261228100000_boatswain_atomic_owner_invitation.sql',import.meta.url),'utf8');
+const ownerInvitationMigration=await fs.readFile(new URL('../supabase/migrations/20261228064234_boatswain_atomic_owner_invitation.sql',import.meta.url),'utf8');
 assert.match(html,/id="staffFarmMovementForm"/,'Administrator dashboard must expose farm inventory movement controls');
 assert.match(html,/id="staffFarmQuoteForm"/,'Administrator dashboard must expose indicative market quote controls');
 assert.match(edgeApi,/path === "\/api\/farm\/market"/,'Public farm market endpoint must exist');
