@@ -153,6 +153,19 @@ try:
         print("View button handler:", driver.execute_script("return document.getElementById('planViewBtn').getAttribute('onclick')"))
         raise
 
+    # Mobile Home Designer should prioritise the plan canvas and collapse
+    # secondary tool panels and view/export actions behind explicit menus.
+    driver.set_window_size(390, 844)
+    driver.get("http://127.0.0.1:4173/home-designer.html")
+    wait = WebDriverWait(driver, 30)
+    wait.until(lambda d: d.execute_script("return !!window.BoatswainArchitecture && !!document.querySelector('#plan')"))
+    assert not driver.find_element(By.CSS_SELECTOR, ".mobile-workspace-panel").get_attribute("open"), "Mobile design tools panel should start collapsed"
+    assert not driver.find_element(By.CSS_SELECTOR, ".right .mobile-workspace-panel").get_attribute("open"), "Mobile summary and asset panel should start collapsed"
+    assert not driver.find_element(By.CSS_SELECTOR, ".designer-canvas-menu").get_attribute("open"), "Mobile canvas actions should start in a compact menu"
+    assert driver.find_element(By.CSS_SELECTOR, ".mobile-workspace-panel > summary").is_displayed(), "Mobile workspace panel menu should be visible"
+    mobile_designer_width = driver.execute_script("return {width:document.documentElement.scrollWidth,viewport:window.innerWidth}")
+    assert mobile_designer_width["width"] <= mobile_designer_width["viewport"] + 1, "Home Designer mobile layout should not overflow horizontally: " + json.dumps(mobile_designer_width)
+
     results = driver.execute_async_script("""
       const done = arguments[0];
       try {
