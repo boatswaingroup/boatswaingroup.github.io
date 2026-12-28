@@ -177,6 +177,7 @@ try:
         menu.find_element(By.TAG_NAME, "summary").click()
         assert menu.find_element(By.CSS_SELECTOR, ".app-mobile-menu-panel a").is_displayed(), page + " navigation should open from its menu trigger"
         menu.find_element(By.TAG_NAME, "summary").click()
+    driver.set_window_size(1440, 1100)
     driver.get("http://127.0.0.1:4173/home-designer.html")
     wait.until(lambda d: d.execute_script("return !!window.BoatswainArchitecture && !!document.querySelector('#plan')"))
     # Re-open the work panels for the remaining functional asset/import checks.
