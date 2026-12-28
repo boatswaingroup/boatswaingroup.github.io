@@ -66,4 +66,5 @@ button{border:0;border-radius:8px;background:var(--green);color:white;padding:10
 <div class="actions"><button id="saveScenario" type="button">Save both scenarios on this device</button><button id="exportScenario" class="secondary" type="button">Export scenario CSV</button><button id="printScenario" class="secondary" type="button">Print / save as PDF</button><button id="resetScenario" class="secondary" type="button">Reset scenarios</button></div>
 <p id="saveStatus" class="status" role="status" aria-live="polite">All values are local estimates. Nothing is sent to Boatswain or a booking platform.</p>
 </main><footer class="footer"><div class="wrap">Boatswain Group · Property income and retirement scenarios are user-entered planning calculations only. Obtain independent tax, legal, pension, property and financial advice before making commitments.</div></footer>
-<script src="./assets/property-income-planner.js" defer></script></body></html>
+<script src="./assets/property-income-planner.js" defer></script><script>(()=>{const query=window.matchMedia('(max-width:760px)');const apply=mobile=>document.querySelectorAll('.app-mobile-menu').forEach(menu=>{menu.open=!mobile});apply(query.matches);query.addEventListener?.('change',event=>apply(event.matches));})();</script>
+</body></html>
