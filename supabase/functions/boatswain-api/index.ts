@@ -354,7 +354,7 @@ Deno.serve(async (req: Request) => {
     if(req.method==="POST"&&path==="/api/me/farm/care-plans"){
       const body=await readJson(req),quantity=Number(body?.plannedQuantity);
       if(!body||!validId(body.assetId)||typeof body.title!=="string"||body.title.trim().length<3||
-        body.title.length>160||typeof body.startDate!=="string"||!/^\\d{4}-\\d{2}-\\d{2}$/.test(body.startDate)||
+        body.title.length>160||!validDateOnly(body.startDate)||
         !Number.isFinite(quantity)||quantity<=0||quantity>1000000||
         !Array.isArray(body.costItems)||body.costItems.length<1||body.costItems.length>50)
         return fail("Provide an owned livestock asset, title, start date, quantity and 1–50 monthly care cost lines",400,origin);
