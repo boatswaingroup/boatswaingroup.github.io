@@ -165,6 +165,20 @@ try:
     assert driver.find_element(By.CSS_SELECTOR, ".mobile-workspace-panel > summary").is_displayed(), "Mobile workspace panel menu should be visible"
     mobile_designer_width = driver.execute_script("return {width:document.documentElement.scrollWidth,viewport:window.innerWidth}")
     assert mobile_designer_width["width"] <= mobile_designer_width["viewport"] + 1, "Home Designer mobile layout should not overflow horizontally: " + json.dumps(mobile_designer_width)
+    assert not driver.find_element(By.CSS_SELECTOR, ".app-mobile-menu").get_attribute("open"), "Home Designer navigation should collapse into its mobile menu"
+
+    # Every supporting module should keep its navigation hidden until the
+    # visitor opens the menu, rather than covering the mobile workspace.
+    for page in ["farm-world.html", "academy.html", "workforce.html", "construction-studio.html", "property-income.html", "farm-operations.html"]:
+        driver.get("http://127.0.0.1:4173/" + page)
+        wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".app-mobile-menu > summary").is_displayed())
+        menu = driver.find_element(By.CSS_SELECTOR, ".app-mobile-menu")
+        assert not menu.get_attribute("open"), page + " navigation should start collapsed on mobile"
+        menu.find_element(By.TAG_NAME, "summary").click()
+        assert menu.find_element(By.CSS_SELECTOR, ".app-mobile-menu-panel a").is_displayed(), page + " navigation should open from its menu trigger"
+        menu.find_element(By.TAG_NAME, "summary").click()
+    driver.get("http://127.0.0.1:4173/home-designer.html")
+    wait.until(lambda d: d.execute_script("return !!window.BoatswainArchitecture && !!document.querySelector('#plan')"))
 
     results = driver.execute_async_script("""
       const done = arguments[0];
