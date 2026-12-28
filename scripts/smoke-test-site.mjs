@@ -92,6 +92,8 @@ try {
     throw new Error('Every Blender-authored animal must appear exactly once in the farm interaction selector: ' + JSON.stringify(animalWorldState));
   }
   if (!animalWorldState.groups.length) throw new Error('Farm interaction selector must group authored animals by species');
+  await gamePage.locator('.game-world-settings > summary').click();
+  await gamePage.locator('#estateAnimalPicker').waitFor({ state: 'visible' });
   await gamePage.locator('#estateAnimalPicker').selectOption({ index: 1 });
   await gamePage.locator('#estateFeedAnimal').click();
   await gamePage.waitForFunction(() => {
