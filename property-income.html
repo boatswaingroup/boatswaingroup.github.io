@@ -10,8 +10,23 @@ main{padding:28px 0 70px}.notice{background:#fff8e8;border:1px solid #ead8ad;bor
 button{border:0;border-radius:8px;background:var(--green);color:white;padding:10px 14px;font:inherit;font-weight:750;cursor:pointer}.secondary{background:#e9eee9;color:var(--green);border:1px solid var(--line)}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.status{font-size:12px;color:var(--muted);margin-top:12px}.footer{background:var(--deep);color:#cbd9ce;padding:22px 0;font-size:12px}
 @media(max-width:800px){.grid{grid-template-columns:1fr}.form{grid-template-columns:1fr}.metrics{grid-template-columns:1fr}.nav a{margin-left:6px}}
 @media print{header,.hero,.actions,.footer{display:none!important}body{background:white}.wrap{width:100%}.grid{grid-template-columns:1fr}.panel{box-shadow:none}}
+
+/* Shared compact navigation for mobile app modules. */
+.app-mobile-menu{position:relative;z-index:25;flex:0 0 auto}
+.app-mobile-menu>summary{display:none;list-style:none;cursor:pointer;user-select:none;border:1px solid #ffffff55;border-radius:10px;padding:9px 13px;background:#102a24;color:#fff;font-size:12px;font-weight:850;white-space:nowrap}
+.app-mobile-menu>summary::-webkit-details-marker{display:none}
+.app-mobile-menu-panel{display:flex;align-items:center;gap:16px}
+.app-mobile-menu-panel a{margin:0!important}
+@media(max-width:760px){
+ header .nav,.head{position:relative}
+ .app-mobile-menu>summary{display:block}
+ .app-mobile-menu-panel{display:none;position:absolute;top:calc(100% + 8px);right:0;min-width:min(280px,calc(100vw - 28px));max-height:68dvh;overflow:auto;overscroll-behavior:contain;padding:10px;border:1px solid #ffffff35;border-radius:13px;background:#102a24fa;color:#fff;box-shadow:0 16px 38px #0005;flex-direction:column;align-items:stretch;gap:5px}
+ .app-mobile-menu[open] .app-mobile-menu-panel{display:flex}
+ .app-mobile-menu-panel a{display:block;padding:10px 11px;border-radius:8px;color:#fff!important;font-size:13px}
+ .app-mobile-menu-panel a.btn{justify-content:center;background:#d5a84b;color:#142b24!important}
+}
 </style></head>
-<body><header><div class="wrap nav"><div class="brand">BOATSWAIN<small>GROUP · PROPERTY INCOME</small></div><nav><a href="./index.html">Home</a><a href="./construction-studio.html">Construction Studio</a><a href="./academy.html">Academy</a></nav></div></header>
+<body><header><div class="wrap nav"><div class="brand">BOATSWAIN<small>GROUP · PROPERTY INCOME</small></div><details class="app-mobile-menu"><summary>☰ Menu</summary><div class="app-mobile-menu-panel"><a href="./index.html">Home</a><a href="./construction-studio.html">Construction Studio</a><a href="./academy.html">Academy</a></div></details></div></header>
 <section class="hero"><div class="wrap"><div class="eyebrow">Property activity · Retirement planning</div><h1>Property Income & Retirement Planner</h1><p>Explore short-stay rental cash-flow scenarios and long-term savings assumptions with your own figures. Save scenarios privately on this device and compare assumptions before making commitments.</p></div></section>
 <main class="wrap">
 <div class="notice"><strong>Planning only — not a promise of returns.</strong> Rental occupancy, nightly rates, platform payouts, costs, taxes, financing and investment returns can change. No income is earned before a real guest booking and the relevant platform or operator settles funds. This tool does not book property, hold customer money, guarantee pre-arrival payouts or recommend an investment.</div>
