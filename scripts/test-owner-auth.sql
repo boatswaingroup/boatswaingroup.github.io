@@ -65,10 +65,36 @@ DECLARE
   bootstrap_status text;
   second_admin_id text := 'qa-second-admin-' || gen_random_uuid()::text;
 BEGIN
-  UPDATE public."OwnerBootstrap"
-    SET "status"='INVITED',"invitedAt"=now(),"failureReason"=NULL,"updatedAt"=now()
-    WHERE "email"='boatswainnigltd@gmail.com' AND "status"='FAILED';
-  IF NOT FOUND THEN RAISE EXCEPTION 'Owner bootstrap test could not prepare the one-time invitation row'; END IF;
+  PERFORM private.claim_boatswain_owner_invitation('boatswainnigltd@gmail.com');
+  IF (SELECT "status" FROM public."OwnerBootstrap" WHERE "email"='boatswainnigltd@gmail.com')<>'INVITING' THEN
+    RAISE EXCEPTION 'Owner invitation claim did not enter INVITING state';
+  END IF;
+  PERFORM private.fail_boatswain_owner_invitation('boatswainnigltd@gmail.com','QA simulated email delivery failure');
+  IF (SELECT "status" FROM public."OwnerBootstrap" WHERE "email"='boatswainnigltd@gmail.com')<>'FAILED' THEN
+    RAISE EXCEPTION 'Failed invitation delivery did not release the one-time claim';
+  END IF;
+  PERFORM private.claim_boatswain_owner_invitation('boatswainnigltd@gmail.com');
+  PERFORM private.complete_boatswain_owner_invitation('boatswainnigltd@gmail.com',owner_auth_id);
+  IF (SELECT "status" FROM public."OwnerBootstrap" WHERE "email"='boatswainnigltd@gmail.com')<>'INVITED' THEN
+    RAISE EXCEPTION 'Successful invitation was not durably marked INVITED';
+  END IF;
+  BEGIN
+    PERFORM private.claim_boatswain_owner_invitation('boatswainnigltd@gmail.com');
+    RAISE EXCEPTION 'A duplicate owner invitation claim unexpectedly succeeded';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE 'The owner invitation has already been claimed or processed%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    PERFORM private.claim_boatswain_owner_invitation('attacker@example.invalid');
+    RAISE EXCEPTION 'An unapproved email unexpectedly claimed owner bootstrap';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE 'Owner invitation is restricted to the designated Boatswain owner email%' THEN RAISE; END IF;
+  END;
+  IF has_function_privilege('anon','private.claim_boatswain_owner_invitation(text)','EXECUTE')
+     OR has_function_privilege('authenticated','private.claim_boatswain_owner_invitation(text)','EXECUTE')
+     OR NOT has_function_privilege('service_role','private.claim_boatswain_owner_invitation(text)','EXECUTE') THEN
+    RAISE EXCEPTION 'Owner invitation state transitions must only be callable by service_role';
+  END IF;
 
   INSERT INTO auth.users(id,email,raw_user_meta_data,created_at,updated_at)
   VALUES(owner_auth_id,'boatswainnigltd@gmail.com','{"full_name":"QA Boatswain Owner"}'::jsonb,now(),now());
