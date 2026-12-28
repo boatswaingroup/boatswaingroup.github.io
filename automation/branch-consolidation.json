@@ -19,5 +19,5 @@
     "require_ci_before_pull_request_merge": true,
     "skip_conflicts": true
   },
-  "audit_revision": 2
+  "audit_revision": 3
 }
