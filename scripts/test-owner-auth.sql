@@ -48,6 +48,7 @@ CREATE TABLE auth.users (
 \i supabase/migrations/20261206124000_boatswain_first_owner_bootstrap.sql
 \i supabase/migrations/20261207102000_correct_boatswain_owner_email.sql
 \i supabase/migrations/20261206122640_boatswain_protect_owner_admin_role.sql
+\i supabase/migrations/20261228100000_boatswain_atomic_owner_invitation.sql
 
 BEGIN;
 DO $auth_bootstrap_test$
