@@ -67,7 +67,7 @@ BEGIN
   END IF;
   UPDATE public."OwnerBootstrap"
     SET "status"='FAILED',"failureReason"=left(COALESCE(NULLIF(trim(p_reason),''),'Invitation delivery failed'),500),"updatedAt"=now()
-    WHERE "email"='boatswainnigltd@gmail.com' AND "status"='INVITING';
+    WHERE "email"='boatswainnigltd@gmail.com' AND "status"='INVITING'
   RETURNING "email" INTO v_updated_email;
   IF v_updated_email IS NULL THEN
     RAISE EXCEPTION 'Owner invitation state could not be marked failed; manual reconciliation is required';
