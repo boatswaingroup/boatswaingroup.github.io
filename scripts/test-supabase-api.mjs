@@ -30,6 +30,9 @@ assert.match(farmMigration,/FarmInventoryMovement_nonnegative/,'Farm inventory m
 assert.match(farmWorldMigration,/FarmWorldInteraction_immutable/,'3D farm interaction history must be append-only');
 assert.match(edgeApi,/validDesignLocation/,'Cloud design API must validate estate and plot ownership context');
 assert.match(edgeApi,/FarmWorldInteraction/,'3D farm interactions must be persisted through the authenticated API');
+assert.match(edgeApi,/function validDateOnly\\(value: unknown\\)/,'Care plan dates must use a dedicated date-only validator');
+assert.match(edgeApi,/!validDateOnly\\(body.startDate\\)/,'Care plan creation must reject malformed and impossible calendar dates');
+assert.ok(!edgeApi.includes('!/^\\\\\\\\d{4}-\\\\\\\\d{2}-\\\\\\\\d{2}$/.test(body.startDate)'), 'Care plan date validation must not double-escape digit classes');
 const readMeta=name=>html.match(new RegExp('<meta name="'+name+'" content="([^"]+)"'))?.[1];
 const supabaseUrl=readMeta('supabase-url');
 const publishableKey=readMeta('supabase-publishable-key');
