@@ -70,10 +70,14 @@ options.add_argument("--use-gl=angle")
 options.add_argument("--use-angle=swiftshader")
 options.add_argument("--enable-unsafe-swiftshader")
 options.add_argument("--window-size=1440,1100")
+# The suite asserts readiness explicitly; do not wait for remote imagery/fonts
+# to finish downloading before moving between local app modules.
+options.page_load_strategy = "eager"
 driver = None
 
 try:
     driver = webdriver.Chrome(options=options)
+    driver.set_page_load_timeout(25)
     browser_errors = []
     driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": """
       window.addEventListener('error', e => {
