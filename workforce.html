@@ -51,4 +51,5 @@ input,select,textarea{width:100%;padding:10px 11px;border:1px solid #ccd8cd;bord
 <section id="workerAuditPanel" class="panel hidden" style="margin-top:16px"><div class="toolbar"><div><div class="eyebrow">Immutable activity history</div><h2 id="workerAuditTitle">Worker audit trail</h2></div><button id="closeWorkerAudit" class="secondary" type="button">Close</button></div><div id="workerAuditEvents"></div></section>
 </section></div></main>
 <footer class="footer"><div class="wrap">Staff records and work-hour approvals are operational records, not payroll payments. Approved hours must be reconciled with the authorised payroll process. Notifications are sent only with recorded consent and an approved delivery provider.</div></footer>
-<script src="./assets/workforce-portal.js" defer></script></body></html>
+<script src="./assets/workforce-portal.js" defer></script><script>(()=>{const query=window.matchMedia('(max-width:760px)');const apply=mobile=>document.querySelectorAll('.app-mobile-menu').forEach(menu=>{menu.open=!mobile});apply(query.matches);query.addEventListener?.('change',event=>apply(event.matches));})();</script>
+</body></html>
