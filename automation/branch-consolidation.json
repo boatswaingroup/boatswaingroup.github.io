@@ -1,0 +1,22 @@
+{
+  "repository": "boatswaingroup/boatswaingroup.github.io",
+  "base_branch": "main",
+  "remote": "origin",
+  "mode": "audit",
+  "dry_run": true,
+  "require_clean_merge_tree": true,
+  "exclude_branch_patterns": [
+    "^main$",
+    "^gh-pages$",
+    "^dependabot/",
+    "^automation/"
+  ],
+  "report_path": "branch-consolidation-report.json",
+  "safety": {
+    "never_force_push": true,
+    "never_push_directly_to_main": true,
+    "never_auto_merge_divergent_branches": true,
+    "require_ci_before_pull_request_merge": true,
+    "skip_conflicts": true
+  }
+}
