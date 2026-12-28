@@ -127,5 +127,6 @@ footer{background:#102a24;color:#dbe5de;padding:34px 0;font-size:12px}footer .wr
 <script>
 document.getElementById('year').textContent=new Date().getFullYear();
 </script>
+<script>(()=>{const query=window.matchMedia('(max-width:760px)');const apply=mobile=>document.querySelectorAll('.app-mobile-menu').forEach(menu=>{menu.open=!mobile});apply(query.matches);query.addEventListener?.('change',event=>apply(event.matches));})();</script>
 </body>
 </html>
