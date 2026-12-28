@@ -109,8 +109,17 @@ try:
     wait.until(lambda d: d.execute_script("return document.body.classList.contains('game-ready')"))
     wait.until(lambda d: d.find_element(By.ID, "estate3dCanvas").is_displayed() and d.find_element(By.CSS_SELECTOR, "#estate3dCanvas canvas").is_displayed())
     assert driver.find_element(By.ID, "estate3dCanvas").is_displayed(), "Game World must reveal the 3D scene in landscape"
-    assert driver.find_element(By.CSS_SELECTOR, ".game-world-toolbar a[href='./home-designer.html']").is_displayed(), "Game HUD should link into home building"
-    assert driver.find_element(By.ID, "estateAnimalPicker").is_displayed(), "Farm animal interactions must remain available in game mode"
+    world_menu = driver.find_element(By.CSS_SELECTOR, ".game-world-menu")
+    assert world_menu.find_element(By.TAG_NAME, "summary").is_displayed(), "Game World destinations should be grouped behind one menu"
+    driver.execute_script("arguments[0].open = true", world_menu)
+    explore_menu = world_menu.find_element(By.CSS_SELECTOR, ".world-menu-group")
+    driver.execute_script("arguments[0].open = true", explore_menu)
+    assert driver.find_element(By.CSS_SELECTOR, ".game-world-toolbar a[href='./home-designer.html']").is_displayed(), "Game HUD menu should link into home building"
+    assert driver.find_element(By.CSS_SELECTOR, ".game-world-toolbar a[href='./']").is_displayed(), "Game menu must provide a clear exit"
+    settings_menu = driver.find_element(By.CSS_SELECTOR, ".game-world-settings")
+    assert settings_menu.find_element(By.TAG_NAME, "summary").is_displayed(), "Estate settings and farm actions should be grouped into a submenu"
+    driver.execute_script("arguments[0].open = true", settings_menu)
+    assert driver.find_element(By.ID, "estateAnimalPicker").is_displayed(), "Farm animal interactions must remain available inside settings"
     walk_toggle = driver.find_element(By.ID, "estateWalkToggle")
     assert walk_toggle.is_displayed() and walk_toggle.is_enabled(), "Walking controls must remain inside the game viewport"
     driver.execute_script("document.getElementById('estateWalkToggle')?.click()")
@@ -400,6 +409,11 @@ try:
     wait = WebDriverWait(driver, 30)
     wait.until(lambda d: d.execute_script("return document.body.classList.contains('game-ready')"))
     wait.until(lambda d: d.execute_script("return !!document.querySelector('#estate3dCanvas canvas')"))
+    mobile_menu = driver.find_element(By.CSS_SELECTOR, ".game-world-menu")
+    assert mobile_menu.is_displayed(), "Landscape mobile Game World should show a compact world-menu trigger"
+    mobile_menu_summary = mobile_menu.find_element(By.TAG_NAME, "summary")
+    assert mobile_menu_summary.is_displayed(), "World menu trigger must remain visible in landscape"
+    assert not driver.find_element(By.CSS_SELECTOR, ".game-world-toolbar").is_displayed(), "World destinations must stay tucked away until the menu is opened"
     mobile_geometry = driver.execute_script("""
       const view = document.querySelector('.estate-experience .experience-view');
       const pad = document.querySelector('.estate-scene-hud .visitor-pad');
