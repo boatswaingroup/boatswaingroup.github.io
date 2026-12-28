@@ -114,39 +114,37 @@ Deno.serve(async (req: Request) => {
       const ownerEmail = "boatswainnigltd@gmail.com";
       if (typeof body?.email !== "string" || body.email.trim().toLowerCase() !== ownerEmail)
         return fail("This one-time invitation is restricted to the designated Boatswain owner email.", 403, origin);
-      const { count, error: adminCheckError } = await db.from("Customer")
-        .select("id", { count: "exact", head: true }).eq("role", "ADMIN");
-      if (adminCheckError) throw adminCheckError;
-      if ((count ?? 0) > 0) return fail("An administrator already exists. Owner bootstrap is locked for manual review.", 409, origin);
-      const { data: existing, error: lookupError } = await db.from("OwnerBootstrap")
-        .select("status").eq("email", ownerEmail).maybeSingle();
-      if (lookupError) throw lookupError;
-      if (existing && !["FAILED"].includes(existing.status))
-        return fail("The owner invitation has already been issued or processed.", 409, origin);
-      if (existing) {
-        const { error } = await db.from("OwnerBootstrap").update({
-          status: "INVITING", invitedAt: new Date().toISOString(), failureReason: null, updatedAt: new Date().toISOString()
-        }).eq("email", ownerEmail).eq("status", "FAILED");
-        if (error) throw error;
-      } else {
-        const { error } = await db.from("OwnerBootstrap").insert({
-          email: ownerEmail, status: "INVITING", invitedAt: new Date().toISOString()
-        });
-        if (error) throw error;
+      const { error: claimError } = await db.rpc("claim_boatswain_owner_invitation", { p_email: ownerEmail });
+      if (claimError) {
+        const detail = String(claimError.message ?? "");
+        const conflict = detail.includes("already exists") || detail.includes("already been claimed");
+        return fail(conflict
+          ? "The owner invitation is already issued or an administrator already exists; manual review is required."
+          : "Owner invitation could not be claimed. Check the owner bootstrap migration and service-role permissions.",
+          conflict ? 409 : 503, origin);
       }
+
       const { data: invitation, error: inviteError } = await db.auth.admin.inviteUserByEmail(ownerEmail, {
         data: { full_name: "Boatswain Owner" },
         redirectTo: "https://boatswaingroup.github.io/"
       });
-      if (inviteError) {
-        await db.from("OwnerBootstrap").update({
-          status: "FAILED", failureReason: inviteError.message.slice(0, 500), updatedAt: new Date().toISOString()
-        }).eq("email", ownerEmail);
+      if (inviteError || !invitation?.user?.id) {
+        const reason = inviteError?.message ?? "Supabase returned no Auth user for the invitation";
+        const { error: releaseError } = await db.rpc("fail_boatswain_owner_invitation", {
+          p_email: ownerEmail, p_reason: reason.slice(0, 500)
+        });
+        if (releaseError) {
+          return fail("Invitation delivery failed and the one-time claim could not be released. Manual reconciliation is required; do not retry.", 503, origin);
+        }
         return fail("Supabase could not send the owner invitation. Check Auth email delivery and redirect settings before retrying.", 503, origin);
       }
-      await db.from("OwnerBootstrap").update({
-        status: "INVITED", authUserId: invitation.user.id, updatedAt: new Date().toISOString()
-      }).eq("email", ownerEmail).eq("status", "INVITING");
+
+      const { error: completeError } = await db.rpc("complete_boatswain_owner_invitation", {
+        p_email: ownerEmail, p_auth_user_id: invitation.user.id
+      });
+      if (completeError) {
+        return fail("Supabase accepted the invitation, but its status could not be confirmed. Do not retry; manual reconciliation is required.", 503, origin);
+      }
       return response({ invited: true, email: ownerEmail, message: "Owner invitation sent. ADMIN access is granted only after this email is verified." }, 202, origin);
     }
     if (req.method === "POST" && path === "/api/developer/invite") {
