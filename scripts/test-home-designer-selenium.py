@@ -439,19 +439,29 @@ try:
     driver.get("http://127.0.0.1:4173/?mode=game#estate-experience")
     wait = WebDriverWait(driver, 30)
     wait.until(lambda d: d.execute_script("return document.body.classList.contains('game-ready')"))
-    wait.until(lambda d: d.execute_script("return !!document.querySelector('#estate3dCanvas canvas')"))
+    wait.until(lambda d: d.execute_script("return !!document.querySelector('#estate3dCanvas canvas') && !!window.__boatswainEstateAvatar"))
     mobile_menu = driver.find_element(By.CSS_SELECTOR, ".game-world-menu")
     assert mobile_menu.is_displayed(), "Landscape mobile Game World should show a compact world-menu trigger"
     mobile_menu_summary = mobile_menu.find_element(By.TAG_NAME, "summary")
     assert mobile_menu_summary.is_displayed(), "World menu trigger must remain visible in landscape"
     assert not driver.find_element(By.CSS_SELECTOR, ".game-world-toolbar").is_displayed(), "World destinations must stay tucked away until the menu is opened"
+    mobile_walk_toggle = driver.find_element(By.ID, "estateWalkToggle")
+    mobile_walk_toggle.click()
+    mobile_pad = driver.find_element(By.CSS_SELECTOR, ".estate-scene-hud .visitor-pad")
+    wait.until(lambda d: mobile_pad.is_displayed())
+    mobile_start = driver.execute_script("return [window.__boatswainEstateAvatar.position.x, window.__boatswainEstateAvatar.position.z]")
+    mobile_move = driver.find_element(By.CSS_SELECTOR, '.estate-scene-hud .visitor-pad [data-avatar-move="w"]')
+    driver.execute_async_script("""
+      const done=arguments[0],button=document.querySelector('.estate-scene-hud .visitor-pad [data-avatar-move="w"]');
+      button.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerId:9,pointerType:'touch'}));
+      setTimeout(()=>{button.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,cancelable:true,pointerId:9,pointerType:'touch'}));done();},320);
+    """)
+    mobile_end = driver.execute_script("return [window.__boatswainEstateAvatar.position.x, window.__boatswainEstateAvatar.position.z]")
+    assert mobile_end != mobile_start, "Landscape mobile humanoid controller should move the visitor avatar"
     mobile_geometry = driver.execute_script("""
       const view = document.querySelector('.estate-experience .experience-view');
       const pad = document.querySelector('.estate-scene-hud .visitor-pad');
       if (!view || !pad) return {error: 'Missing estate viewport or visitor pad'};
-      // The desktop test above verifies the real walk-toggle and movement
-      // handlers. Expose the pad only to measure its mobile HUD placement.
-      pad.style.display = 'block';
       const v = view.getBoundingClientRect();
       const p = pad.getBoundingClientRect();
       const viewport = window.innerWidth;
