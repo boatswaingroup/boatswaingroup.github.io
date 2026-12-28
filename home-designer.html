@@ -436,6 +436,6 @@ canvas.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;lastY=e.clie
 }
 </script>
 <script>
-(()=>{const query=window.matchMedia('(max-width:700px)');let last=null;const apply=mobile=>{if(last===mobile)return;document.querySelectorAll('.mobile-workspace-panel,.designer-canvas-menu').forEach(panel=>{panel.open=!mobile});last=mobile};apply(query.matches);query.addEventListener?.('change',event=>apply(event.matches));})();
+(()=>{const query=window.matchMedia('(max-width:700px)');let last=null;const apply=mobile=>{if(last===mobile)return;document.querySelectorAll('.mobile-workspace-panel,.designer-canvas-menu,.app-mobile-menu').forEach(panel=>{panel.open=!mobile});last=mobile};apply(query.matches);query.addEventListener?.('change',event=>apply(event.matches));})();
 </script>
 </body></html>
