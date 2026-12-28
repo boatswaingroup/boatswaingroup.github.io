@@ -51,8 +51,7 @@ try {
   const browserErrors = [];
   page.on('pageerror', error => browserErrors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()); });
-  try {
-    if (await page.locator('#estate-experience').isVisible()) throw new Error('3D estate experience must remain hidden on the business landing page');
+  if (await page.locator('#estate-experience').isVisible()) throw new Error('3D estate experience must remain hidden on the business landing page');
   if (await page.locator('#estate3dCanvas canvas').count()) throw new Error('Landing page must not initialize a WebGL canvas before game entry');
   if (!(await page.locator('#enterGameWorld').isVisible())) throw new Error('Subtle Enter the game world link is missing');
   const gamePage = await browser.newPage();
@@ -76,6 +75,52 @@ try {
   if (!estateRenderState.canvas && !estateRenderState.text.includes('The 3D experience could not start')) {
     throw new Error('Game World 3D module remained on its loading placeholder instead of rendering or showing a WebGL fallback');
   }
+  await gamePage.waitForFunction(() => window.__boatswainEstateReady === true && !!window.__boatswainAvatarAppearance, null, { timeout: 10000 });
+  const visitorAppearance = await gamePage.evaluate(() => window.__boatswainAvatarAppearance);
+  if (visitorAppearance.kind !== 'detailed-procedural-full-body' || visitorAppearance.meshCount < 45 ||
+      !visitorAppearance.hair || !visitorAppearance.face ||
+      !['polo','cargo-trousers','belt','boots'].every(item => visitorAppearance.clothing.includes(item))) {
+    throw new Error('Game World visitor must render a detailed full-body character with hair, face, clothing and footwear: ' + JSON.stringify(visitorAppearance));
+  }
+  await gamePage.waitForFunction(() => window.__boatswainAnimalWorld?.source === 'Blender GLB', null, { timeout: 20000 });
+  const animalWorldState = await gamePage.evaluate(() => ({
+    count: window.__boatswainAnimalWorld?.count || 0,
+    selectable: [...document.querySelectorAll('#estateAnimalPicker option')].filter(option => option.value).length,
+    groups: [...document.querySelectorAll('#estateAnimalPicker optgroup')].map(group => group.label)
+  }));
+  if (animalWorldState.count < 1 || animalWorldState.selectable !== animalWorldState.count) {
+    throw new Error('Every Blender-authored animal must appear exactly once in the farm interaction selector: ' + JSON.stringify(animalWorldState));
+  }
+  if (!animalWorldState.groups.length) throw new Error('Farm interaction selector must group authored animals by species');
+  await gamePage.locator('.game-world-settings > summary').click();
+  await gamePage.locator('#estateAnimalPicker').waitFor({ state: 'visible' });
+  await gamePage.locator('#estateAnimalPicker').selectOption({ index: 1 });
+  await gamePage.locator('#estateFeedAnimal').click();
+  await gamePage.waitForFunction(() => {
+    const action = window.__boatswainAnimalWorld?.lastCareAction;
+    return !!action && action.targetMeshes > 0 && action.affectedMeshes === action.targetMeshes;
+  }, null, { timeout: 5000 });
+  const careActionState = await gamePage.evaluate(() => window.__boatswainAnimalWorld.lastCareAction);
+  if (careActionState.action !== 'feed' || careActionState.targetMeshes !== careActionState.affectedMeshes) {
+    throw new Error('Virtual care must animate every Blender mesh belonging to the selected animal: ' + JSON.stringify(careActionState));
+  }
+  const worldAnchorState = await gamePage.evaluate(() => ({
+    count: window.__boatswainWorldAnchors?.length || 0,
+    types: [...new Set((window.__boatswainWorldAnchors || []).map(anchor => anchor.type))],
+    canActivate: typeof window.__boatswainActivateWorldAnchor === 'function'
+  }));
+  if (worldAnchorState.count < 30 || !worldAnchorState.canActivate) {
+    throw new Error('Blender world must expose all facility and plot interaction anchors: ' + JSON.stringify(worldAnchorState));
+  }
+  await gamePage.evaluate(() => {
+    const anchor = window.__boatswainWorldAnchors.find(item => item.id === 'farm-barn');
+    if (!anchor) throw new Error('Farm Barn interaction anchor is missing');
+    window.__boatswainEstateAvatar.position.set(anchor.object.position.x, anchor.object.position.y, anchor.object.position.z);
+  });
+  await gamePage.locator('#boatswainWorldInteractionPrompt').waitFor({ state: 'visible', timeout: 5000 });
+  await gamePage.locator('#estate3dCanvas canvas').evaluate(canvas => canvas.focus());
+  await gamePage.keyboard.press('e');
+  await gamePage.waitForFunction(() => window.__boatswainWorldInteraction?.lastActivated === 'farm-barn', null, { timeout: 5000 });
   await gamePage.close();
   if (!(await page.locator('#estateStage').count())) throw new Error('Estate development timeline control is missing');
   if (!(await page.locator('#estateDesignHome').isDisabled())) throw new Error('Home design handoff must wait until a plot is selected');

@@ -16,8 +16,23 @@ button{background:var(--green);color:#fff;border:0;border-radius:8px;padding:10p
 .toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{font-size:10px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}.hidden{display:none!important}.footer{background:var(--deep);color:#cbd9ce;padding:22px 0;font-size:12px}
 @media(max-width:900px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}}
 @media(max-width:560px){.wrap{width:min(100% - 22px,1200px)}.cards{grid-template-columns:1fr 1fr}.form{grid-template-columns:1fr}.form .full{grid-column:auto}.panel{padding:14px}}
+
+/* Shared compact navigation for mobile app modules. */
+.app-mobile-menu{position:relative;z-index:25;flex:0 0 auto}
+.app-mobile-menu>summary{display:none;list-style:none;cursor:pointer;user-select:none;border:1px solid #ffffff55;border-radius:10px;padding:9px 13px;background:#102a24;color:#fff;font-size:12px;font-weight:850;white-space:nowrap}
+.app-mobile-menu>summary::-webkit-details-marker{display:none}
+.app-mobile-menu-panel{display:flex;align-items:center;gap:16px}
+.app-mobile-menu-panel a{margin:0!important}
+@media(max-width:760px){
+ header .nav,.head{position:relative}
+ .app-mobile-menu>summary{display:block}
+ .app-mobile-menu-panel{display:none;position:absolute;top:calc(100% + 8px);right:0;min-width:min(280px,calc(100vw - 28px));max-height:68dvh;overflow:auto;overscroll-behavior:contain;padding:10px;border:1px solid #ffffff35;border-radius:13px;background:#102a24fa;color:#fff;box-shadow:0 16px 38px #0005;flex-direction:column;align-items:stretch;gap:5px}
+ .app-mobile-menu[open] .app-mobile-menu-panel{display:flex}
+ .app-mobile-menu-panel a{display:block;padding:10px 11px;border-radius:8px;color:#fff!important;font-size:13px}
+ .app-mobile-menu-panel a.btn{justify-content:center;background:#d5a84b;color:#142b24!important}
+}
 </style></head><body>
-<header><div class="wrap nav"><div class="brand">BOATSWAIN<small>GROUP · FARM OPERATIONS</small></div><nav><a href="./index.html">Home</a><a href="./farm-world.html">Farm World</a><a href="./workforce.html">Workforce</a></nav></div></header>
+<header><div class="wrap nav"><div class="brand">BOATSWAIN<small>GROUP · FARM OPERATIONS</small></div><details class="app-mobile-menu"><summary>☰ Menu</summary><div class="app-mobile-menu-panel"><a href="./index.html">Home</a><a href="./farm-world.html">Farm World</a><a href="./workforce.html">Workforce</a></div></details></div></header>
 <section class="hero"><div class="wrap"><div class="eyebrow">Inventory · Livestock market · Care · Settlement</div><h1>Farm operations console</h1><p>Admin-only workspace for receiving supplier stock, recording inventory movements, publishing sourced livestock prices, planning care, and inspecting customer resale requests. Every action is checked again by the server and recorded in the operational or financial ledger.</p></div></section>
 <main class="wrap">
 <div id="apiStatus" class="status" role="status" aria-live="polite">Checking farm operations service…</div>
@@ -53,4 +68,5 @@ button{background:var(--green);color:#fff;border:0;border-radius:8px;padding:10p
 <section class="panel"><div class="toolbar"><div><div class="eyebrow">Care schedules</div><h2>Farm care plans</h2></div><button id="reloadCare" class="secondary" type="button">Reload care plans</button></div><div id="carePlans" class="table-wrap"></div></section>
 </div></main>
 <footer class="footer"><div class="wrap">Financial settlement remains disabled until an approved provider is onboarded and webhook verification is proven. Never use this console to create fictitious stock or prices. Keep supplier documents and physical inspection evidence with each reference.</div></footer>
-<script src="./assets/farm-operations.js" defer></script></body></html>
+<script src="./assets/farm-operations.js" defer></script><script>(()=>{const query=window.matchMedia('(max-width:760px)');const apply=mobile=>document.querySelectorAll('.app-mobile-menu').forEach(menu=>{menu.open=!mobile});apply(query.matches);query.addEventListener?.('change',event=>apply(event.matches));})();</script>
+</body></html>

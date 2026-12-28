@@ -41,6 +41,8 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   const authoredLoader=new GLTFLoader();
   let authoredEnvironment=null;
   let authoredEnvironmentActive=false;
+  let nearbyWorldAnchor=null;
+  let worldInteractionPrompt=null;
   authoredLoader.load('./assets/3d/boatswain-estate.glb',gltf=>{
     authoredEnvironment=gltf.scene;
     authoredEnvironment.name='Boatswain Blender-authored estate master';
@@ -83,6 +85,48 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
       if(data.boatswain_interaction_id)anchors.push({id:data.boatswain_interaction_id,type:data.boatswain_interaction_type,object});
     });
     window.__boatswainWorldAnchors=anchors;
+    const interactionNames={'home-design':'Home Designer','farm-zone':'Farm Barn','livestock-care':'Livestock Pens','crop-management':'Crop Fields','academy':'Farm Academy','property-management':'Property Desk','plot-selection':'Estate plot'};
+    worldInteractionPrompt=document.createElement('div');
+    worldInteractionPrompt.id='boatswainWorldInteractionPrompt';
+    worldInteractionPrompt.style.cssText='position:absolute;z-index:30;left:50%;bottom:16px;transform:translateX(-50%);display:none;align-items:center;gap:10px;padding:9px 12px;border:1px solid #e1c36b88;border-radius:10px;background:#102a24ee;color:#fff;font:600 12px/1.3 system-ui;box-shadow:0 8px 28px #06140f66;max-width:calc(100% - 24px);';
+    worldInteractionPrompt.setAttribute('role','status');
+    const promptLabel=document.createElement('span');
+    const promptButton=document.createElement('button');
+    promptButton.type='button';promptButton.textContent='Interact';promptButton.style.cssText='border:0;border-radius:6px;background:#dce8dc;color:#173c2d;font-weight:800;padding:8px 12px;white-space:nowrap;';
+    promptButton.addEventListener('click',()=>{if(nearbyWorldAnchor)activateWorldAnchor(nearbyWorldAnchor);});
+    worldInteractionPrompt.append(promptLabel,promptButton);mount.append(worldInteractionPrompt);
+    function activateWorldAnchor(anchor){
+      if(!anchor)return;
+      const data=anchor.object.userData||{},type=data.boatswain_interaction_type,id=data.boatswain_interaction_id;
+      const position=anchor.object.getWorldPosition(new THREE.Vector3());
+      if(type==='farm-zone'||type==='livestock-care'||type==='crop-management'){
+        avatar.position.set(position.x+1.5,0,position.z+1.5);
+        setStage(3);setCameraPreset('farm');avatarWalking=true;syncWalkControls();
+        if(type==='livestock-care'){
+          const nearest=animalTargets.map(mesh=>({mesh,position:mesh.getWorldPosition(new THREE.Vector3())}))
+            .sort((left,right)=>Math.hypot(left.position.x-position.x,left.position.z-position.z)-Math.hypot(right.position.x-position.x,right.position.z-position.z))[0];
+          if(nearest)selectAnimal(nearest.mesh);
+        }
+        if(detail)detail.textContent=(interactionNames[type]||'Farm area')+' · You are now in this part of the estate. Approach an animal and use the care controls for a virtual interaction.';
+      }else if(type==='plot-selection'){
+        const match=id.match(/^plot-(\d+)-(\d+)$/);
+        const code=match?'MODEL-'+match[1]+'-'+match[2]:'';
+        const plot=plots.find(item=>item.userData.code===code);
+        if(plot){choose(plot);cameraGoal.set(position.x,0,position.z);distanceGoal=18;setStage(2);}
+        if(detail)detail.textContent='Concept plot marker · '+id+' · This is a Blender-authored location marker, not a verified or surveyed live plot allocation.';
+      }else if(type==='home-design'){
+        if(selectedLivePlot)document.querySelector('#estateDesignHome')?.click();
+        else if(detail)detail.textContent='Home Designer · First select a published, available plot from the live estate inventory. Concept plot markers cannot be used to start a property design.';
+      }else if(type==='academy'){
+        window.location.href='./academy.html';
+      }else if(type==='property-management'){
+        if(detail)detail.textContent='Property Desk · Choose a published estate and load its live plot inventory before selecting a property. No payment or allocation is performed in the Game World.';
+      }
+      window.__boatswainWorldInteraction={lastActivated:id,type};
+    }
+    window.__boatswainActivateWorldAnchor=activateWorldAnchor;
+    refreshAnimalPicker();
+    window.__boatswainAnimalWorld={count:getUniqueAnimalTargets().length,source:'Blender GLB',types:[...new Set(getUniqueAnimalTargets().map(mesh=>mesh.userData.animalType).filter(Boolean))]};
   },event=>{
     if(event.total>0)assetStatus.textContent='Loading Blender world '+Math.round(event.loaded/event.total*100)+'%';
   },error=>{
@@ -306,31 +350,138 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   }
 
 
-  // A navigable third-person guide avatar; appearance is selectable and movement works with keyboard or touch controls.
+  // Detailed procedural visitor character. This is a full-body fallback while a licensed MakeHuman/GLB export is unavailable.
   const avatar=new THREE.Group();avatar.name='Boatswain visitor avatar';
-  const skinMat=new THREE.MeshStandardMaterial({color:'#a96f4e',roughness:.86});
-  const shirtMat=new THREE.MeshStandardMaterial({color:'#315c48',roughness:.82});
-  const trouserMat=new THREE.MeshStandardMaterial({color:'#34424a',roughness:.9});
-  const hairMat=new THREE.MeshStandardMaterial({color:'#30251f',roughness:1});
-  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.28,.68,4,8),shirtMat);torso.position.y=1.22;torso.castShadow=true;avatar.add(torso);
-  const head=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),skinMat);head.position.y=1.92;head.castShadow=true;avatar.add(head);
-  const eyeWhite=new THREE.MeshStandardMaterial({color:'#fffaf0',roughness:.55}),eyeDark=new THREE.MeshStandardMaterial({color:'#28231f',roughness:.45});
-  for(const side of [-1,1]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.038,8,6),eyeWhite);eye.position.set(side*.075,.025,.19);head.add(eye);const pupil=new THREE.Mesh(new THREE.SphereGeometry(.018,7,5),eyeDark);pupil.position.set(side*.075,.025,.222);head.add(pupil);}
-  const nose=new THREE.Mesh(new THREE.SphereGeometry(.035,7,5),skinMat);nose.scale.set(.8,1.25,.8);nose.position.set(0,-.045,.205);head.add(nose);
-  const builderHelmet=new THREE.Mesh(new THREE.SphereGeometry(.255,12,7,0,Math.PI*2,0,Math.PI/2),new THREE.MeshStandardMaterial({color:'#e6b63e',roughness:.65}));builderHelmet.position.y=2.08;builderHelmet.visible=false;avatar.add(builderHelmet);
-  const farmerHat=new THREE.Mesh(new THREE.CylinderGeometry(.31,.34,.07,12),new THREE.MeshStandardMaterial({color:'#8a6a42',roughness:1}));farmerHat.position.y=2.12;farmerHat.visible=false;avatar.add(farmerHat);
-  const hair=new THREE.Mesh(new THREE.SphereGeometry(.225,12,8,0,Math.PI*2,0,Math.PI*.55),hairMat);hair.position.y=2.02;avatar.add(hair);
+  const skinMat=new THREE.MeshStandardMaterial({color:'#a96f4e',roughness:.78});
+  const shirtMat=new THREE.MeshStandardMaterial({color:'#315c48',roughness:.88});
+  const trouserMat=new THREE.MeshStandardMaterial({color:'#34424a',roughness:.92});
+  const hairMat=new THREE.MeshStandardMaterial({color:'#211a17',roughness:.96});
+  const bootMat=new THREE.MeshStandardMaterial({color:'#30251f',roughness:.72});
+  const leatherMat=new THREE.MeshStandardMaterial({color:'#67452f',roughness:.68});
+  const trimMat=new THREE.MeshStandardMaterial({color:'#c8b68c',roughness:.75});
+  const darkMat=new THREE.MeshStandardMaterial({color:'#25211f',roughness:.78});
+  const metalMat=new THREE.MeshStandardMaterial({color:'#b9b9a8',metalness:.62,roughness:.34});
+  const eyeWhite=new THREE.MeshStandardMaterial({color:'#fff8ed',roughness:.4});
+  const irisMat=new THREE.MeshStandardMaterial({color:'#4b3023',roughness:.42});
+  const pupilMat=new THREE.MeshStandardMaterial({color:'#171311',roughness:.25});
+  const lipMat=new THREE.MeshStandardMaterial({color:'#75483d',roughness:.7});
+  const makePart=(parent,geometry,material,position,scale,rotation)=>{
+    const mesh=new THREE.Mesh(geometry,material);
+    if(position)mesh.position.set(position[0],position[1],position[2]);
+    if(scale)mesh.scale.set(scale[0],scale[1],scale[2]);
+    if(rotation)mesh.rotation.set(rotation[0],rotation[1],rotation[2]);
+    mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
+  };
+  const addStitch=(parent,points,material=trimMat,radius=.006)=>{
+    const curve=new THREE.CatmullRomCurve3(points.map(point=>new THREE.Vector3(point[0],point[1],point[2])));
+    return makePart(parent,new THREE.TubeGeometry(curve,Math.max(8,points.length*5),radius,5,false),material);
+  };
+  // Neck, chest and waist are separate volumes so the silhouette reads as a person rather than a capsule.
+  makePart(avatar,new THREE.CylinderGeometry(.105,.12,.2,18),skinMat,[0,1.64,0]);
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.285,.48,6,16),shirtMat);
+  torso.position.set(0,1.23,0);torso.scale.set(1.04,1.02,.88);torso.castShadow=true;avatar.add(torso);
+  makePart(avatar,new THREE.CylinderGeometry(.265,.28,.18,20),trouserMat,[0,.83,0]);
+  // Polo collar, front placket, buttons, pocket and visible tailoring.
+  const collarLeft=makePart(avatar,new THREE.BoxGeometry(.14,.035,.16),trimMat,[-.085,1.52,.205],[1,1,1],[0,0,-.34]);
+  const collarRight=makePart(avatar,new THREE.BoxGeometry(.14,.035,.16),trimMat,[.085,1.52,.205],[1,1,1],[0,0,.34]);
+  makePart(avatar,new THREE.BoxGeometry(.045,.27,.018),trimMat,[0,1.34,.252]);
+  for(let i=0;i<3;i++)makePart(avatar,new THREE.SphereGeometry(.012,8,6),metalMat,[0,1.45-i*.075,.267]);
+  makePart(avatar,new THREE.BoxGeometry(.105,.13,.025),shirtMat,[.155,1.29,.232]);
+  addStitch(avatar,[[.105,1.355,.248],[.205,1.355,.248],[.205,1.225,.248],[.105,1.225,.248],[.105,1.355,.248]],trimMat,.004);
+  addStitch(avatar,[[-.22,.99,.19],[0,.97,.245],[.22,.99,.19]],trimMat,.004);
+  // Arms pivot independently for walking; sleeves, forearms, cuffs and individual fingers are modelled.
   const armPivots=[],legPivots=[];
   for(const side of [-1,1]){
-    const arm=new THREE.Group();arm.position.set(side*.34,1.48,0);const armMesh=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.48,3,7),shirtMat);armMesh.position.y=-.28;arm.add(armMesh);avatar.add(arm);armPivots.push(arm);
-    const leg=new THREE.Group();leg.position.set(side*.14,.78,0);const legMesh=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.52,3,7),trouserMat);legMesh.position.y=-.27;leg.add(legMesh);avatar.add(leg);legPivots.push(leg);
+    const arm=new THREE.Group();arm.position.set(side*.33,1.46,0);avatar.add(arm);armPivots.push(arm);
+    makePart(arm,new THREE.CapsuleGeometry(.105,.24,5,12),shirtMat,[0,-.13,0],[1,1,.94],[0,0,side*.08]);
+    makePart(arm,new THREE.CylinderGeometry(.086,.095,.035,14),trimMat,[0,-.29,0]);
+    makePart(arm,new THREE.CapsuleGeometry(.068,.29,5,12),skinMat,[0,-.47,.005],[1,1,.94]);
+    makePart(arm,new THREE.CylinderGeometry(.065,.067,.025,12),leatherMat,[0,-.63,.005]);
+    makePart(arm,new THREE.BoxGeometry(.105,.14,.075),skinMat,[0,-.72,.025]);
+    for(let finger=0;finger<4;finger++){
+      const fx=(finger-1.5)*.026;
+      makePart(arm,new THREE.CapsuleGeometry(.012,.065,3,7),skinMat,[fx,-.815,.035],[1,1,.92],[.12,0,0]);
+      makePart(arm,new THREE.SphereGeometry(.012,7,5),skinMat,[fx,-.858,.035]);
+    }
+    makePart(arm,new THREE.CapsuleGeometry(.014,.055,3,7),skinMat,[side*.068,-.745,.055],[1,1,1],[0,0,-side*.72]);
+    // Trouser legs are separate pivots and have shaped knees, cargo pockets and boot cuffs.
+    const leg=new THREE.Group();leg.position.set(side*.145,.79,0);avatar.add(leg);legPivots.push(leg);
+    makePart(leg,new THREE.CapsuleGeometry(.115,.39,5,12),trouserMat,[0,-.22,0],[1,1,.94]);
+    makePart(leg,new THREE.CapsuleGeometry(.095,.28,5,12),trouserMat,[0,-.51,.005],[1,1,.94]);
+    makePart(leg,new THREE.BoxGeometry(.075,.15,.045),trouserMat,[side*.105,-.27,.075]);
+    makePart(leg,new THREE.BoxGeometry(.075,.15,.045),trouserMat,[side*.105,-.27,.075],[1,1,1],[0,0,side*.06]);
+    addStitch(leg,[[side*.14,-.18,.085],[side*.14,-.34,.085],[side*.14,-.4,.085]],trimMat,.0035);
+    makePart(leg,new THREE.CylinderGeometry(.102,.105,.045,14),leatherMat,[0,-.67,.015]);
+    makePart(leg,new THREE.BoxGeometry(.17,.14,.31),bootMat,[0,-.75,.075]);
+    makePart(leg,new THREE.BoxGeometry(.18,.045,.33),darkMat,[0,-.83,.08]);
+    for(let lace=0;lace<4;lace++){
+      makePart(leg,new THREE.BoxGeometry(.095,.008,.012),trimMat,[0,-.704+lace*.025,.237]);
+    }
+    makePart(leg,new THREE.BoxGeometry(.17,.018,.012),metalMat,[0,-.645,.12]);
   }
-  const shoes=new THREE.Mesh(new THREE.BoxGeometry(.48,.12,.34),new THREE.MeshStandardMaterial({color:'#302d29'}));shoes.position.set(0,.08,.04);avatar.add(shoes);
+  // Work belt, buckle, belt loops and trouser seam details.
+  makePart(avatar,new THREE.CylinderGeometry(.276,.276,.045,24),leatherMat,[0,.91,0]);
+  makePart(avatar,new THREE.BoxGeometry(.085,.07,.018),metalMat,[0,.91,.254]);
+  for(const x of [-.19,-.07,.07,.19])makePart(avatar,new THREE.BoxGeometry(.025,.075,.025),trimMat,[x,.91,.245]);
+  // Full head with jaw, ears, face landmarks and eyes facing the positive Z direction.
+  const head=new THREE.Group();head.position.set(0,1.91,0);avatar.add(head);
+  makePart(head,new THREE.SphereGeometry(.205,24,20),skinMat,[0,0,0],[.88,1.12,.83]);
+  makePart(head,new THREE.SphereGeometry(.13,18,14),skinMat,[0,-.105,.07],[.82,.7,.85]);
+  for(const side of [-1,1]){
+    makePart(head,new THREE.SphereGeometry(.055,14,10),skinMat,[side*.185,.005,0],[.7,1.15,.6]);
+    makePart(head,new THREE.SphereGeometry(.032,12,9),leatherMat,[side*.198,-.005,.018],[.7,1,.55]);
+    makePart(head,new THREE.SphereGeometry(.045,14,10),eyeWhite,[side*.078,.035,.158],[1,.76,.55]);
+    makePart(head,new THREE.SphereGeometry(.023,12,9),irisMat,[side*.078,.035,.184]);
+    makePart(head,new THREE.SphereGeometry(.012,10,8),pupilMat,[side*.078,.035,.201]);
+    makePart(head,new THREE.SphereGeometry(.009,8,6),eyeWhite,[side*.07,.045,.209]);
+    makePart(head,new THREE.CapsuleGeometry(.012,.07,3,7),hairMat,[side*.078,.095,.157],[1,1,.7],[0,0,side*.08]);
+  }
+  makePart(head,new THREE.CapsuleGeometry(.025,.085,4,9),skinMat,[0,-.015,.18],[.78,1,.8]);
+  makePart(head,new THREE.SphereGeometry(.04,12,9),skinMat,[0,-.065,.198],[1,.72,.9]);
+  makePart(head,new THREE.SphereGeometry(.034,12,8),lipMat,[0,-.128,.157],[1,.34,.55]);
+  addStitch(head,[[-.035,-.128,.176],[0,-.135,.184],[.035,-.128,.176]],darkMat,.003);
+  // Hair cap, individual curl clusters, sideburns and longer rear locks.
+  const hairGroup=new THREE.Group();head.add(hairGroup);
+  makePart(hairGroup,new THREE.SphereGeometry(.211,24,18,0,Math.PI*2,0,Math.PI*.62),hairMat,[0,.065,-.008],[1.02,1,.92]);
+  for(let row=0;row<3;row++){
+    const count=row===0?11:15;
+    for(let i=0;i<count;i++){
+      const angle=(i/count)*Math.PI*2+(row%2)*.16;
+      const radius=row===0?.16:.188;
+      const y=row===0?.145:.075-row*.018;
+      const curl=makePart(hairGroup,new THREE.SphereGeometry(.034-(row*.003),10,8),hairMat,[Math.cos(angle)*radius,y,Math.sin(angle)*radius-.005],[1,.92,1]);
+    }
+  }
+  const longHairGroup=new THREE.Group();longHairGroup.visible=false;hairGroup.add(longHairGroup);
+  for(const side of [-1,1]){
+    makePart(longHairGroup,new THREE.CapsuleGeometry(.045,.23,5,9),hairMat,[side*.174,-.075,-.055],[1,1.35,1],[0,0,side*.08]);
+    makePart(hairGroup,new THREE.CapsuleGeometry(.025,.1,4,8),hairMat,[side*.175,-.045,.015]);
+  }
+  const beardGroup=new THREE.Group();head.add(beardGroup);
+  makePart(beardGroup,new THREE.SphereGeometry(.13,16,12),hairMat,[0,-.145,.075],[.88,.45,.7]);
+  beardGroup.visible=true;
+  // Optional role headwear sits above, not instead of, the detailed hairstyle.
+  const builderHelmet=new THREE.Mesh(new THREE.CylinderGeometry(.225,.245,.12,20),new THREE.MeshStandardMaterial({color:'#e6b63e',roughness:.62}));
+  builderHelmet.position.y=2.12;builderHelmet.visible=false;avatar.add(builderHelmet);
+  const farmerHatBrim=makePart(avatar,new THREE.CylinderGeometry(.33,.34,.055,24),new THREE.MeshStandardMaterial({color:'#8a6a42',roughness:1}),[0,2.08,0]);farmerHatBrim.visible=false;
+  const farmerHat=new THREE.Mesh(new THREE.CylinderGeometry(.19,.22,.14,20),new THREE.MeshStandardMaterial({color:'#8a6a42',roughness:1}));
+  farmerHat.position.y=2.14;farmerHat.visible=false;avatar.add(farmerHat);
   avatar.position.set(2,0,18);scene.add(avatar);
+  let visitorMeshCount=0;avatar.traverse(object=>{if(object.isMesh)visitorMeshCount++;});
+  window.__boatswainAvatarAppearance={kind:'detailed-procedural-full-body',hair:true,face:true,clothing:['polo','cargo-trousers','belt','boots'],hands:true,rig:'procedural-limb-pivots',meshCount:visitorMeshCount,hairStyles:['short','long','bald']};
   // Optional MakeHuman character export (FBX -> Blender -> GLB). Keep the
   // avatar root so existing walking, collision and spawn-point code controls it.
   let makeHumanMixer=null;
+  let makeHumanActions={idle:null,walk:null};
+  let makeHumanActiveAction=null;
   const makeHumanClock=new THREE.Clock();
+  function setMakeHumanMotion(moving){
+    const next=moving?makeHumanActions.walk:makeHumanActions.idle;
+    if(!next||next===makeHumanActiveAction)return;
+    next.reset().play();
+    if(makeHumanActiveAction)makeHumanActiveAction.crossFadeTo(next,.22,false);
+    makeHumanActiveAction=next;
+  }
   authoredLoader.load('./assets/3d/characters/runtime/visitor.glb',gltf=>{
     const model=gltf.scene;
     const box=new THREE.Box3().setFromObject(model);
@@ -345,35 +496,92 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     if(gltf.animations.length){
       makeHumanMixer=new THREE.AnimationMixer(model);
       const idle=gltf.animations.find(clip=>/idle|stand/i.test(clip.name))||gltf.animations[0];
-      makeHumanMixer.clipAction(idle).play();
+      const walk=gltf.animations.find(clip=>/walk|run|locomotion/i.test(clip.name));
+      makeHumanActions.idle=makeHumanMixer.clipAction(idle);
+      makeHumanActions.walk=walk?makeHumanMixer.clipAction(walk):makeHumanActions.idle;
+      makeHumanActiveAction=makeHumanActions.idle;
+      makeHumanActions.idle.play();
     }
-    window.__boatswainMakeHumanCharacter={loaded:true,height:1.82,clips:gltf.animations.map(clip=>clip.name)};
+    window.__boatswainMakeHumanCharacter={loaded:true,height:1.82,clips:gltf.animations.map(clip=>clip.name),locomotionAvailable:gltf.animations.some(clip=>/walk|run|locomotion/i.test(clip.name))};
     if(detail)detail.textContent='MakeHuman character loaded and fitted to the game avatar. Walking controls remain active.';
   },undefined,error=>{
     window.__boatswainMakeHumanCharacter={loaded:false,error:String(error)};
     console.info('[Boatswain 3D] No visitor.glb MakeHuman export found; built-in avatar retained.',error);
   });
   const avatarRoles={resident:{shirt:'#315c48',trousers:'#34424a'},builder:{shirt:'#d49a38',trousers:'#4c5154'},farmer:{shirt:'#567d3e',trousers:'#6a4933'}};
-  function setAvatarRole(role){const style=avatarRoles[role]||avatarRoles.resident;shirtMat.color.set(style.shirt);trouserMat.color.set(style.trousers);builderHelmet.visible=role==='builder';farmerHat.visible=role==='farmer';}
+  function setAvatarRole(role){const style=avatarRoles[role]||avatarRoles.resident;shirtMat.color.set(style.shirt);trouserMat.color.set(style.trousers);builderHelmet.visible=role==='builder';farmerHat.visible=role==='farmer';farmerHatBrim.visible=role==='farmer';}
   function setAvatarSkin(tone){const tones={warm:'#a96f4e',deep:'#70432f',light:'#d7a47d',golden:'#bd875e'};skinMat.color.set(tones[tone]||tones.warm);}
   function setAvatarBuild(build){const options={slim:{torsoX:.84,torsoZ:.9,shoulder:.29,stance:.12},average:{torsoX:1,torsoZ:1,shoulder:.34,stance:.14},athletic:{torsoX:1.2,torsoZ:1.12,shoulder:.39,stance:.16}};const style=options[build]||options.average;torso.scale.set(style.torsoX,1,style.torsoZ);armPivots.forEach((arm,index)=>{arm.position.x=(index===0?-1:1)*style.shoulder});legPivots.forEach((leg,index)=>{leg.position.x=(index===0?-1:1)*style.stance});}
-  function setAvatarHair(style){hair.visible=style!=='bald';hair.scale.set(1,style==='long'?1.45:style==='short'?.82:1,1);}
+  function setAvatarHair(style){hairGroup.visible=style!=='bald';longHairGroup.visible=style==='long';beardGroup.visible=style!=='bald';hairGroup.scale.set(1,style==='long'?1.08:style==='short'?.9:style==='afro'?1.22:1,1);}
   let avatarWalking=false;const movementKeys=new Set();let walkHeading=0,walkPitch=0;
   function syncWalkControls(){const shell=document.querySelector('.estate-experience .experience-shell');shell?.classList.toggle('is-walking',avatarWalking);const button=document.querySelector('#estateWalkToggle');if(button){button.textContent=avatarWalking?'Stop walking':'Walk as visitor';button.setAttribute('aria-pressed',String(avatarWalking));}const hint=document.querySelector('#estateSceneHint');if(hint)hint.textContent=avatarWalking?'Hold the on-screen pad or use WASD / arrow keys · Drag to look around':'Drag to orbit · Pinch to zoom · Select a plot to inspect';}
   const animalStatus=document.querySelector('#estateAnimalStatus');
+  const animalPicker=document.querySelector('#estateAnimalPicker');
   let activeAnimal=null;
+  function getUniqueAnimalTargets(){
+    const unique=new Map();
+    animalTargets.forEach(mesh=>{
+      const id=mesh?.userData?.animalId;
+      if(id&&!unique.has(id))unique.set(id,mesh);
+    });
+    return [...unique.values()];
+  }
+  function refreshAnimalPicker(){
+    if(!animalPicker)return;
+    const previous=animalPicker.value;
+    const animals=getUniqueAnimalTargets()
+      .sort((a,b)=>String(a.userData.animalType).localeCompare(String(b.userData.animalType))||String(a.userData.animalName).localeCompare(String(b.userData.animalName),undefined,{numeric:true}));
+    const groups=new Map();
+    animals.forEach(mesh=>{
+      const type=mesh.userData.animalType||'Other';
+      if(!groups.has(type))groups.set(type,[]);
+      groups.get(type).push(mesh);
+    });
+    animalPicker.replaceChildren();
+    const placeholder=document.createElement('option');
+    placeholder.value='';
+    placeholder.textContent=animals.length?'Choose an animal in the world…':'No interactive animals loaded';
+    animalPicker.append(placeholder);
+    groups.forEach((members,type)=>{
+      const group=document.createElement('optgroup');
+      group.label=type+' · '+members.length;
+      members.forEach(mesh=>{
+        const option=document.createElement('option');
+        option.value=mesh.userData.animalId;
+        option.textContent=mesh.userData.animalName||mesh.userData.animalId;
+        group.append(option);
+      });
+      animalPicker.append(group);
+    });
+    animalPicker.disabled=animals.length===0;
+    if(animals.some(mesh=>mesh.userData.animalId===previous))animalPicker.value=previous;
+    const summary=[...groups.entries()].map(([type,members])=>members.length+' '+type.toLowerCase()+(members.length===1?'':'s')).join(' · ');
+    if(animalStatus&&animals.length&&!activeAnimal)animalStatus.textContent=animals.length+' interactive animals loaded · '+summary+'. Select one to inspect or interact.';
+  }
+  function getAnimalMeshes(animalId){
+    return animalTargets.filter(mesh=>mesh?.userData?.animalId===animalId);
+  }
   function selectAnimal(mesh){
     activeAnimal=mesh;
     const info=mesh.userData;
-    if(animalStatus)animalStatus.textContent=info.animalName+' selected · '+info.animalType+' · Choose Feed or Water to perform a local care action.';
+    if(animalPicker&&info.animalId)animalPicker.value=info.animalId;
+    const parts=getAnimalMeshes(info.animalId);
+    if(animalStatus)animalStatus.textContent=info.animalName+' selected · '+info.animalType+' · '+parts.length+' Blender model part(s) linked to this animal. Feed, water, inspect or pet acts on the complete model. Operational livestock records are unchanged.';
   }
   async function careForAnimal(action){
     if(!activeAnimal){if(animalStatus)animalStatus.textContent='Select an animal in the 3D farm first.';return;}
-    const animal=activeAnimal,info=animal.userData;
-    info[action+'Count']=(info[action+'Count']||0)+1;
-    info.careBaseScale=info.careBaseScale||animal.scale.clone();info.carePulseUntil=performance.now()+850;
-    const actionLabels={feed:'Fed',water:'Water provided',inspect:'Inspected',pet:'Petted'};const actionColors={feed:'#567b36',water:'#397d99',inspect:'#b48b39',pet:'#9a6eaa'};animal.material.emissive=new THREE.Color(actionColors[action]||'#567b36');
-    animal.material.emissiveIntensity=.28;
+    const info=activeAnimal.userData;
+    const parts=getAnimalMeshes(info.animalId);
+    const pulseUntil=performance.now()+850;
+    parts.forEach(part=>{
+      const partInfo=part.userData;
+      partInfo[action+'Count']=(partInfo[action+'Count']||0)+1;
+      partInfo.careBaseScale=partInfo.careBaseScale||part.scale.clone();
+      partInfo.carePulseUntil=pulseUntil;
+    });
+    window.__boatswainAnimalWorld=window.__boatswainAnimalWorld||{};
+    window.__boatswainAnimalWorld.lastCareAction={animalId:info.animalId,action,targetMeshes:parts.length,affectedMeshes:parts.filter(part=>part.userData.carePulseUntil===pulseUntil).length};
+    const actionLabels={feed:'Fed',water:'Water provided',inspect:'Inspected',pet:'Petted'};
     const token=window.BoatswainGetAccessToken?.();
     if(!token){
       if(animalStatus)animalStatus.textContent=info.animalName+' · '+(actionLabels[action]||'Interacted')+' in this visit. Sign in to save this interaction to your account; this does not update operational farm records.';
@@ -594,7 +802,8 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     const params=new URLSearchParams({estateId:liveEstate.id||'',estateName:liveEstate.name||'',plotId:plot.id||'',plotCode:plot.code||'',plotSizeSqm:String(plot.sizeSqm||'')});
     window.location.href='./home-designer.html?'+params.toString();
   });
-  document.querySelector('#estateAnimalPicker')?.addEventListener('change',e=>{const target=animalTargets.find(mesh=>mesh.userData.animalId===e.target.value);if(target)selectAnimal(target);});
+  refreshAnimalPicker();
+  document.querySelector('#estateAnimalPicker')?.addEventListener('change',e=>{const target=animalTargets.find(mesh=>mesh.userData.animalId===e.target.value);if(target)selectAnimal(target);else activeAnimal=null;});
   document.querySelector('#estateFeedAnimal')?.addEventListener('click',()=>{void careForAnimal('feed')});
   document.querySelector('#estateWaterAnimal')?.addEventListener('click',()=>{void careForAnimal('water')});
   document.querySelector('#estateInspectAnimal')?.addEventListener('click',()=>{void careForAnimal('inspect')});
@@ -664,6 +873,11 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     }
   });
   window.addEventListener('orientationchange',resize);
+  window.addEventListener('keydown',e=>{
+    if(e.key.toLowerCase()==='e'&&nearbyWorldAnchor&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)){
+      e.preventDefault();window.__boatswainActivateWorldAnchor?.(nearbyWorldAnchor);return;
+    }
+  });
   window.addEventListener('keydown',e=>{if(!mount.contains(document.activeElement))return;const step=distance*.06;if(e.key==='ArrowLeft')cameraGoal.x-=step;if(e.key==='ArrowRight')cameraGoal.x+=step;if(e.key==='ArrowUp')cameraGoal.z-=step;if(e.key==='ArrowDown')cameraGoal.z+=step;if(e.key==='+'||e.key==='=')distanceGoal=Math.max(18,distanceGoal-2);if(e.key==='-')distanceGoal=Math.min(62,distanceGoal+2);});
   const vrHost=document.querySelector('#estateVrButton');
   renderer.xr.addEventListener('sessionstart',()=>{
@@ -688,11 +902,36 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   renderer.setAnimationLoop(()=>{
     windmill.rotation.z-=.012;
     fishSchool.rotation.y+=.0018;
+    if(worldInteractionPrompt&&window.__boatswainWorldAnchors?.length){
+      const avatarPosition=avatar.getWorldPosition(new THREE.Vector3());
+      const candidates=window.__boatswainWorldAnchors.map(anchor=>({anchor,position:anchor.object.getWorldPosition(new THREE.Vector3())}))
+        .map(item=>({...item,distance:Math.hypot(item.position.x-avatarPosition.x,item.position.z-avatarPosition.z)}))
+        .sort((left,right)=>left.distance-right.distance);
+      const nearest=candidates[0];
+      nearbyWorldAnchor=nearest&&nearest.distance<3.4?nearest.anchor:null;
+      if(nearbyWorldAnchor){
+        const data=nearbyWorldAnchor.object.userData||{};
+        const label=({'home-design':'Home Designer','farm-zone':'Farm Barn','livestock-care':'Livestock Pens','crop-management':'Crop Fields','academy':'Farm Academy','property-management':'Property Desk','plot-selection':'Estate plot'})[data.boatswain_interaction_type]||'Estate facility';
+        worldInteractionPrompt.firstChild.textContent='E · Interact with '+label;
+        worldInteractionPrompt.style.display='flex';
+      }else worldInteractionPrompt.style.display='none';
+    }
+    const careNow=performance.now();
+    animalTargets.forEach(mesh=>{
+      const info=mesh.userData;
+      if(!info.carePulseUntil||!info.careBaseScale)return;
+      const remaining=info.carePulseUntil-careNow;
+      if(remaining<=0){mesh.scale.copy(info.careBaseScale);info.carePulseUntil=0;return;}
+      const progress=1-remaining/850;
+      mesh.scale.copy(info.careBaseScale).multiplyScalar(1+Math.sin(progress*Math.PI*4)*.065);
+    });
     const target=new THREE.Vector3(0,0,0);
+    let visitorMoving=false;
     if(!renderer.xr.isPresenting&&!panoramicLook){
-      if(avatarWalking){const delta=Math.min(.05,renderer.info.render.frame?1/60:1/60);moveAvatar(delta);cameraTarget.lerp(new THREE.Vector3(avatar.position.x,avatar.position.y+1.1,avatar.position.z),.16);camera.position.set(avatar.position.x+Math.sin(walkHeading)*4.2,avatar.position.y+2.35,avatar.position.z+Math.cos(walkHeading)*4.2);camera.lookAt(avatar.position.x-Math.sin(walkHeading)*2.2,avatar.position.y+1.48+walkPitch,avatar.position.z-Math.cos(walkHeading)*2.2);}
+      if(avatarWalking){const delta=Math.min(.05,renderer.info.render.frame?1/60:1/60);visitorMoving=moveAvatar(delta);cameraTarget.lerp(new THREE.Vector3(avatar.position.x,avatar.position.y+1.1,avatar.position.z),.16);camera.position.set(avatar.position.x+Math.sin(walkHeading)*4.2,avatar.position.y+2.35,avatar.position.z+Math.cos(walkHeading)*4.2);camera.lookAt(avatar.position.x-Math.sin(walkHeading)*2.2,avatar.position.y+1.48+walkPitch,avatar.position.z-Math.cos(walkHeading)*2.2);}
       else{cameraTarget.lerp(cameraGoal,.085);orbit+=(orbitGoal-orbit)*.085;tilt+=(tiltGoal-tilt)*.085;distance+=(distanceGoal-distance)*.085;camera.position.set(cameraTarget.x+Math.sin(orbit)*Math.cos(tilt)*distance,cameraTarget.y+Math.sin(tilt)*distance,cameraTarget.z+Math.cos(orbit)*Math.cos(tilt)*distance);camera.lookAt(cameraTarget);}
     }
+    if(makeHumanMixer){setMakeHumanMotion(visitorMoving);makeHumanMixer.update(makeHumanClock.getDelta());}
     renderer.render(scene,camera);
   });
   setStage(2);

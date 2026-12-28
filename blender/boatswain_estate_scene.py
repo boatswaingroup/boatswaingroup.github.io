@@ -43,6 +43,40 @@ def assign(obj, mat):
     return obj
 
 
+def add_baked_surface_texture(mat, name, base_rgb, roughness, variation=.07):
+    """Create a small tileable photo-like colour texture embedded in the GLB."""
+    import random
+    size=256
+    image=bpy.data.images.new(name+" | baked PBR colour",width=size,height=size,alpha=True)
+    rng=random.Random(sum(ord(ch) for ch in name))
+    pixels=[]
+    for py in range(size):
+        for px in range(size):
+            u=px/size;v=py/size
+            wave=(math.sin(math.tau*u*9)+math.sin(math.tau*v*7)+math.sin(math.tau*(u+v)*13))/3
+            grain=(rng.random()-.5)*variation
+            shade=max(.62,min(1.35,1+wave*variation*.55+grain))
+            pixels.extend((min(1,base_rgb[0]*shade),min(1,base_rgb[1]*shade),min(1,base_rgb[2]*shade),1.0))
+    image.pixels.foreach_set(pixels)
+    image.update()
+    tex=bpy.data.materials.get(mat.name).node_tree.nodes.new("ShaderNodeTexImage")
+    tex.name=name+" | packed surface map"
+    tex.image=image
+    tex.interpolation="Linear"
+    uv=mat.node_tree.nodes.new("ShaderNodeTexCoord")
+    mat.node_tree.links.new(uv.outputs["UV"],tex.inputs["Vector"])
+    bsdf=mat.node_tree.nodes.get("Principled BSDF")
+    mat.node_tree.links.new(tex.outputs["Color"],bsdf.inputs["Base Color"])
+    # Keep a physically sensible roughness for each surface class.
+    bsdf.inputs["Roughness"].default_value=roughness
+    try:
+        image.pack()
+    except RuntimeError:
+        # Generated images are already stored inside the .blend datablock.
+        pass
+    return image
+
+
 def bevel(obj, amount=0.08, segments=3):
     mod = obj.modifiers.new("Soft manufactured edges", "BEVEL")
     mod.width = amount
@@ -80,20 +114,132 @@ def cone(name, location, radius1, radius2, depth, mat, vertices=8):
 
 
 def create_house(name, x, y, width, depth, wall, roof):
-    cube(name + " | foundation", (x, y, 0.18), (width + .35, depth + .35, .36), concrete, .06)
-    cube(name + " | walls", (x, y, 1.85), (width, depth, 3.0), wall, .06)
-    # Gabled roof made from two pitched roof planes.
-    ridge = 3.95
-    half = depth / 2 + .18
+    # Metric residential shell with a raised plinth, rendered facade and pitched roof.
+    cube(name + " | foundation", (x, y, 0.2), (width + .55, depth + .55, .4), concrete, .07)
+    cube(name + " | damp proof course", (x, y, .43), (width + .12, depth + .12, .09), roof_dark, .018)
+    cube(name + " | walls", (x, y, 1.95), (width, depth, 3.0), wall, .045)
+    # Gabled roof planes and visible ridge cap.
+    ridge = 4.05
+    half = depth / 2 + .22
     for sign in (-1, 1):
         panel = cube(name + " | pitched roof", (x, y + sign * half / 2, ridge - .16),
-                     (width + .5, half * 1.48, .22), roof, .04)
+                     (width + .72, half * 1.48, .24), roof, .035)
         panel.rotation_euler[0] = math.radians(sign * 34)
-    cube(name + " | entrance", (x, y - depth / 2 - .045, 1.2), (.95, .1, 2.05), timber, .035)
+        cube(name + " | roof fascia", (x, y + sign * (depth / 2 + .12), 3.55),
+             (width + .78, .16, .22), timber, .025)
+    cube(name + " | ridge cap", (x, y, 4.12), (width + .78, .18, .16), roof_dark, .04)
+    # Front door with surround, step and transom.
+    cube(name + " | entrance step", (x, y - depth / 2 - .35, .24), (1.45, .62, .22), path_mat, .035)
+    cube(name + " | entrance surround", (x, y - depth / 2 - .075, 1.45), (1.16, .16, 2.2), timber, .025)
+    cube(name + " | entrance door", (x, y - depth / 2 - .17, 1.42), (.92, .075, 2.0), timber, .025)
+    cylinder(name + " | door handle", (x + .34, y - depth / 2 - .23, 1.4), .035, .06, selected_mat, 12)
+    # Proper recessed glazing with frames, mullions and sills.
     for side in (-1, 1):
-        cube(name + " | window", (x + side * width * .28, y - depth / 2 - .055, 2.05),
-             (.8, .09, .72), glass, .025)
+        wx = x + side * width * .28
+        wy = y - depth / 2 - .085
+        cube(name + " | window frame", (wx, wy, 2.15), (1.12, .16, 1.02), timber, .025)
+        cube(name + " | window glazing", (wx, wy - .09, 2.15), (.91, .045, .81), glass, .012)
+        cube(name + " | window mullion vertical", (wx, wy - .12, 2.15), (.045, .035, .82), path_mat)
+        cube(name + " | window mullion horizontal", (wx, wy - .12, 2.15), (.92, .035, .045), path_mat)
+        cube(name + " | window sill", (wx, wy - .14, 1.62), (1.2, .26, .12), concrete, .025)
+        cube(name + " | window lintel", (wx, wy - .10, 2.68), (1.2, .18, .12), concrete, .025)
+    # Gutters and downpipes make the roofline read as a buildable house.
+    for side in (-1, 1):
+        cylinder(name + " | rainwater downpipe", (x + side * (width / 2 + .12), y - depth / 2 - .13, 1.75), .045, 3.15, roof_dark, 12)
 
+
+
+
+def create_plot_parcel(row, col, x, y):
+    """A volumetric, walkable parcel with raised soil, curbs, corner posts and entry path."""
+    # Slightly crown the soil surface so each parcel reads as a real land surface.
+    half_x, half_y = 1.92, 1.86
+    verts = [
+        (x-half_x,y-half_y,.17),(x+half_x,y-half_y,.17),
+        (x+half_x,y+half_y,.17),(x-half_x,y+half_y,.17),
+        (x-half_x,y-half_y,.30),(x+half_x,y-half_y,.30),
+        (x+half_x,y+half_y,.30),(x-half_x,y+half_y,.30),
+        (x,y,.36)
+    ]
+    faces = [(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7),
+             (4,5,8),(5,6,8),(6,7,8),(7,4,8),(0,3,2,1)]
+    mesh=bpy.data.meshes.new("Residential plot %02d-%02d parcel mesh"%(row,col))
+    mesh.from_pydata(verts,[],faces);mesh.materials.append(plot_mat);mesh.update()
+    uv_layer=mesh.uv_layers.new(name="UVMap")
+    for polygon in mesh.polygons:
+        for loop_index in polygon.loop_indices:
+            vertex_index=mesh.loops[loop_index].vertex_index
+            vx,vy,_=verts[vertex_index]
+            uv_layer.data[loop_index].uv=((vx-(x-half_x))/ (2*half_x),(vy-(y-half_y))/(2*half_y))
+    parcel=bpy.data.objects.new("Plot %02d-%02d | raised 3D land parcel"%(row,col),mesh)
+    bpy.context.collection.objects.link(parcel)
+    bevel_mod=parcel.modifiers.new("Parcel softened earth edge","BEVEL");bevel_mod.width=.025;bevel_mod.segments=2
+    # Four substantial corner markers and a low concrete boundary curb.
+    for dx in (-half_x,half_x):
+        for dy in (-half_y,half_y):
+            cube("Plot %02d-%02d | corner boundary post"%(row,col),(x+dx,y+dy,.58),(.13,.13,.82),concrete,.018)
+    for dy in (-half_y,half_y):
+        cube("Plot %02d-%02d | concrete boundary curb"%(row,col),(x,y+dy,.34),(3.86,.09,.22),concrete,.025)
+    for dx in (-half_x,half_x):
+        cube("Plot %02d-%02d | concrete boundary curb"%(row,col),(x+dx,y,.34),(.09,3.72,.22),concrete,.025)
+    # A visible paved pedestrian threshold connects each plot to the estate path.
+    cube("Plot %02d-%02d | entrance apron"%(row,col),(x,y-half_y-.30,.22),(1.35,.62,.12),path_mat,.025)
+    # Low hedging on the rear and side edges, leaving the front access open.
+    for dx in (-1.25,0,1.25):
+        create_shrub(x+dx,y+half_y+.16,.32)
+    for dy in (-.7,.7):
+        create_shrub(x-half_x-.14,y+dy,.30)
+        create_shrub(x+half_x+.14,y+dy,.30)
+
+
+def create_asphalt_road():
+    """Layered tarred carriageway with kerbs, pedestrian sidewalks and road markings."""
+    cube("Road | compacted sub-base",(0,0,-.12),(6.2,55,.24),concrete)
+    cube("Road | dark asphalt wearing course",(0,0,.015),(5.6,54,.12),asphalt_mat,.025)
+    for side in (-1,1):
+        x=side*3.0
+        cube("Road | raised concrete kerb",(x,0,.12),(.22,54,.24),concrete,.035)
+        cube("Road | paved sidewalk",(side*4.0,0,.06),(1.65,54,.12),path_mat,.025)
+        cube("Road | verge",(side*5.05,0,.015),(.48,54,.05),grass,.02)
+        # Tactile/visual edge stripe on each side of the asphalt.
+        cube("Road | edge line",(side*2.55,0,.083),(.075,53,.012),road_line_mat)
+    for z in range(-25,26,5):
+        cube("Road | broken centre line",(0,z,.083),(.10,2.25,.014),road_line_mat)
+    # Raised pedestrian crossing at the main entrance.
+    for x in (-1.8,-1.2,-.6,0,.6,1.2,1.8):
+        cube("Road | entrance zebra crossing",(x,-22.8,.09),(.34,2.1,.018),road_line_mat)
+    # Stormwater drains and grates along the carriageway edges.
+    for z in (-18,-6,6,18):
+        for side in (-1,1):
+            cube("Road | storm drain",(side*2.78,z,.10),(.22,.62,.035),roof_dark,.015)
+            for n in range(4):
+                cube("Road | drain grate",(side*2.78-.08+n*.052,z,.125),(.018,.52,.012),concrete)
+
+
+def create_crop_field():
+    """Raised cultivation beds, furrows, irrigation laterals and visibly varied crop canopies."""
+    soil_mat=material("Farm | rich cultivated loam",(.22,.13,.065),.98)
+    leaf_a=material("Farm | young crop leaves",(.12,.31,.075),.91)
+    leaf_b=material("Farm | mature crop leaves",(.22,.43,.10),.9)
+    for row in range(7):
+        y=-1+row*1.25
+        cube("Crop field | raised loam bed",(-27.3,y,.20),(9.4,.78,.30),soil_mat,.12)
+        cube("Crop field | irrigation furrow",(-27.3,y+.52,.105),(9.4,.20,.08),water,.025)
+        for col in range(12):
+            x=-31.7+col*.8
+            stem=cylinder("Crop | stem",(x,y,.63),.035,.78,leaf_a,7)
+            for side in (-1,1):
+                leaf=None
+                bpy.ops.mesh.primitive_uv_sphere_add(segments=8,ring_count=5,radius=1,location=(x+side*.16,y,.62+((col+row)%3)*.035))
+                leaf=bpy.context.object;leaf.name="Crop | broad leaf";leaf.scale=(.24,.09,.055)
+                leaf.rotation_euler[1]=side*.35;assign(leaf,leaf_a if (row+col)%2 else leaf_b)
+        # End-of-row field access track.
+    cube("Farm | machinery headland",(-27.3,-2.0,.09),(10.8,.75,.16),road_mat,.04)
+    cube("Farm | machinery headland",(-27.3,7.5,.09),(10.8,.75,.16),road_mat,.04)
+
+
+def sphere_obj():
+    return None
 
 def create_tree(x, y, scale=1.0):
     cylinder("Tree trunk", (x, y, .8 * scale), .17 * scale, 1.6 * scale, bark, 10)
@@ -106,6 +252,106 @@ def create_tree(x, y, scale=1.0):
         assign(crown, foliage)
 
 
+
+def create_site_terrain():
+    """A gently contoured, subdivided tropical site surface with a natural edge."""
+    verts, faces = [], []
+    nx, ny = 48, 38
+    for j in range(ny + 1):
+        y = -29 + 58 * j / ny
+        for i in range(nx + 1):
+            x = -38 + 76 * i / nx
+            # Low-amplitude, broad undulations; circulation and building pads remain level.
+            z = .035 * math.sin(x * .19) * math.cos(y * .16) + .022 * math.sin((x + y) * .31)
+            z *= min(1.0, max(.15, (38 - abs(x)) / 7), max(.15, (29 - abs(y)) / 6))
+            verts.append((x, y, z - .015))
+    for j in range(ny):
+        for i in range(nx):
+            a = j * (nx + 1) + i
+            faces.append((a, a + 1, a + nx + 2, a + nx + 1))
+    mesh = bpy.data.meshes.new("Contoured tropical terrain mesh")
+    mesh.from_pydata(verts, [], faces)
+    mesh.materials.append(grass)
+    mesh.update()
+    uv_layer=mesh.uv_layers.new(name="UVMap")
+    for polygon in mesh.polygons:
+        for loop_index in polygon.loop_indices:
+            vertex_index=mesh.loops[loop_index].vertex_index
+            vx,vy,_=verts[vertex_index]
+            uv_layer.data[loop_index].uv=((vx+38)/76*6,(vy+29)/58*6)
+    terrain = bpy.data.objects.new("Site | contoured terrain", mesh)
+    bpy.context.collection.objects.link(terrain)
+    for polygon in mesh.polygons:
+        polygon.use_smooth = True
+    solid = terrain.modifiers.new("Terrain depth", "SOLIDIFY")
+    solid.thickness = .22
+    terrain["surface_type"] = "gently contoured tropical estate terrain"
+    return terrain
+
+
+def create_shrub(x, y, scale=1.0):
+    for dx, dy, radius in ((0, 0, .52), (.34, .08, .39), (-.31, .12, .42)):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=radius * scale,
+                                             location=(x + dx * scale, y + dy * scale, .48 * scale))
+        obj = bpy.context.object
+        obj.name = "Landscape | clipped ornamental shrub"
+        obj.scale.z = .78
+        assign(obj, foliage)
+
+
+def create_palm(x, y, scale=1.0):
+    cylinder("Landscape | palm trunk", (x, y, 2.0 * scale), .19 * scale, 4.0 * scale, bark, 12)
+    for index in range(9):
+        angle = math.tau * index / 9
+        frond = cube("Landscape | palm frond", (x + math.cos(angle) * 1.0 * scale,
+                    y + math.sin(angle) * 1.0 * scale, 3.75 * scale),
+                    (2.25 * scale, .12 * scale, .075 * scale), foliage)
+        frond.rotation_euler[1] = math.sin(angle) * .42
+        frond.rotation_euler[2] = angle
+
+
+def create_site_edge():
+    """Perimeter boundary, entrance piers and a recognizable arrival gate."""
+    for x in range(-36, 37, 4):
+        # Leave the full gate opening unobstructed; front posts resume beyond the piers.
+        if x <= -8 or x >= 8:
+            cylinder("Estate perimeter | masonry post", (x, -27.5, .72), .13, 1.45, concrete, 12)
+        cylinder("Estate perimeter | masonry post", (x, 27.5, .72), .13, 1.45, concrete, 12)
+    for y in range(-24, 25, 4):
+        for x in (-37.5, 37.5):
+            cylinder("Estate perimeter | masonry post", (x, y, .72), .13, 1.45, concrete, 12)
+    # Keep the main arrival opening clear; the gate itself closes this controlled gap.
+    cube("Estate perimeter | front wall west", (-20.5, -27.5, .48), (34, .22, .9), wall_mat, .04)
+    cube("Estate perimeter | front wall east", (20.5, -27.5, .48), (34, .22, .9), wall_mat, .04)
+    cube("Estate perimeter | rear wall", (0, 27.5, .48), (75, .22, .9), wall_mat, .04)
+    for x in (-37.5, 37.5):
+        cube("Estate perimeter | low rendered wall", (x, 0, .48), (.22, 55, .9), wall_mat, .04)
+    # Main entrance interrupts the front boundary with gate piers and a sliding metal gate.
+    for x in (-3.7, 3.7):
+        cube("Main entrance | stone gate pier", (x, -27.5, 1.55), (.75, .75, 3.1), concrete, .08)
+        cube("Main entrance | pier cap", (x, -27.5, 3.15), (1.0, 1.0, .18), path_mat, .05)
+    for x in (-2.7, -1.8, -0.9, 0, .9, 1.8, 2.7):
+        cylinder("Main entrance | metal gate vertical", (x, -27.5, 1.35), .035, 2.4, timber, 8)
+    cube("Main entrance | gate top rail", (0, -27.5, 2.48), (6.2, .08, .08), timber)
+    cube("Main entrance | gate bottom rail", (0, -27.5, .22), (6.2, .08, .08), timber)
+    cube("Main entrance | estate name sign", (0, -27.5, 3.65), (5.2, .18, .72), timber, .08)
+    cube("Main entrance | sign inset", (0, -27.61, 3.65), (4.85, .035, .48), selected_mat, .025)
+
+
+def add_building_facade_details(name, x, y, width, depth):
+    """Fine-scale facade elements that break up the starter block silhouettes."""
+    for side in (-1, 1):
+        wx = x + side * width * .28
+        wy = y - depth / 2 - .105
+        cube(name + " | window surround", (wx, wy, 2.05), (.96, .13, .88), timber, .025)
+        cube(name + " | window glazing inset", (wx, wy - .075, 2.05), (.78, .035, .68), glass, .015)
+        cube(name + " | window sill", (wx, wy - .11, 1.61), (1.02, .22, .10), path_mat, .025)
+    cube(name + " | entrance canopy", (x, y - depth / 2 - .52, 2.35), (1.7, .95, .14), roof_mat, .04)
+    for dx in (-.68, .68):
+        cylinder(name + " | porch column", (x + dx, y - depth / 2 - .72, 1.2), .07, 2.3, concrete, 12)
+    cube(name + " | eaves fascia", (x, y, 3.32), (width + .45, depth + .45, .12), timber, .025)
+
+
 def create_barn():
     cube("Farm barn | body", (-22, -5, 1.65), (8, 6, 3.3), barn_red, .08)
     cube("Farm barn | sliding door", (-22, -8.06, 1.45), (2.5, .12, 2.6), timber, .04)
@@ -115,6 +361,14 @@ def create_barn():
         roof.rotation_euler[0] = math.radians(sign * 28)
     for x in (-25, -19):
         cube("Barn ventilation", (x, -8.08, 2.7), (.65, .1, .42), glass, .02)
+    # Visible vertical cladding, roof seams and eaves make the barn read as a working facility.
+    for x in range(-25, -18):
+        cube("Farm barn | timber cladding seam", (x, -8.115, 1.65), (.035, .035, 3.0), timber)
+    for sign in (-1, 1):
+        for offset in (-1.1, 0, 1.1):
+            seam = cube("Farm barn | roof standing seam", (-22, -5 + sign * 1.7 + offset, 3.81),
+                        (8.65, .045, .035), timber)
+        cube("Farm barn | eaves fascia", (-22, -5 + sign * 1.7, 3.48), (8.9, .12, .16), timber, .025)
 
 
 def interaction_marker(name, marker_id, marker_type, location):
@@ -214,10 +468,12 @@ def build_scene():
         # Keep datablock cleanup deterministic between repeated runs.
         pass
 
-    global grass, road_mat, path_mat, plot_mat, selected_mat, wall_mat, roof_mat
+    global grass, road_mat, path_mat, plot_mat, selected_mat, wall_mat, roof_mat, asphalt_mat, road_line_mat
     global concrete, timber, glass, bark, foliage, barn_red, roof_dark, crop_mat, water
     grass = material("Landscape | warm tropical grass", (.24, .39, .22), .96)
-    road_mat = material("Road | compacted laterite", (.39, .27, .17), .95)
+    road_mat = material("Farm | compacted laterite", (.39, .27, .17), .95)
+    asphalt_mat = material("Road | tarred asphalt", (.055, .065, .07), .94)
+    road_line_mat = material("Road | traffic marking", (.92, .90, .78), .72)
     path_mat = material("Walkway | pale stone", (.63, .59, .48), .88)
     plot_mat = material("Plots | warm earth", (.48, .38, .25), .92)
     selected_mat = material("Plot selection | gold", (.95, .58, .12), .48, .08)
@@ -230,16 +486,28 @@ def build_scene():
     foliage = material("Trees | deep green canopy", (.075, .23, .11), .92)
     barn_red = material("Farm | barn red", (.48, .16, .09), .86)
     roof_dark = material("Farm | roof charcoal", (.12, .13, .12), .78)
+    # Embedded UV colour maps give the exported GLB real surface variation, not flat viewport colours.
+    add_baked_surface_texture(grass,"Tropical grass",(.24,.39,.22),.96,.12)
+    add_baked_surface_texture(asphalt_mat,"Tarred asphalt",(.055,.065,.07),.94,.08)
+    add_baked_surface_texture(plot_mat,"Residential plot soil",(.48,.38,.25),.96,.13)
+    add_baked_surface_texture(concrete,"Cast concrete",(.37,.38,.34),.9,.07)
+    add_baked_surface_texture(wall_mat,"Ivory exterior render",(.78,.75,.66),.86,.035)
+    add_baked_surface_texture(roof_mat,"Terracotta roof tile",(.28,.12,.075),.88,.09)
+    add_baked_surface_texture(barn_red,"Farm barn painted timber",(.48,.16,.09),.9,.08)
     crop_mat = material("Farm | crop foliage", (.18, .36, .12), .9)
     water = material("Pond | water", (.035, .25, .31), .18, .12)
 
     # Site base and circulation.
-    cube("Site | landscaped ground", (0, 0, -.22), (76, 58, .4), grass)
-    cube("Estate | central access road", (0, 0, .015), (5.4, 53, .08), road_mat)
-    cube("Estate | farm access road", (-14, 0, .025), (29, 3.2, .09), road_mat)
-    cube("Estate | pedestrian promenade", (4.3, 0, .04), (1.8, 46, .08), path_mat)
-    for z in range(-24, 25, 4):
-        cube("Road | centre marker", (0, z, .07), (.12, 1.2, .018), selected_mat)
+    create_site_terrain()
+    create_asphalt_road()
+    # Secondary paved streets give the residential blocks proper three-dimensional access.
+    for y in (-10.5,10.5):
+        cube("Road | residential cross street sub-base",(0,y,-.10),(37,4.0,.20),concrete)
+        cube("Road | residential cross street asphalt",(0,y,.015),(36.5,3.65,.12),asphalt_mat,.025)
+        for side in (-1,1):
+            cube("Road | residential cross street kerb",(0,y+side*1.95,.12),(36.5,.18,.22),concrete,.025)
+    cube("Estate | farm access road", (-14, 0, .025), (29, 3.2, .09), road_mat,.025)
+    cube("Estate | pedestrian promenade", (6.1, 0, .04), (1.8, 46, .08), path_mat,.025)
 
     # A clear, six-column by five-row plot framework; the road corridor stays empty.
     for row in range(5):
@@ -248,13 +516,7 @@ def build_scene():
                 continue
             x = (col - 2.5) * 4.3
             y = (row - 2) * 4.2
-            cube("Plot %02d-%02d | concept boundary" % (row + 1, col + 1),
-                 (x, y, .12), (3.85, 3.72, .18), plot_mat, .035)
-            # Fine boundary lines are separate and easy to replace with survey geometry.
-            for dx in (-1.91, 1.91):
-                cube("Plot boundary", (x + dx, y, .23), (.045, 3.76, .035), concrete)
-            for dy in (-1.85, 1.85):
-                cube("Plot boundary", (x, y + dy, .23), (3.86, .045, .035), concrete)
+            create_plot_parcel(row + 1, col + 1, x, y)
 
     # Stable XYZ plot anchors are exported as glTF nodes/extras.
     for row in range(5):
@@ -271,11 +533,24 @@ def build_scene():
     create_house("Residence A", -14, -14, 6.2, 5.2, wall_mat, roof_mat)
     create_house("Residence B", 14, -14, 5.6, 4.8, wall_mat, roof_mat)
     create_house("Community pavilion", 14, 13, 7.2, 5.8, wall_mat, roof_mat)
+    add_building_facade_details("Residence A", -14, -14, 6.2, 5.2)
+    add_building_facade_details("Residence B", 14, -14, 5.6, 4.8)
+    add_building_facade_details("Community pavilion", 14, 13, 7.2, 5.8)
 
     # Street furniture and perimeter lighting.
+    lamp_glow=material("Street lighting | warm LED diffuser",(1.0,.78,.42),.28,.05)
+    lamp_bsdf=lamp_glow.node_tree.nodes.get("Principled BSDF")
+    emission_socket=lamp_bsdf.inputs.get("Emission Color") or lamp_bsdf.inputs.get("Emission")
+    if emission_socket:
+        emission_socket.default_value=(1.0,.55,.19,1.0)
+    if lamp_bsdf.inputs.get("Emission Strength"):
+        lamp_bsdf.inputs["Emission Strength"].default_value=1.8
     for y in range(-22, 23, 8):
-        cylinder("Street light | pole", (3.0, y, 1.75), .065, 3.5, timber, 12)
-        cube("Street light | luminaire", (3.0, y, 3.52), (.42, .28, .12), selected_mat, .04)
+        cylinder("Street light | footing",(3.0,y,.20),.22,.36,concrete,16)
+        cylinder("Street light | tapered steel pole",(3.0,y,1.95),.065,3.5,timber,16)
+        cube("Street light | outreach arm",(3.22,y,3.56),(.55,.075,.075),timber,.025)
+        cube("Street light | LED housing",(3.48,y,3.50),(.48,.30,.15),roof_dark,.045)
+        cube("Street light | glowing diffuser",(3.48,y,3.405),(.36,.22,.035),lamp_glow,.025)
 
     # Tropical landscape rows, keeping central circulation clear.
     for row in range(4):
@@ -286,6 +561,14 @@ def build_scene():
                 continue
             create_tree(x, y, .82 + .08 * ((row + col) % 3))
 
+    # Site boundary, arrival sequence and layered tropical planting.
+    create_site_edge()
+    for x in (-31, -25, -8, 8, 25, 31):
+        for y in (-24, 24):
+            create_palm(x, y, .82 + .08 * ((int(x) + int(y)) % 3))
+    for x in range(-30, 31, 3):
+        create_shrub(x, -25.0, .75)
+        create_shrub(x, 25.0, .75)
     # Farm compound and barn.
     create_barn()
     for side in (-1, 1):
@@ -295,12 +578,7 @@ def build_scene():
     for y in range(-10, 11, 2):
         for x in (-34, -8):
             cylinder("Farm fence | side post", (x, y, .72), .07, 1.45, timber, 8)
-    for row in range(7):
-        for col in range(8):
-            x = -32 + col * 1.35
-            y = -1 + row * 1.25
-            stem = cone("Crop row | plant", (x, y, .58), .22, .035, 1.1, crop_mat, 7)
-            stem.rotation_euler[1] = .08 * ((row + col) % 3)
+    create_crop_field()
 
     # Pond, edge and a small service deck.
     bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=3.2, depth=.12, location=(-12, 6, .08))
@@ -378,9 +656,13 @@ def build_scene():
     scene.unit_settings.scale_length = 1.0
     scene.render.image_settings.color_mode = "RGBA"
     scene["project"] = "Boatswain Group"
-    scene["asset_status"] = "Concept master scene — replace plot geometry with verified survey data"
+    scene["asset_status"] = "Detailed local estate/farm district concept — not the complete 150-acre masterplan"
     scene["runtime_export"] = "glTF 2.0 binary (.glb)"
     scene["units"] = "metres"
+    scene["current_visual_scene_extent_m"] = "76 x 58"
+    scene["current_visual_scene_area_acres_approx"] = 1.09
+    scene["full_development_reference_area_acres"] = 150
+    scene["full_site_geometry_status"] = "Awaiting verified survey and approved masterplan"
 
     # Set a useful material-preview viewport for artists opening the .blend.
     for area in bpy.context.screen.areas if bpy.context.screen else []:

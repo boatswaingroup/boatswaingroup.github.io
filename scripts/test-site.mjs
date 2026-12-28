@@ -21,7 +21,12 @@ assert.ok(html.includes('estateAvatarRole') && html.includes('estateStartPoint')
 assert.ok(html.includes('estateDistrictSelect') && html.includes('estateExploreDistrict') && html.includes('estate360Toggle'), 'The 3D estate must expose district navigation and 360-degree view controls');
 assert.ok(html.includes('estateAnimalPicker') && html.includes('estateFeedAnimal') && html.includes('estateWaterAnimal') && html.includes('estateCareHistory'), 'The 3D farm must expose animal interaction and saved-history controls');
 assert.ok(estateExperience.includes('function selectAnimal') && estateExperience.includes('function moveAvatar') && estateExperience.includes('function careForAnimal'), 'The 3D experience must implement avatar navigation and animal interactions');
+assert.ok(estateExperience.includes('function getAnimalMeshes') && estateExperience.includes('partInfo.carePulseUntil=pulseUntil'), 'Virtual animal care must apply to every Blender mesh part for the selected animal');
+assert.ok(estateExperience.includes('makeHumanMixer.update(makeHumanClock.getDelta())') && estateExperience.includes('locomotionAvailable'), 'MakeHuman runtime must advance imported idle and locomotion animation clips');
+assert.ok(estateExperience.includes('detailed-procedural-full-body') && estateExperience.includes('hairGroup') && estateExperience.includes('longHairGroup'), 'The fallback visitor must include a detailed head, hair and selectable hairstyles');
+assert.ok(estateExperience.includes('cargo-trousers') && estateExperience.includes('boots') && estateExperience.includes('meshCount'), 'The fallback visitor must include detailed clothing, hands and footwear');
 assert.ok(estateExperience.includes('districtDefinitions') && estateExperience.includes('/api/me/farm-world/interactions'), 'The 3D experience must navigate estate districts and persist signed-in virtual farm interactions');
+assert.ok(estateExperience.includes('boatswainWorldInteractionPrompt') && estateExperience.includes('function activateWorldAnchor') && estateExperience.includes("e.key.toLowerCase()==='e'"), 'Blender facility anchors must support proximity prompts and keyboard interaction');
 const sceneHud = html.slice(html.indexOf('<div class="experience-view">'), html.indexOf('<div class="experience-controls">'));
 assert.ok(sceneHud.includes('estate-scene-hud') && sceneHud.includes('estateWalkToggle') && sceneHud.includes('estateViewReset'), '3D walk and camera controls must be attached to the 3D viewport');
 assert.ok(sceneHud.includes('data-avatar-move="w"') && sceneHud.includes('data-avatar-move="a"') && sceneHud.includes('data-avatar-move="s"') && sceneHud.includes('data-avatar-move="d"'), 'Touch movement controls must be inside the 3D viewport');
@@ -40,7 +45,7 @@ assert.ok(estateExperience.includes("./assets/3d/boatswain-estate.glb"), 'The es
 const blenderScene = await fs.readFile(new URL('../blender/boatswain_estate_scene.py', import.meta.url), 'utf8');
 const blenderWorkflow = await fs.readFile(new URL('../.github/workflows/build-estate-3d-assets.yml', import.meta.url), 'utf8');
 assert.ok(blenderScene.includes('def build_scene()') && blenderScene.includes('bpy.ops.export_scene.gltf'), 'The authored estate scene must have a reproducible Blender GLB exporter');
-assert.ok(blenderWorkflow.includes('blender --background') && blenderWorkflow.includes('boatswain-estate.glb') && blenderWorkflow.includes('actions/upload-artifact@v7'), 'CI must build and retain the authored 3D estate GLB for review');
+assert.ok(blenderWorkflow.includes('blender --background') && blenderWorkflow.includes('boatswain-estate.glb') && blenderWorkflow.includes('actions/upload-artifact@v4'), 'CI must build and retain the authored 3D estate GLB for review');
 
 const designer = await fs.readFile(new URL('../home-designer.html', import.meta.url), 'utf8');
 assert.ok(designer.includes('window.__boatswainReturnToPlan=()=>') && designer.includes('window.__boatswainShowWalkView=(design)=>') && designer.includes('window.__boatswainDesignDocument=designDocument') && designer.includes('onclick="window.__boatswainReturnToPlan?.()"') && designer.includes('onclick="window.__boatswainShowWalkView?.('), 'Home Designer view transitions must be wired from the UI scope into the renderer scope');

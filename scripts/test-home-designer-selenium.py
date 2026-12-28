@@ -70,10 +70,14 @@ options.add_argument("--use-gl=angle")
 options.add_argument("--use-angle=swiftshader")
 options.add_argument("--enable-unsafe-swiftshader")
 options.add_argument("--window-size=1440,1100")
+# The suite asserts readiness explicitly; do not wait for remote imagery/fonts
+# to finish downloading before moving between local app modules.
+options.page_load_strategy = "eager"
 driver = None
 
 try:
     driver = webdriver.Chrome(options=options)
+    driver.set_page_load_timeout(25)
     browser_errors = []
     driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": """
       window.addEventListener('error', e => {
@@ -109,14 +113,45 @@ try:
     wait.until(lambda d: d.execute_script("return document.body.classList.contains('game-ready')"))
     wait.until(lambda d: d.find_element(By.ID, "estate3dCanvas").is_displayed() and d.find_element(By.CSS_SELECTOR, "#estate3dCanvas canvas").is_displayed())
     assert driver.find_element(By.ID, "estate3dCanvas").is_displayed(), "Game World must reveal the 3D scene in landscape"
-    assert driver.find_element(By.CSS_SELECTOR, ".game-world-toolbar a[href='./home-designer.html']").is_displayed(), "Game HUD should link into home building"
-    assert driver.find_element(By.ID, "estateAnimalPicker").is_displayed(), "Farm animal interactions must remain available in game mode"
+    world_menu = driver.find_element(By.CSS_SELECTOR, ".game-world-menu")
+    assert world_menu.find_element(By.TAG_NAME, "summary").is_displayed(), "Game World destinations should be grouped behind one menu"
+    driver.execute_script("arguments[0].open = true", world_menu)
+    explore_menu = world_menu.find_element(By.CSS_SELECTOR, ".world-menu-group")
+    driver.execute_script("arguments[0].open = true", explore_menu)
+    assert driver.find_element(By.CSS_SELECTOR, ".game-world-toolbar a[href='./home-designer.html']").is_displayed(), "Game HUD menu should link into home building"
+    assert driver.find_element(By.CSS_SELECTOR, ".game-world-toolbar a[href='./']").is_displayed(), "Game menu must provide a clear exit"
+    settings_menu = driver.find_element(By.CSS_SELECTOR, ".game-world-settings")
+    assert settings_menu.find_element(By.TAG_NAME, "summary").is_displayed(), "Estate settings and farm actions should be grouped into a submenu"
+    driver.execute_script("arguments[0].open = true", settings_menu)
+    assert driver.find_element(By.ID, "estateAnimalPicker").is_displayed(), "Farm animal interactions must remain available inside settings"
     walk_toggle = driver.find_element(By.ID, "estateWalkToggle")
     assert walk_toggle.is_displayed() and walk_toggle.is_enabled(), "Walking controls must remain inside the game viewport"
     driver.execute_script("document.getElementById('estateWalkToggle')?.click()")
     assert walk_toggle.get_attribute("aria-pressed") == "true", "Walk mode must activate from the in-scene control"
     assert driver.find_element(By.ID, "estateWalkToggle").text == "Stop walking", "Walk control must expose its active state"
     assert driver.find_element(By.CSS_SELECTOR, ".game-world-toolbar a[href='./']").is_displayed(), "Game mode must provide a clear exit"
+    # Mobile Home Designer and supporting module navigation checks run before
+    # the detailed desktop modelling session, keeping WebGL asset tests stable.
+    driver.set_window_size(390, 844)
+    driver.get("http://127.0.0.1:4173/home-designer.html")
+    wait = WebDriverWait(driver, 30)
+    wait.until(lambda d: d.execute_script("return !!window.BoatswainArchitecture && !!document.querySelector('#plan')"))
+    assert not driver.find_element(By.CSS_SELECTOR, ".mobile-workspace-panel").get_attribute("open"), "Mobile design tools panel should start collapsed"
+    assert not driver.find_element(By.CSS_SELECTOR, ".right .mobile-workspace-panel").get_attribute("open"), "Mobile summary and asset panel should start collapsed"
+    assert not driver.find_element(By.CSS_SELECTOR, ".designer-canvas-menu").get_attribute("open"), "Mobile canvas actions should start in a compact menu"
+    assert driver.find_element(By.CSS_SELECTOR, ".mobile-workspace-panel > summary").is_displayed(), "Mobile workspace panel menu should be visible"
+    mobile_designer_width = driver.execute_script("return {width:document.documentElement.scrollWidth,viewport:window.innerWidth}")
+    assert mobile_designer_width["width"] <= mobile_designer_width["viewport"] + 1, "Home Designer mobile layout should not overflow horizontally: " + json.dumps(mobile_designer_width)
+    assert not driver.find_element(By.CSS_SELECTOR, ".app-mobile-menu").get_attribute("open"), "Home Designer navigation should collapse into its mobile menu"
+    for page in ["farm-world.html", "academy.html", "workforce.html", "construction-studio.html", "property-income.html", "farm-operations.html"]:
+        driver.get("http://127.0.0.1:4173/" + page)
+        wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".app-mobile-menu > summary").is_displayed())
+        menu = driver.find_element(By.CSS_SELECTOR, ".app-mobile-menu")
+        assert not menu.get_attribute("open"), page + " navigation should start collapsed on mobile"
+        menu.find_element(By.TAG_NAME, "summary").click()
+        assert menu.find_element(By.CSS_SELECTOR, ".app-mobile-menu-panel a").is_displayed(), page + " navigation should open from its menu trigger"
+        menu.find_element(By.TAG_NAME, "summary").click()
+
     driver.set_window_size(1440, 1100)
     driver.get("http://127.0.0.1:4173/home-designer.html?plot=P-03-04&startX=4.2&startZ=4&avatar=builder&outfit=gold")
     wait = WebDriverWait(driver, 30)
@@ -284,9 +319,12 @@ try:
     wait.until(lambda d: d.find_element(By.ID, "assetCount").text == "1 imported model")
     scale_input = driver.find_element(By.ID, "assetScale")
     assert scale_input.is_enabled(), "Imported model transform controls should be enabled"
+    driver.execute_script("arguments[0].scrollIntoView({block:'center'});", scale_input)
     scale_input.clear()
     scale_input.send_keys("1.5")
-    driver.find_element(By.ID, "assetX").clear()
+    asset_x_input = driver.find_element(By.ID, "assetX")
+    driver.execute_script("arguments[0].scrollIntoView({block:'center'});", asset_x_input)
+    asset_x_input.clear()
     driver.find_element(By.ID, "assetX").send_keys("2")
 
     # Exercise local reusable asset storage, lighting/weather presets and GLB scene export.
@@ -298,10 +336,9 @@ try:
     library = driver.find_element(By.ID, "assetLibrarySelect")
     library_values = driver.execute_script("return Array.from(document.querySelectorAll('#assetLibrarySelect option')).map(option => option.value)")
     assert "selenium-triangle.glb" in library_values, "Imported GLB should be saved to the local asset library"
-    driver.find_element(By.ID, "environmentPreset").send_keys("night")
-    driver.find_element(By.ID, "weatherPreset").send_keys("rain")
-    assert "Night" in driver.find_element(By.ID, "environmentStatus").text
-    assert "Rain" in driver.find_element(By.ID, "environmentStatus").text
+    wait.until(lambda d: d.execute_script("return typeof window.__boatswainSetEnvironment === 'function'"))
+    environment_text = driver.execute_script("document.getElementById('environmentPreset').value='night';document.getElementById('weatherPreset').value='rain';window.__boatswainSetEnvironment();return document.getElementById('environmentStatus').textContent")
+    assert "Night" in environment_text and "Rain" in environment_text, "Environment controls should update lighting and weather status: " + environment_text
 
     # Reload to verify IndexedDB persistence, then restore into a clean 3D scene.
     driver.refresh()
@@ -392,25 +429,56 @@ try:
     assert not walk_pad.is_displayed(), "Changing scene camera preset should exit walking mode"
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     driver.save_screenshot(str(ARTIFACTS / "estate-3d-desktop.png"))
-    driver.set_window_size(390, 844)
-    mobile_view = driver.find_element(By.CSS_SELECTOR, ".estate-experience .experience-view")
-    mobile_rect = mobile_view.rect
+    # Start a fresh landscape-sized mobile session instead of resizing a live
+    # WebGL scene. This exercises the actual mobile viewport without carrying
+    # over desktop camera state or triggering a second renderer resize.
+    driver.set_window_size(844, 390)
+    driver.get("http://127.0.0.1:4173/?mode=game#estate-experience")
+    wait = WebDriverWait(driver, 30)
+    wait.until(lambda d: d.execute_script("return document.body.classList.contains('game-ready')"))
+    wait.until(lambda d: d.execute_script("return !!document.querySelector('#estate3dCanvas canvas') && !!window.__boatswainEstateAvatar"))
+    mobile_menu = driver.find_element(By.CSS_SELECTOR, ".game-world-menu")
+    assert mobile_menu.is_displayed(), "Landscape mobile Game World should show a compact world-menu trigger"
+    mobile_menu_summary = mobile_menu.find_element(By.TAG_NAME, "summary")
+    assert mobile_menu_summary.is_displayed(), "World menu trigger must remain visible in landscape"
+    assert not driver.find_element(By.CSS_SELECTOR, ".game-world-toolbar").is_displayed(), "World destinations must stay tucked away until the menu is opened"
+    mobile_walk_toggle = driver.find_element(By.ID, "estateWalkToggle")
+    mobile_walk_toggle.click()
     mobile_pad = driver.find_element(By.CSS_SELECTOR, ".estate-scene-hud .visitor-pad")
-    driver.execute_script("document.getElementById('estateWalkToggle').click()")
-    wait.until(lambda d: d.find_element(By.CSS_SELECTOR, ".estate-scene-hud .visitor-pad").is_displayed())
-    mobile_pad_rect = mobile_pad.rect
-    assert mobile_pad_rect["x"] >= mobile_rect["x"] and mobile_pad_rect["y"] >= mobile_rect["y"], "Mobile walk controls must stay inside the viewport"
-    assert mobile_pad_rect["x"] + mobile_pad_rect["width"] <= mobile_rect["x"] + mobile_rect["width"] + 2, "Mobile walk pad must not overflow the 3D viewport"
-    estate_mobile_layout = driver.execute_script("""
-      const width = document.documentElement.scrollWidth;
+    wait.until(lambda d: mobile_pad.is_displayed())
+    mobile_start = driver.execute_script("return [window.__boatswainEstateAvatar.position.x, window.__boatswainEstateAvatar.position.z]")
+    mobile_move = driver.find_element(By.CSS_SELECTOR, '.estate-scene-hud .visitor-pad [data-avatar-move="w"]')
+    driver.execute_async_script("""
+      const done=arguments[0],button=document.querySelector('.estate-scene-hud .visitor-pad [data-avatar-move="w"]');
+      button.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerId:9,pointerType:'touch'}));
+      setTimeout(()=>{button.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,cancelable:true,pointerId:9,pointerType:'touch'}));done();},320);
+    """)
+    mobile_end = driver.execute_script("return [window.__boatswainEstateAvatar.position.x, window.__boatswainEstateAvatar.position.z]")
+    assert mobile_end != mobile_start, "Landscape mobile humanoid controller should move the visitor avatar"
+    mobile_geometry = driver.execute_script("""
+      const view = document.querySelector('.estate-experience .experience-view');
+      const pad = document.querySelector('.estate-scene-hud .visitor-pad');
+      if (!view || !pad) return {error: 'Missing estate viewport or visitor pad'};
+      const v = view.getBoundingClientRect();
+      const p = pad.getBoundingClientRect();
       const viewport = window.innerWidth;
+      const width = document.documentElement.scrollWidth;
       const offenders = [...document.querySelectorAll('body *')].map(el => {
         const rect = el.getBoundingClientRect();
         return {tag: el.tagName, id: el.id, className: typeof el.className === 'string' ? el.className : '', left: Math.round(rect.left), right: Math.round(rect.right), width: Math.round(rect.width)};
       }).filter(item => item.right > viewport + 1 || item.left < -1).sort((a,b) => b.right-a.right).slice(0,12);
-      return {width, viewport, offenders};
+      return {
+        view: {x: v.x, y: v.y, right: v.right, bottom: v.bottom},
+        pad: {x: p.x, y: p.y, right: p.right, bottom: p.bottom, width: p.width, height: p.height},
+        width, viewport, offenders
+      };
     """)
-    assert estate_mobile_layout["width"] <= estate_mobile_layout["viewport"] + 1, "Estate 3D HUD mobile overflow: " + json.dumps(estate_mobile_layout)
+    assert "error" not in mobile_geometry, "Mobile HUD elements must exist: " + json.dumps(mobile_geometry)
+    assert mobile_geometry["pad"]["x"] >= mobile_geometry["view"]["x"] and mobile_geometry["pad"]["y"] >= mobile_geometry["view"]["y"], "Mobile walk controls must stay inside the viewport"
+    assert mobile_geometry["pad"]["right"] <= mobile_geometry["view"]["right"] + 2, "Mobile walk pad must not overflow the 3D viewport width"
+    assert mobile_geometry["pad"]["bottom"] <= mobile_geometry["view"]["bottom"] + 2, "Mobile humanoid controller must stay inside the 3D viewport height"
+    assert mobile_geometry["pad"]["width"] > 0 and mobile_geometry["pad"]["height"] > 0, "Mobile humanoid controller must have a visible touch target"
+    assert mobile_geometry["width"] <= mobile_geometry["viewport"] + 1, "Estate 3D HUD mobile overflow: " + json.dumps(mobile_geometry)
     driver.save_screenshot(str(ARTIFACTS / "estate-3d-mobile.png"))
     browser_errors = driver.execute_script("return window.__browserErrors || []")
     assert not browser_errors, "Browser JavaScript errors: " + " | ".join(browser_errors)

@@ -14,9 +14,24 @@ main{padding:28px 0 70px}.notice{background:#fff8e8;border:1px solid #ead8ad;bor
 .status{margin-top:10px;color:var(--muted);font-size:12px}.hidden{display:none!important}.footer{background:var(--deep);color:#cbd9ce;padding:22px 0;font-size:12px}
 @media(max-width:900px){.layout{grid-template-columns:1fr}.summary{grid-template-columns:1fr}.form.two{grid-template-columns:1fr}.nav a{margin-left:6px}}
 @media print{header,.hero,.actions,.footer,.no-print{display:none!important}body{background:#fff}.wrap{width:100%}.layout{display:block}.panel{box-shadow:none;border:0;padding:0}.notice{border:1px solid #aaa}}
+
+/* Shared compact navigation for mobile app modules. */
+.app-mobile-menu{position:relative;z-index:25;flex:0 0 auto}
+.app-mobile-menu>summary{display:none;list-style:none;cursor:pointer;user-select:none;border:1px solid #ffffff55;border-radius:10px;padding:9px 13px;background:#102a24;color:#fff;font-size:12px;font-weight:850;white-space:nowrap}
+.app-mobile-menu>summary::-webkit-details-marker{display:none}
+.app-mobile-menu-panel{display:flex;align-items:center;gap:16px}
+.app-mobile-menu-panel a{margin:0!important}
+@media(max-width:760px){
+ header .nav,.head{position:relative}
+ .app-mobile-menu>summary{display:block}
+ .app-mobile-menu-panel{display:none;position:absolute;top:calc(100% + 8px);right:0;min-width:min(280px,calc(100vw - 28px));max-height:68dvh;overflow:auto;overscroll-behavior:contain;padding:10px;border:1px solid #ffffff35;border-radius:13px;background:#102a24fa;color:#fff;box-shadow:0 16px 38px #0005;flex-direction:column;align-items:stretch;gap:5px}
+ .app-mobile-menu[open] .app-mobile-menu-panel{display:flex}
+ .app-mobile-menu-panel a{display:block;padding:10px 11px;border-radius:8px;color:#fff!important;font-size:13px}
+ .app-mobile-menu-panel a.btn{justify-content:center;background:#d5a84b;color:#142b24!important}
+}
 </style></head>
 <body>
-<header><div class="wrap nav"><div class="brand">BOATSWAIN<small>GROUP · CONSTRUCTION STUDIO</small></div><nav><a href="./index.html">Home</a><a href="./home-designer.html">3D Home Designer</a><a href="./farm-world.html">Farm World</a></nav></div></header>
+<header><div class="wrap nav"><div class="brand">BOATSWAIN<small>GROUP · CONSTRUCTION STUDIO</small></div><details class="app-mobile-menu"><summary>☰ Menu</summary><div class="app-mobile-menu-panel"><a href="./index.html">Home</a><a href="./home-designer.html">3D Home Designer</a><a href="./farm-world.html">Farm World</a></div></details></div></header>
 <section class="hero"><div class="wrap"><div class="eyebrow">Plan · Measure · Estimate</div><h1>Construction & Quantity Surveying Studio</h1><p>Start with a building-type template, define the spaces and floor area, then prepare an editable preliminary bill of quantities using your own measured quantities and verified supplier rates.</p></div></section>
 <main class="wrap">
 <div class="notice"><strong>Professional review required.</strong> This is a preliminary estimating worksheet, not a certified bill of quantities, tender, contract sum or construction drawing. All rates start at zero and must be supplied or verified by a qualified quantity surveyor. Structural, MEP, fire, planning and code requirements must be independently designed and checked.</div>
@@ -52,4 +67,5 @@ main{padding:28px 0 70px}.notice{background:#fff8e8;border:1px solid #ead8ad;bor
 <p id="saveStatus" class="status" role="status" aria-live="polite">Drafts are stored only in this browser on this device.</p>
 </section></div></main>
 <footer class="footer"><div class="wrap">Boatswain Group · Construction Studio. Estimates are preliminary planning aids and are not a substitute for a qualified quantity surveyor, architect or engineer.</div></footer>
-<script src="./assets/construction-studio.js" defer></script></body></html>
+<script src="./assets/construction-studio.js" defer></script><script>(()=>{const query=window.matchMedia('(max-width:760px)');const apply=mobile=>document.querySelectorAll('.app-mobile-menu').forEach(menu=>{menu.open=!mobile});apply(query.matches);query.addEventListener?.('change',event=>apply(event.matches));})();</script>
+</body></html>

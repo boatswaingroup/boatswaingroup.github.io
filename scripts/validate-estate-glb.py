@@ -42,4 +42,31 @@ if animal_types != Counter(expected):
     raise SystemExit(f"Unexpected authored animal metadata: {dict(animal_types)}; expected {expected}")
 if len(anchor_ids) < 6:
     raise SystemExit(f"Expected at least 6 named interaction anchors, found {len(anchor_ids)}")
-print(f"Validated GLB: {len(nodes)} nodes, {len(meshes)} meshes, {len(anchor_ids)} interaction anchors, animals={dict(animal_types)}")
+
+# Visual-production acceptance checks: every residential concept parcel must be
+# exported as volumetric geometry, with real tarred streets, crop beds and lights.
+names = [str(node.get("name", "")) for node in nodes]
+parcel_count = sum("raised 3D land parcel" in name for name in names)
+if parcel_count < 25:
+    raise SystemExit(f"Expected at least 25 volumetric residential parcels, found {parcel_count}")
+for required in (
+    "Road | dark asphalt wearing course",
+    "Main entrance | estate name sign",
+    "Farm pond | water surface",
+):
+    if not any(required in name for name in names):
+        raise SystemExit(f"Missing required 3D estate feature: {required}")
+crop_beds = sum("Crop field | raised loam bed" in name for name in names)
+if crop_beds < 7:
+    raise SystemExit(f"Expected at least 7 raised crop beds, found {crop_beds}")
+street_lamps = sum("Street light | glowing diffuser" in name for name in names)
+if street_lamps < 6:
+    raise SystemExit(f"Expected at least 6 3D streetlight diffusers, found {street_lamps}")
+if not document.get("images") or not document.get("textures"):
+    raise SystemExit("GLB must embed PBR surface images and textures")
+print(
+    f"Validated GLB: {len(nodes)} nodes, {len(meshes)} meshes, "
+    f"{len(anchor_ids)} interaction anchors, {parcel_count} volumetric plots, "
+    f"{crop_beds} raised crop beds, {street_lamps} streetlights, "
+    f"{len(document.get('textures', []))} PBR textures, animals={dict(animal_types)}"
+)

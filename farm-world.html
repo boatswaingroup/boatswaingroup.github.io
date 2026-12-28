@@ -25,6 +25,21 @@ footer{background:#102a24;color:#dbe5de;padding:34px 0;font-size:12px}footer .wr
 @media(max-width:850px){.stats{grid-template-columns:repeat(2,1fr)}.split{grid-template-columns:1fr}.facility-grid{grid-template-columns:repeat(2,1fr)}.flow{grid-template-columns:repeat(2,1fr)}.flow-item:after{display:none}.plan-grid{grid-template-columns:repeat(2,1fr);grid-template-rows:auto;min-height:0}.zone.crop{grid-column:span 2}}
 @media(max-width:600px){.nav{height:64px}.navlinks a:not(.btn){display:none}.hero{padding:55px 0}.hero p{font-size:15px}.section{padding:48px 0}.stats,.crop-grid,.zone-list{grid-template-columns:1fr 1fr}.facility-grid{grid-template-columns:1fr 1fr}.plan-grid{grid-template-columns:1fr 1fr}.zone{min-height:110px;padding:10px}.zone strong{font-size:12px}.masterplan{padding:14px}.schedule th,.schedule td{padding:9px 8px;font-size:11px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important}}
+
+/* Shared compact navigation for mobile app modules. */
+.app-mobile-menu{position:relative;z-index:25;flex:0 0 auto}
+.app-mobile-menu>summary{display:none;list-style:none;cursor:pointer;user-select:none;border:1px solid #ffffff55;border-radius:10px;padding:9px 13px;background:#102a24;color:#fff;font-size:12px;font-weight:850;white-space:nowrap}
+.app-mobile-menu>summary::-webkit-details-marker{display:none}
+.app-mobile-menu-panel{display:flex;align-items:center;gap:16px}
+.app-mobile-menu-panel a{margin:0!important}
+@media(max-width:760px){
+ header .nav,.head{position:relative}
+ .app-mobile-menu>summary{display:block}
+ .app-mobile-menu-panel{display:none;position:absolute;top:calc(100% + 8px);right:0;min-width:min(280px,calc(100vw - 28px));max-height:68dvh;overflow:auto;overscroll-behavior:contain;padding:10px;border:1px solid #ffffff35;border-radius:13px;background:#102a24fa;color:#fff;box-shadow:0 16px 38px #0005;flex-direction:column;align-items:stretch;gap:5px}
+ .app-mobile-menu[open] .app-mobile-menu-panel{display:flex}
+ .app-mobile-menu-panel a{display:block;padding:10px 11px;border-radius:8px;color:#fff!important;font-size:13px}
+ .app-mobile-menu-panel a.btn{justify-content:center;background:#d5a84b;color:#142b24!important}
+}
 </style>
 
 <style>
@@ -49,7 +64,7 @@ footer{background:#102a24;color:#dbe5de;padding:34px 0;font-size:12px}footer .wr
 </head>
 <body>
 <div class="top"><div class="wrap"><span>BOATSWAIN PROPERTIES & WOODCRAFTS</span><span>Ibadan · Oyo State · Nigeria</span></div></div>
-<header><div class="wrap nav"><a class="brand" href="./index.html"><span class="brand-mark">B</span><span>BOATSWAIN<small>PROPERTIES & WOODCRAFTS</small></span></a><nav class="navlinks"><a href="./index.html#divisions">Divisions</a><a href="./index.html#properties">Properties</a><a href="#masterplan">Masterplan</a><a href="#land-use">Land use</a><a class="btn" href="./index.html#contact">Make an enquiry</a></nav></div></header>
+<header><div class="wrap nav"><a class="brand" href="./index.html"><span class="brand-mark">B</span><span>BOATSWAIN<small>PROPERTIES & WOODCRAFTS</small></span></a><details class="app-mobile-menu"><summary>☰ Menu</summary><div class="app-mobile-menu-panel"><a href="./index.html#divisions">Divisions</a><a href="./index.html#properties">Properties</a><a href="#masterplan">Masterplan</a><a href="#land-use">Land use</a><a class="btn" href="./index.html#contact">Make an enquiry</a></div></details></div></header>
 <main>
 <section class="hero"><div class="wrap"><div class="eyebrow">Food security · wealth creation · sustainable future</div><h1>Boatswain <span>Farm Settlement</span></h1><p>A proposed 150-acre integrated mechanised agricultural city in Ibadan, Oyo State — bringing housing, crop production, livestock, aquaculture, processing, storage, energy and community services into one coordinated settlement.</p><div class="actions"><a class="btn gold" href="#masterplan">Explore the masterplan</a><a class="btn line" href="#land-use">View land-use schedule</a></div><div class="hero-meta"><span><b>150 acres</b> · proposed site area</span><span><b>19</b> facility concepts</span><span><b>13</b> land-use categories</span><span><b>Ibadan</b> · Oyo State</span></div></div></section>
 <section class="section"><div class="wrap"><div class="head"><div><div class="eyebrow">The settlement at a glance</div><h2>One connected agricultural economy</h2><p class="muted">The reference concept combines productive farmland with supporting services, homes and shared infrastructure.</p></div></div><div class="stats"><div class="stat"><strong>150</strong><span>Acres in the concept brief</span></div><div class="stat"><strong>60.70 ha</strong><span>Approximate equivalent</span></div><div class="stat"><strong>62 acres</strong><span>Crop plantation allocation</span></div><div class="stat"><strong>18 acres</strong><span>Roads and green corridors</span></div></div></div></section>
@@ -112,5 +127,6 @@ footer{background:#102a24;color:#dbe5de;padding:34px 0;font-size:12px}footer .wr
 <script>
 document.getElementById('year').textContent=new Date().getFullYear();
 </script>
+<script>(()=>{const query=window.matchMedia('(max-width:760px)');const apply=mobile=>document.querySelectorAll('.app-mobile-menu').forEach(menu=>{menu.open=!mobile});apply(query.matches);query.addEventListener?.('change',event=>apply(event.matches));})();</script>
 </body>
 </html>
