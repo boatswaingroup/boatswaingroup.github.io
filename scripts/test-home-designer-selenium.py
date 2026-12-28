@@ -336,8 +336,9 @@ try:
     library = driver.find_element(By.ID, "assetLibrarySelect")
     library_values = driver.execute_script("return Array.from(document.querySelectorAll('#assetLibrarySelect option')).map(option => option.value)")
     assert "selenium-triangle.glb" in library_values, "Imported GLB should be saved to the local asset library"
-    driver.execute_script("document.getElementById('environmentPreset').value='night';document.getElementById('weatherPreset').value='rain';window.__boatswainSetEnvironment?.();")
-    wait.until(lambda d: "Night" in d.find_element(By.ID, "environmentStatus").text and "Rain" in d.find_element(By.ID, "environmentStatus").text)
+    wait.until(lambda d: d.execute_script("return typeof window.__boatswainSetEnvironment === 'function'"))
+    environment_text = driver.execute_script("document.getElementById('environmentPreset').value='night';document.getElementById('weatherPreset').value='rain';window.__boatswainSetEnvironment();return document.getElementById('environmentStatus').textContent")
+    assert "Night" in environment_text and "Rain" in environment_text, "Environment controls should update lighting and weather status: " + environment_text
 
     # Reload to verify IndexedDB persistence, then restore into a clean 3D scene.
     driver.refresh()
