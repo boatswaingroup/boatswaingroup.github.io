@@ -32,7 +32,9 @@ def main() -> int:
     git("fetch", "--prune", remote)
     git("show-ref", "--verify", f"refs/remotes/{remote}/{base}")
     base_ref = f"{remote}/{base}"
-    branch_rows = git("for-each-ref", "--format=%(refname:short)|%(symref)", f"refs/remotes/{remote}").stdout.splitlines()\n    # Ignore symbolic refs such as origin/HEAD; they are not real branches.\n    branches = [row.split("|", 1)[0] for row in branch_rows if not row.split("|", 1)[1]]
+    branch_rows = git("for-each-ref", "--format=%(refname:short)|%(symref)", f"refs/remotes/{remote}").stdout.splitlines()
+    # Ignore symbolic refs such as origin/HEAD; they are not real branches.
+    branches = [row.split("|", 1)[0] for row in branch_rows if not row.split("|", 1)[1]]
     report = {
         "repository": CONFIG["repository"],
         "base_branch": base,
