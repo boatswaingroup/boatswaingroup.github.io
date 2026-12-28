@@ -322,9 +322,12 @@ try:
     wait.until(lambda d: d.find_element(By.ID, "assetCount").text == "1 imported model")
     scale_input = driver.find_element(By.ID, "assetScale")
     assert scale_input.is_enabled(), "Imported model transform controls should be enabled"
+    driver.execute_script("arguments[0].scrollIntoView({block:'center'});", scale_input)
     scale_input.clear()
     scale_input.send_keys("1.5")
-    driver.find_element(By.ID, "assetX").clear()
+    asset_x_input = driver.find_element(By.ID, "assetX")
+    driver.execute_script("arguments[0].scrollIntoView({block:'center'});", asset_x_input)
+    asset_x_input.clear()
     driver.find_element(By.ID, "assetX").send_keys("2")
 
     # Exercise local reusable asset storage, lighting/weather presets and GLB scene export.
