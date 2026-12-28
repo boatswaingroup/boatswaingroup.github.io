@@ -32,29 +32,38 @@ def main() -> int:
     git("fetch", "--prune", remote)
     git("show-ref", "--verify", f"refs/remotes/{remote}/{base}")
     base_ref = f"{remote}/{base}"
-    branch_rows = git("for-each-ref", "--format=%(refname:short)|%(symref)", f"refs/remotes/{remote}").stdout.splitlines()
-    # Ignore symbolic refs such as origin/HEAD; they are not real branches.
-    branches = [row.split("|", 1)[0] for row in branch_rows if not row.split("|", 1)[1]]
+    branch_rows = git("for-each-ref", "--format=%(refname:short)|%(symref)|%(objectname)", f"refs/remotes/{remote}").stdout.splitlines()
+    # Ignore symbolic refs such as origin/HEAD; preserve every real branch ref and SHA.
+    branches = []
+    for row in branch_rows:
+        ref, symref, sha = row.split("|", 2)
+        if not symref:
+            branches.append({"ref": ref, "name": ref.removeprefix(remote + "/"), "sha": sha})
     report = {
         "repository": CONFIG["repository"],
         "base_branch": base,
         "mode": CONFIG.get("mode", "audit"),
         "dry_run": True,
-        "branch_count": 0,
+        "branch_count": len(branches),
+        "audited_branch_count": 0,
+        "branch_inventory": [],
         "safe_to_review": [],
         "requires_conflict_resolution": [],
         "already_contained_or_empty": [],
         "excluded": [],
         "branches": []
     }
-    for ref in sorted(branches):
-        name = ref.removeprefix(remote + "/")
+    for branch in sorted(branches, key=lambda value: value["name"]):
+        ref, name, sha = branch["ref"], branch["name"], branch["sha"]
+        inventory = {"branch": name, "ref": ref, "head_sha": sha}
         if excluded(name):
+            inventory["classification"] = "excluded_by_policy"
             report["excluded"].append(name)
+            report["branch_inventory"].append(inventory)
             continue
         counts = git("rev-list", "--left-right", "--count", f"{base_ref}...{ref}").stdout.strip().split()
         behind, ahead = map(int, counts)
-        item = {"branch": name, "ahead_of_main": ahead, "behind_main": behind}
+        item = {"branch": name, "head_sha": sha, "ahead_of_main": ahead, "behind_main": behind}
         if ahead == 0:
             item["classification"] = "already_contained_or_empty"
             report["already_contained_or_empty"].append(name)
@@ -74,12 +83,18 @@ def main() -> int:
             item["classification"] = "divergent_clean_review_required" if clean else "conflict_resolution_required"
             (report["safe_to_review"] if clean else report["requires_conflict_resolution"]).append(name)
         report["branches"].append(item)
-    report["branch_count"] = len(report["branches"])
+        inventory["classification"] = item["classification"]
+        inventory["ahead_of_main"] = ahead
+        inventory["behind_main"] = behind
+        report["branch_inventory"].append(inventory)
+    report["audited_branch_count"] = len(report["branches"])
     REPORT.write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps({
         "repository": report["repository"],
         "base_branch": base,
-        "branches_audited": report["branch_count"],
+        "remote_branch_refs": report["branch_count"],
+        "branches_audited": report["audited_branch_count"],
+        "branch_inventory_entries": len(report["branch_inventory"]),
         "safe_to_review": len(report["safe_to_review"]),
         "requires_conflict_resolution": len(report["requires_conflict_resolution"]),
         "already_contained_or_empty": len(report["already_contained_or_empty"]),
