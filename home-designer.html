@@ -36,11 +36,26 @@
 .walk-hint{padding:8px 11px;border-radius:9px;background:#10251dcc;color:#f0f5ef;font-size:11px;backdrop-filter:blur(10px)}
 @media(max-width:700px){.layout.walk-active .canvas-panel{padding:5px;border-radius:12px}.walk-view-wrap{height:calc(100dvh - 180px);min-height:440px}.walk-stage{min-height:440px}.walk-hud-top{top:8px;left:8px;right:8px;align-items:flex-start}.walk-scene-label{padding:8px}.walk-camera-tools{gap:5px}.hud-button{padding:8px 9px;font-size:10px;min-height:38px}.walk-pad{left:10px;bottom:54px;grid-template-columns:repeat(3,43px);grid-template-rows:repeat(2,40px);padding:7px}.walk-hud-bottom{bottom:8px;left:8px;right:8px;gap:5px;flex-wrap:wrap}.walk-hint{font-size:9px;padding:7px 8px}}
 
+
+/* Shared compact navigation for mobile app modules. */
+.app-mobile-menu{position:relative;z-index:25;flex:0 0 auto}
+.app-mobile-menu>summary{display:none;list-style:none;cursor:pointer;user-select:none;border:1px solid #ffffff55;border-radius:10px;padding:9px 13px;background:#102a24;color:#fff;font-size:12px;font-weight:850;white-space:nowrap}
+.app-mobile-menu>summary::-webkit-details-marker{display:none}
+.app-mobile-menu-panel{display:flex;align-items:center;gap:16px}
+.app-mobile-menu-panel a{margin:0!important}
+@media(max-width:760px){
+ header .nav,.head{position:relative}
+ .app-mobile-menu>summary{display:block}
+ .app-mobile-menu-panel{display:none;position:absolute;top:calc(100% + 8px);right:0;min-width:min(280px,calc(100vw - 28px));max-height:68dvh;overflow:auto;overscroll-behavior:contain;padding:10px;border:1px solid #ffffff35;border-radius:13px;background:#102a24fa;color:#fff;box-shadow:0 16px 38px #0005;flex-direction:column;align-items:stretch;gap:5px}
+ .app-mobile-menu[open] .app-mobile-menu-panel{display:flex}
+ .app-mobile-menu-panel a{display:block;padding:10px 11px;border-radius:8px;color:#fff!important;font-size:13px}
+ .app-mobile-menu-panel a.btn{justify-content:center;background:#d5a84b;color:#142b24!important}
+}
 </style>
 </head>
 <body>
 <div class="top"><span>BOATSWAIN GROUP · HOME DESIGN STUDIO</span><span>Concept planning workspace</span></div>
-<header class="head"><a class="brand" href="./">BOATSWAIN<small>GROUP</small></a><div class="actions"><a class="btn light" href="./construction-studio.html">Construction Cost Studio</a><a class="btn light" href="./#properties">Find a property</a><a class="btn" href="./">Back to website</a></div></header>
+<header class="head"><a class="brand" href="./">BOATSWAIN<small>GROUP</small></a><details class="app-mobile-menu"><summary>☰ Menu</summary><div class="app-mobile-menu-panel"><a class="btn light" href="./construction-studio.html">Construction Cost Studio</a><a class="btn light" href="./#properties">Find a property</a><a class="btn" href="./">Back to website</a></div></details></header>
 <main class="wrap">
 <div class="intro"><div><div class="eyebrow">Your plot · Your home · Your ideas</div><h1>Home Designer</h1><p>Sketch a concept floor plan, place doors and windows, try furniture layouts and estimate an indicative build budget. Start simple; refine your design as your requirements become clearer.</p></div><div class="actions"><button class="btn gold" id="saveBtn">Save this draft</button><button class="btn" id="cloudSaveBtn">Save to customer account</button></div></div><section id="siteContextNotice" class="measurement-notice" hidden aria-live="polite"><div aria-hidden="true">⌂</div><div><strong id="siteContextTitle">Estate plot design workspace</strong><p id="siteContextDetails">Your selected plot context has been carried over from the interactive estate.</p><p style="margin-top:6px"><a href="./#estate-experience">← Return to the 3D estate</a></p></div></section>
 <section class="measurement-notice" role="note" aria-label="Measurement and engineering limitation"><div aria-hidden="true">ⓘ</div><div><strong>Concept design only — not certified CAD/BIM</strong><p>Dimensions and floor areas are preliminary design estimates, not surveyed measurements or certified calculations. This tool does not provide structural engineering, building-code approval or construction documents. Have a qualified architect, surveyor and engineer verify the design, site dimensions and requirements before construction.</p></div></section>
