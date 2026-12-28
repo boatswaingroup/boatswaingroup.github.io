@@ -1,6 +1,6 @@
 -- Make the first-owner invitation a single atomic, service-role-only state transition.
 -- This prevents concurrent requests from issuing duplicate invitations or reopening an issued invite.
-CREATE OR REPLACE FUNCTION private.claim_boatswain_owner_invitation(p_email text)
+CREATE OR REPLACE FUNCTION public.claim_boatswain_owner_invitation(p_email text)
 RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -32,7 +32,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION private.complete_boatswain_owner_invitation(p_email text,p_auth_user_id uuid)
+CREATE OR REPLACE FUNCTION public.complete_boatswain_owner_invitation(p_email text,p_auth_user_id uuid)
 RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -54,7 +54,7 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION private.fail_boatswain_owner_invitation(p_email text,p_reason text)
+CREATE OR REPLACE FUNCTION public.fail_boatswain_owner_invitation(p_email text,p_reason text)
 RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -76,9 +76,9 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION private.claim_boatswain_owner_invitation(text) FROM PUBLIC,anon,authenticated;
-REVOKE ALL ON FUNCTION private.complete_boatswain_owner_invitation(text,uuid) FROM PUBLIC,anon,authenticated;
-REVOKE ALL ON FUNCTION private.fail_boatswain_owner_invitation(text,text) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION private.claim_boatswain_owner_invitation(text) TO service_role;
-GRANT EXECUTE ON FUNCTION private.complete_boatswain_owner_invitation(text,uuid) TO service_role;
-GRANT EXECUTE ON FUNCTION private.fail_boatswain_owner_invitation(text,text) TO service_role;
+REVOKE ALL ON FUNCTION public.claim_boatswain_owner_invitation(text) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.complete_boatswain_owner_invitation(text,uuid) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.fail_boatswain_owner_invitation(text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.claim_boatswain_owner_invitation(text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.complete_boatswain_owner_invitation(text,uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.fail_boatswain_owner_invitation(text,text) TO service_role;
