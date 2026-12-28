@@ -438,6 +438,8 @@ try:
     assert "error" not in mobile_geometry, "Mobile HUD elements must exist: " + json.dumps(mobile_geometry)
     assert mobile_geometry["pad"]["x"] >= mobile_geometry["view"]["x"] and mobile_geometry["pad"]["y"] >= mobile_geometry["view"]["y"], "Mobile walk controls must stay inside the viewport"
     assert mobile_geometry["pad"]["right"] <= mobile_geometry["view"]["right"] + 2, "Mobile walk pad must not overflow the 3D viewport width"
+    assert mobile_geometry["pad"]["bottom"] <= mobile_geometry["view"]["bottom"] + 2, "Mobile humanoid controller must stay inside the 3D viewport height"
+    assert mobile_geometry["pad"]["width"] > 0 and mobile_geometry["pad"]["height"] > 0, "Mobile humanoid controller must have a visible touch target"
     assert mobile_geometry["width"] <= mobile_geometry["viewport"] + 1, "Estate 3D HUD mobile overflow: " + json.dumps(mobile_geometry)
     driver.save_screenshot(str(ARTIFACTS / "estate-3d-mobile.png"))
     browser_errors = driver.execute_script("return window.__browserErrors || []")
