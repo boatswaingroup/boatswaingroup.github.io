@@ -81,7 +81,7 @@ async function validDesignLocation(estateId: unknown, plotId: unknown) {
 function validId(value: string) { return /^[A-Za-z0-9_-]{1,80}$/.test(value); }
 function validDateOnly(value: unknown): value is string {
   if (typeof value !== "string") return false;
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return false;
   const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
   const date = new Date(Date.UTC(year, month - 1, day));
