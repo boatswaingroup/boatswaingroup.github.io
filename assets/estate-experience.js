@@ -101,7 +101,7 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     anchors.filter(anchor=>anchor.type==='district-entry').forEach(anchor=>{
       const districtId=String(anchor.id||'').replace(/^district-/,'');
       const point=anchor.object.getWorldPosition(new THREE.Vector3());
-      districtTargets.set(districtId,new THREE.Vector3(point.x,0,point.z));
+      districtTargets.set(districtId,new THREE.Vector3(0,0,point.z));
     });
     authoredEnvironment.traverse(object=>{
       if(object.isMesh&&object.userData?.boatswain_collision===true){
