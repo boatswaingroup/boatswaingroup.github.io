@@ -143,6 +143,26 @@ try {
   await gamePage.locator('#estate3dCanvas canvas').evaluate(canvas => canvas.focus());
   await gamePage.keyboard.press('e');
   await gamePage.waitForFunction(() => window.__boatswainWorldInteraction?.lastActivated === 'farm-barn', null, { timeout: 5000 });
+  // Only narrow touch-first phones should be asked to rotate.
+  await gamePage.evaluate(() => {
+    const nativeMatchMedia = window.matchMedia.bind(window);
+    window.matchMedia = query => query === '(pointer: coarse)'
+      ? { matches: true, media: query, addEventListener() {}, removeEventListener() {} }
+      : nativeMatchMedia(query);
+    window.dispatchEvent(new Event('resize'));
+  });
+  await gamePage.setViewportSize({ width: 390, height: 844 });
+  await gamePage.waitForFunction(() => document.getElementById('gameOrientationGate')?.classList.contains('is-required'));
+  if (!(await gamePage.locator('#gameOrientationGate').isVisible())) throw new Error('Portrait phone must receive the rotation prompt');
+  await gamePage.setViewportSize({ width: 844, height: 390 });
+  await gamePage.waitForFunction(() => !document.getElementById('gameOrientationGate')?.classList.contains('is-required'));
+  if (await gamePage.locator('#gameOrientationGate').isVisible()) throw new Error('Landscape phone must be allowed into Game World');
+  await gamePage.setViewportSize({ width: 768, height: 1024 });
+  await gamePage.waitForTimeout(100);
+  if (await gamePage.locator('#gameOrientationGate').isVisible()) throw new Error('Tablet portrait view must not be forced to rotate');
+  await gamePage.setViewportSize({ width: 1440, height: 900 });
+  await gamePage.waitForTimeout(100);
+  if (await gamePage.locator('#gameOrientationGate').isVisible()) throw new Error('Desktop must not show the phone rotation prompt');
   await gamePage.close();
   if (!(await page.locator('#estateStage').count())) throw new Error('Estate development timeline control is missing');
   if (!(await page.locator('#estateDesignHome').isDisabled())) throw new Error('Home design handoff must wait until a plot is selected');
