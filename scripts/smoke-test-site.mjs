@@ -130,7 +130,6 @@ try {
       metrics: window.__boatswainWorldMetrics || null,
       anchors: window.__boatswainWorldAnchors?.length ?? null,
       districtAnchors: window.__boatswainWorldAnchors?.filter(anchor => anchor.type === 'district-entry').length ?? null,
-      collisionExtras: (() => { let count=0; window.__boatswainAuthoredWorld?.root?.traverse?.(object => { if(object.userData?.boatswain_collision===true) count++; }); return count; })()
     }));
     throw new Error('Blender world metrics failed acceptance. Diagnostics: ' + JSON.stringify(diagnostics) + '. Browser errors: ' + (gameErrors.join(' | ') || 'none captured') + '. ' + error.message);
   }
