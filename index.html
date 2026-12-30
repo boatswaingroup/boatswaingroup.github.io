@@ -808,14 +808,52 @@ async function loadStaffFarmCarePlans(){
       const title=document.createElement('strong');title.textContent=plan.title;
       const meta=document.createElement('p');meta.className='muted';
       meta.textContent=plan.assetId+' · '+plan.months+' months · '+plan.plannedQuantity+' units · '+formatKobo(plan.monthlyCostKobo)+' per month';
-      const schedule=document.createElement('div');schedule.className='muted';
+      const schedule=document.createElement('div');schedule.className='care-cost-schedule';
       const costs=Array.isArray(plan.costs)?plan.costs:[];
-      schedule.textContent=costs.map(cost=>new Date(cost.periodStart+'T00:00:00').toLocaleDateString('en-NG',{month:'short',year:'numeric'})+' — '+cost.description+': '+formatKobo(Number(cost.quantity)*Number(cost.unitCostKobo))).join(' · ');
+      for(const cost of costs){
+        const row=document.createElement('div');row.className='care-cost-row';
+        const detail=document.createElement('div');detail.className='muted';
+        const period=new Date(cost.periodStart+'T00:00:00').toLocaleDateString('en-NG',{month:'short',year:'numeric'});
+        detail.textContent=period+' · '+cost.description+' · Planned '+formatKobo(Number(cost.quantity)*Number(cost.unitCostKobo));
+        row.append(detail);
+        if(cost.actualCostKobo!==null&&cost.actualCostKobo!==undefined){
+          const actual=document.createElement('p');actual.className='muted';
+          const stamp=cost.actualRecordedAt?new Date(cost.actualRecordedAt).toLocaleString('en-NG'):'time unavailable';
+          actual.textContent='Actual '+formatKobo(cost.actualCostKobo)+' · Ref '+(cost.serviceReference||'not supplied')+' · Recorded '+stamp;
+          row.append(actual);
+        }else{
+          const form=document.createElement('form');form.className='care-cost-record formgrid';form.dataset.costId=cost.id;
+          const amount=document.createElement('input');amount.className='field';amount.name='actualCostNaira';amount.type='number';amount.min='0';amount.step='0.01';amount.placeholder='Actual cost (₦)';amount.required=true;
+          const reference=document.createElement('input');reference.className='field';reference.name='serviceReference';reference.minLength=4;reference.maxLength=160;reference.placeholder='Invoice / delivery reference';reference.required=true;
+          const submit=document.createElement('button');submit.className='btn';submit.type='submit';submit.textContent='Record actual service';
+          form.append(amount,reference,submit);row.append(form);
+        }
+        schedule.append(row);
+      }
       item.append(title,meta,schedule);box.append(item);
     }
     if(!(result.plans||[]).length)appendEmpty(box,'No saved farm care plans yet.');
   }catch(error){appendEmpty(box,error.message||'Farm care plans could not be loaded.');}
 }
+document.getElementById('staffFarmCarePlanList')?.addEventListener('submit',async event=>{
+  const form=event.target.closest('form.care-cost-record');
+  if(!form)return;
+  event.preventDefault();
+  const button=form.querySelector('button[type="submit"]'),data=Object.fromEntries(new FormData(form));
+  const amount=Number(data.actualCostNaira),actualCostKobo=Math.round(amount*100),reference=String(data.serviceReference||'').trim();
+  if(!Number.isFinite(amount)||amount<0||!Number.isSafeInteger(actualCostKobo)||reference.length<4||reference.length>160)return;
+  button.disabled=true;button.textContent='Recording…';
+  try{
+    const response=await fetch(apiBase+'/api/staff/farm/care-costs/'+encodeURIComponent(form.dataset.costId)+'/record',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+accessToken},body:JSON.stringify({actualCostKobo,serviceReference:reference})});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||'Actual service cost was not recorded.');
+    document.getElementById('staffFarmCarePlanMessage').textContent=result.message||'Actual service cost recorded with an audit trail.';
+    await loadStaffFarmCarePlans();
+  }catch(error){
+    document.getElementById('staffFarmCarePlanMessage').textContent=error.message||'Actual service cost could not be recorded.';
+    button.disabled=false;button.textContent='Record actual service';
+  }
+});
 document.getElementById('staffFarmCarePlanForm')?.addEventListener('submit',async event=>{
   event.preventDefault();
   const form=event.currentTarget,button=form.querySelector('button[type="submit"]'),message=document.getElementById('staffFarmCarePlanMessage');
