@@ -80,9 +80,9 @@ The runtime loads the start district and adjacent cells first, then streams cell
 
 ## 3. Humanoid movement and physics
 
-The present code uses a fixed 1/60 movement increment and an empty collision-obstacle list. The first implementation change replaces the fixed movement increment with measured renderer frame time and uses that same bounded delta for MakeHuman animation updates.
+The runtime now uses measured renderer frame time with a bounded delta, and the visitor movement controller is constrained to the full 1,000 m × 607.028 m project envelope. Blender-authored collision metadata is exported with static building/fence meshes and converted to simplified world-space AABBs in Three.js. The controller performs horizontal clearance checks and allows axis sliding when a diagonal move is blocked. The camera far plane is 3,200 m, the estate overview starts at approximately 1,120 m, and district overview views use Blender-authored district-entry anchors rather than the old 76 m demonstration coordinates.
 
-That corrects frame-rate-dependent movement timing, but it is not a complete physics system.
+This is a meaningful full-scale navigation foundation, not a complete physics or pathfinding system. The current collision implementation is static AABB clearance, not Rapier, a full capsule controller, a navmesh or dynamic rigid-body simulation.
 
 ### Required production implementation
 
