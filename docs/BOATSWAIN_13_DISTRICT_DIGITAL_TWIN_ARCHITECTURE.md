@@ -29,7 +29,7 @@ No proprietary software subscription or third-party asset purchase is assumed. M
 
 ## 2. The 13 proposed districts
 
-The current runtime declares the following proposed district schedule (150 acres in total). These are planning labels and conceptual area allocations, not verified cadastral boundaries. To avoid waiting for unavailable survey files, the Blender scene now uses a human-scale rectangular planning envelope of 1,000 m × 607.028 m (about 607,028 m², or 150 acres), with a perimeter, 12 m collector-road framework, entrance boulevard and district wayfinding anchors. This is a realistic dimensional concept, not a claim about the actual shape or location of the land.
+The current runtime declares the following proposed district schedule (150 acres in total). These are owner-approved dimensional planning allocations totalling 150 acres. The owner has authorized a 1,000 m × 607.028 m (about 607,028 m²) 1:1 metric reference envelope for implementation. The Blender scene uses that exact area, a perimeter, 12 m collector-road framework, entrance boulevard and district wayfinding anchors. This authorization establishes the dimensional reference; it does not provide corner coordinates, a coordinate reference system, surveyed contours or cadastral district polygons. Those details must not be invented or represented as surveyed. The current rectangle is the agreed modelling envelope, while its placement and internal district geometry remain design geometry pending coordinate control.
 
 | ID | District | Proposed acres |
 |---|---|---:|
@@ -61,7 +61,7 @@ Each district must become a genuine navigable spatial cell, not a floating label
 7. Named, stable interaction anchors and a data binding to the corresponding application records.
 8. District-level LODs, occlusion and independently loadable asset bundles.
 
-Do not stretch the current 76 m × 58 m local demonstration scene to imply it represents the entire 150-acre site. The site survey, coordinate reference system, approved masterplan, plot schedule and elevation data are required before true-scale district geometry can be certified.
+Do not stretch the current 76 m × 58 m local demonstration scene to imply it represents the entire 150-acre site. The approved 150-acre dimensions can be used now for 1:1 modelling. Coordinate reference system, corner coordinates, plot schedule and elevation data are still needed before the model can be georeferenced or its internal parcel geometry certified.
 
 ### District streaming layout
 
