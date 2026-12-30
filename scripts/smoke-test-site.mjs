@@ -4,6 +4,20 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const root = process.cwd();
+
+// The Blender source must define acreage-driven district footprints that close
+// exactly over the owner-approved 1:1 site envelope.
+const blenderMaster = await readFile(path.join(root, 'blender/boatswain_estate_scene.py'), 'utf8');
+const districtBlock = blenderMaster.match(/districts = \[([\s\S]*?)\n    \]/);
+if (!districtBlock) throw new Error('Blender master must declare the 13 district gross-area allocations');
+const districtAcres = [...districtBlock[1].matchAll(/\("(?:[^"]+)",\s*"[^"]+",\s*(\d+)\)/g)].map(match => Number(match[1]));
+if (districtAcres.length !== 13 || districtAcres.reduce((sum, acres) => sum + acres, 0) !== 150) {
+  throw new Error('Blender district gross-area schedule must contain 13 allocations totalling exactly 150 acres: ' + JSON.stringify(districtAcres));
+}
+for (const required of ['District land-use zone | ', 'gross_area_acres', 'gross_area_m2', '607.028', '1,000 m site width']) {
+  if (!blenderMaster.includes(required)) throw new Error('Blender master is missing proportional zoning requirement: ' + required);
+}
+if (!blenderMaster.includes('scene["total_landholding_acres"] = 500.0') || !blenderMaster.includes('scene["current_project_area_acres"] = 150.0') || !blenderMaster.includes('scene["remaining_land_outside_current_scope_acres"] = 350.0')) throw new Error('Digital twin must distinguish 500-acre holding, 150-acre project portion and 350 acres outside current scope');
 const mime = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',

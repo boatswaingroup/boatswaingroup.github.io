@@ -1,7 +1,7 @@
 # Boatswain 13-District Digital Twin — Production Architecture
 
 **Status:** engineering blueprint and first runtime timing correction  
-**Scope:** the 13-district, approximately 150-acre proposed estate; Game World runtime; human and livestock animation; asset production, delivery and data integration.
+**Scope:** a 150-acre development portion within the owner's 500-acre total landholding; Game World runtime; human and livestock animation; asset production, delivery and data integration. The remaining 350 acres are outside this project's current development scope.
 
 This document separates what the repository currently contains from what must be produced and verified. It is not a claim that the complete estate, survey, rigs or live operational data already exist.
 
@@ -29,7 +29,7 @@ No proprietary software subscription or third-party asset purchase is assumed. M
 
 ## 2. The 13 proposed districts
 
-The current runtime declares the following proposed district schedule (150 acres in total). These are owner-approved dimensional planning allocations totalling 150 acres. The owner has authorized a 1,000 m × 607.028 m (about 607,028 m²) 1:1 metric reference envelope for implementation. The Blender scene uses that exact area, a perimeter, 12 m collector-road framework, entrance boulevard and district wayfinding anchors. This authorization establishes the dimensional reference; it does not provide corner coordinates, a coordinate reference system, surveyed contours or cadastral district polygons. Those details must not be invented or represented as surveyed. The current rectangle is the agreed modelling envelope, while its placement and internal district geometry remain design geometry pending coordinate control.
+The total real landholding is 500 acres (approximately 2,023,428.21 m²). This project develops only a 150-acre portion (approximately 607,028.46 m²); the remaining 350 acres (approximately 1,416,399.75 m²) are not part of the current development scope. The following 13-district schedule applies only to that 150-acre portion. The owner has authorized a 1,000 m × 607.028 m 1:1 metric reference envelope for this project area. The Blender scene uses that exact area, a perimeter, 12 m collector-road framework, entrance boulevard and district wayfinding anchors. This authorization establishes the dimensional reference; it does not provide corner coordinates, a coordinate reference system, surveyed contours or cadastral district polygons. Those details must not be invented or represented as surveyed. The current rectangle is the agreed modelling envelope, while its placement and internal district geometry remain design geometry pending coordinate control.
 
 | ID | District | Proposed acres |
 |---|---|---:|
@@ -216,3 +216,29 @@ The user has instructed the team not to wait for survey uploads. Work therefore 
 The current branch begins with the first correctness fix: the Game World renderer now measures elapsed frame time, clamps unusually large deltas, reports frame-time/FPS diagnostics, and uses the same delta for humanoid movement, fish/windmill motion and MakeHuman animation mixer updates. The browser smoke test checks that measured frame timing is present and valid.
 
 This is the start of the production migration, not a claim that the physics engine, 13 completed districts, MakeHuman character or animal rigs are already delivered.
+
+## 10. Owner-approved 150-acre gross zoning model
+
+The full real landholding is 500 acres. The estate master scene models only the current 150-acre development portion, using the owner's authorized 1:1 metric planning envelope of 1,000 m × 607.028 m (approximately 607,028.46 m²). The remaining 350 acres are excluded from this project's current 3D development scope. The Blender scene now creates 13 contiguous conceptual land-use bands. Each band's depth is derived from its assigned acreage using 1 acre = 4,046.8564224 m² and the fixed 1,000 m site width. The 13 gross allocations total exactly 150 acres and their footprints close over the 607.028 m site depth. They do not represent or allocate the other 350 acres of the 500-acre holding.
+
+| District | Gross allocation |
+|---|---:|
+| Crop Plantations | 62 acres |
+| Residential Estates | 25 acres |
+| Roads & Green Corridors | 18 acres |
+| Livestock & Aquaculture | 10 acres |
+| Feed Mill | 4 acres |
+| Greenhouse & Nursery | 5 acres |
+| Market & Abattoir | 6 acres |
+| Farm Input Market | 2 acres |
+| Storage & Cold Chain | 5 acres |
+| Energy Farm | 3 acres |
+| Water & Biogas | 3 acres |
+| Waste Management | 2 acres |
+| Community & Training | 5 acres |
+| **Total** | **150 acres** |
+
+These are **gross concept zoning footprints**, not surveyed parcel boundaries. The collector roads, secondary access, drainage, green corridors and service routes must be coordinated inside this gross land-use budget; they must not be counted as additional land outside the 150-acre envelope. The bands provide a first area-proportional spatial framework, not the final best-fit site masterplan: individual districts still require internal subdivision into operational blocks, roads, setbacks, buffers, building pads, drainage and landscape zones. Final geometry must be refined for practical adjacency, access, environmental separation and operational flow while preserving each approved area allocation.
+
+The synthetic terrain mesh and zoning surfaces use the same procedural relief function so the coloured district footprints follow the rendered ground. This relief is a visualization aid, not measured topography. The 1:1 dimensions and gross acreage totals are owner-authorized implementation references for the 150-acre project portion only; the remaining 350 acres are out of scope; georeferenced boundary bearings, corner coordinates, levels and cadastral parcel lines have not been provided.
+
