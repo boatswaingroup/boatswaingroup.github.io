@@ -48,7 +48,7 @@ An active administrator can save or verify a plot's position through:
 
 `PATCH /api/staff/estates/:estateId/plots/:plotId/spatial-location`
 
-The API rejects coordinates outside the 1,000 m × 607.028 m project envelope and requires a spatial reference before verification. The 3D client creates a live plot marker only when the record has verified coordinates and a spatial reference. Published but unmapped plots remain selectable in the business inventory and are shown only with a district overview. They are never assigned to illustrative parcel markers.
+The API rejects coordinates outside the 1,000 m × 607.028 m project envelope and requires a spatial reference before verification. The 3D client creates a small verified-location pin only when the record has verified coordinates and a spatial reference. This is a point location, not a surveyed parcel boundary or polygon; the plot area is not used to invent a square shape. Published but unmapped plots remain selectable in the business inventory and are shown only with a district overview. They are never assigned to illustrative parcel markers.
 
 No plot coordinates have been fabricated. Existing plot records remain unmapped until an approved measured/verified schedule is entered.
 
