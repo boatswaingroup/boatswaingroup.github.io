@@ -50,9 +50,13 @@ assert.ok(estateExperience.includes("markerType:'verified-location-pin'") && est
 assert.ok(estateExperience.includes("./assets/3d/boatswain-estate.glb"), 'The estate experience must load the authored Blender GLB when available');
 const blenderScene = await fs.readFile(new URL('../blender/boatswain_estate_scene.py', import.meta.url), 'utf8');
 const blenderWorkflow = await fs.readFile(new URL('../.github/workflows/build-estate-3d-assets.yml', import.meta.url), 'utf8');
+const glbValidator = await fs.readFile(new URL('../scripts/validate-estate-glb.py', import.meta.url), 'utf8');
+const browserSmoke = await fs.readFile(new URL('../scripts/smoke-test-site.mjs', import.meta.url), 'utf8');
 const plotSpatialMigration = await fs.readFile(new URL('../supabase/migrations/20261230130000_boatswain_plot_spatial_verification.sql', import.meta.url), 'utf8');
 assert.ok(blenderScene.includes('def build_scene()') && blenderScene.includes('bpy.ops.export_scene.gltf'), 'The authored estate scene must have a reproducible Blender GLB exporter');
 assert.ok(blenderWorkflow.includes('blender --background') && blenderWorkflow.includes('boatswain-estate.glb') && blenderWorkflow.includes('actions/upload-artifact@v4'), 'CI must build and retain the authored 3D estate GLB for review');
+assert.ok(glbValidator.includes('district_anchor_ids') && glbValidator.includes('collision_node_count < 10') && glbValidator.includes('internal_access_count < 1'), 'The generated GLB validator must enforce district anchors, collision meshes and internal access geometry');
+assert.ok(blenderWorkflow.includes('BOATSWAIN_EXPECT_FULL_AUTHORED_GLTF:') && blenderWorkflow.includes('node scripts/smoke-test-site.mjs') && browserSmoke.includes("process.env.BOATSWAIN_EXPECT_FULL_AUTHORED_GLTF === 'true'"), 'Full browser acceptance must run against the freshly exported Blender asset rather than a stale repository GLB');
 assert.ok(blenderScene.includes('site_width, site_depth = 1000.0, 607.028') && blenderScene.includes('scene.unit_settings.scale_length = 1.0'), 'The Blender estate must preserve the owner-approved 150-acre dimensions at one metre per Blender unit');
 assert.ok(blenderScene.includes('scene["approved_site_area_acres"] = 150.0') && blenderScene.includes('scene["approved_site_length_m"] = 1000.0') && blenderScene.includes('scene["approved_site_width_m"] = 607.028'), 'The exported estate must carry explicit approved metric dimensions');
 assert.ok(blenderScene.includes('def create_150_acre_district_framework()') && /marker\["district_id"\]\s*=\s*district_id/.test(blenderScene) && /marker\["proposed_area_acres"\]\s*=\s*acres/.test(blenderScene), 'The master scene must expose stable anchors and acreage metadata for all 13 district planning areas');
