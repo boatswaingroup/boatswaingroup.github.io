@@ -7,7 +7,7 @@ Run:
 
 The .blend is the editable source of truth. The .glb is the optimized runtime
 handoff for Three.js. Dimensions are in metres; plot positions are a visual
-concept until replaced with surveyed/cadastral geometry.
+1:1 metric dimensional reference authorized by the owner; internal parcel geometry remains design geometry.
 """
 import argparse
 import math
@@ -256,8 +256,8 @@ def create_tree(x, y, scale=1.0):
 def create_site_terrain():
     """A gently contoured, subdivided tropical site surface with a natural edge."""
     verts, faces = [], []
-    # Conceptual 150-acre rectangular estate: 1,000 m x 607.028 m.
-    # This is a metric planning envelope, not a surveyed cadastral boundary.
+    # Owner-approved 150-acre 1:1 metric modelling envelope: 1,000 m x 607.028 m.
+    # No georeferenced corner coordinates or surveyed elevation surface were supplied.
     site_width, site_depth = 1000.0, 607.028
     nx, ny = 160, 98
     for j in range(ny + 1):
@@ -288,7 +288,7 @@ def create_site_terrain():
         polygon.use_smooth = True
     solid = terrain.modifiers.new("Terrain depth", "SOLIDIFY")
     solid.thickness = .22
-    terrain["surface_type"] = "conceptual 150-acre metric tropical estate terrain; synthetic relief, not survey"
+    terrain["surface_type"] = "owner-approved 150-acre 1:1 metric envelope; synthetic relief pending georeferenced elevation data"
     return terrain
 
 
@@ -314,7 +314,7 @@ def create_palm(x, y, scale=1.0):
 
 
 def create_site_edge():
-    """Metric 150-acre conceptual perimeter, controlled entrance and boundary."""
+    """Owner-approved 150-acre 1:1 metric envelope perimeter and controlled entrance."""
     half_w, half_d = 500.0, 303.514
     for x in range(-496, 497, 16):
         if abs(x) > 12:
@@ -719,11 +719,14 @@ def build_scene():
     scene["runtime_export"] = "glTF 2.0 binary (.glb)"
     scene["units"] = "metres"
     scene["current_visual_scene_extent_m"] = "1000 x 607.028"
-    scene["conceptual_site_area_acres"] = 150.0
+    scene["approved_site_area_acres"] = 150.0
+    scene["approved_site_length_m"] = 1000.0
+    scene["approved_site_width_m"] = 607.028
+    scene["runtime_unit_scale"] = "1 Blender unit = 1 metre"
     scene["full_development_reference_area_acres"] = 150
     scene["site_dimension_assumption"] = "1000 m x 607.028 m rectangular planning envelope; approximately 607028 m2 = 150 acres"
-    scene["full_site_geometry_status"] = "Conceptual human-scale metric masterplan; not cadastral survey or legal plot boundary"
-    scene["district_schedule_status"] = "13 planning districts with proposed acreage allocations; exact surveyed polygons pending"
+    scene["full_site_geometry_status"] = "Owner-approved 1:1 metric 150-acre modelling envelope; georeferenced cadastral boundaries not supplied"
+    scene["district_schedule_status"] = "13 owner-approved planning allocations totalling 150 acres; internal district polygons remain design geometry"
     scene["terrain_status"] = "Synthetic low-relief tropical terrain for visualization; not topographic survey"
 
     # Set a useful material-preview viewport for artists opening the .blend.
