@@ -53,7 +53,7 @@ The API rejects coordinates outside the 1,000 m × 607.028 m project envelope an
 No plot coordinates have been fabricated. Existing plot records remain unmapped until an approved measured/verified schedule is entered.
 
 ### Farm stock
-The Game World reads the existing read-only `/api/farm/market` endpoint. Quantities come from `FarmInventoryBalance`. Blender animal models are explicitly `visualOnly`; names such as Cow 1 or Fish 1 do not represent physical livestock IDs, holdings or available stock. When the ledger is unavailable or has no positive stock, the UI says so instead of displaying demonstration counts.
+The Game World reads the existing read-only `/api/farm/market` endpoint. Recorded on-hand quantities come from `FarmInventoryBalance`. The Game World labels them as ledger quantities; this read-only display does not independently confirm a physical stocktake. Blender animal models are explicitly `visualOnly`; names such as Cow 1 or Fish 1 do not represent physical livestock IDs, holdings or available stock. When the ledger is unavailable or has no positive stock, the UI says so instead of displaying demonstration counts.
 
 The Game World does not itself execute purchases, sales or care completion. Those remain authenticated backend transactions and operational records.
 
