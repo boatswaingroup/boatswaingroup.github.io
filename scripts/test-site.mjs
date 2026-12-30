@@ -46,6 +46,9 @@ const blenderScene = await fs.readFile(new URL('../blender/boatswain_estate_scen
 const blenderWorkflow = await fs.readFile(new URL('../.github/workflows/build-estate-3d-assets.yml', import.meta.url), 'utf8');
 assert.ok(blenderScene.includes('def build_scene()') && blenderScene.includes('bpy.ops.export_scene.gltf'), 'The authored estate scene must have a reproducible Blender GLB exporter');
 assert.ok(blenderWorkflow.includes('blender --background') && blenderWorkflow.includes('boatswain-estate.glb') && blenderWorkflow.includes('actions/upload-artifact@v4'), 'CI must build and retain the authored 3D estate GLB for review');
+assert.ok(blenderScene.includes('site_width, site_depth = 1000.0, 607.028') && blenderScene.includes('scene.unit_settings.scale_length = 1.0'), 'The Blender estate must preserve the owner-approved 150-acre dimensions at one metre per Blender unit');
+assert.ok(blenderScene.includes('scene["approved_site_area_acres"] = 150.0') && blenderScene.includes('scene["approved_site_length_m"] = 1000.0') && blenderScene.includes('scene["approved_site_width_m"] = 607.028'), 'The exported estate must carry explicit approved metric dimensions');
+assert.ok(blenderScene.includes('def create_150_acre_district_framework()') && blenderScene.includes('marker["proposed_area_acres"] = acres'), 'The master scene must expose stable anchors and acreage metadata for all 13 district planning areas');
 
 const designer = await fs.readFile(new URL('../home-designer.html', import.meta.url), 'utf8');
 assert.ok(designer.includes('window.__boatswainReturnToPlan=()=>') && designer.includes('window.__boatswainShowWalkView=(design)=>') && designer.includes('window.__boatswainDesignDocument=designDocument') && designer.includes('onclick="window.__boatswainReturnToPlan?.()"') && designer.includes('onclick="window.__boatswainShowWalkView?.('), 'Home Designer view transitions must be wired from the UI scope into the renderer scope');
