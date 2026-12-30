@@ -52,6 +52,10 @@ try {
     window.open = (url) => { window.__boatswainOpenedUrl = String(url); return null; };
     // Exercise the intentional no-API fallback even though the production HTML
     // is configured with the Supabase project URL.
+    const nativeMatchMedia = window.matchMedia.bind(window);
+    window.matchMedia = query => query === '(pointer: coarse)'
+      ? { matches: true, media: query, addEventListener() {}, removeEventListener() {} }
+      : nativeMatchMedia(query);
     const originalQuerySelector = Document.prototype.querySelector;
     Document.prototype.querySelector = function (selector) {
       if (selector === 'meta[name="boatswain-api-url"]') return { content: '' };
