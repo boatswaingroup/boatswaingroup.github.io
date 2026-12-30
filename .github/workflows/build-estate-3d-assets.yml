@@ -44,13 +44,21 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p assets/3d assets/3d/characters/source
+          RENDER_ARGS=()
+          if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
+            RENDER_ARGS+=(--skip-render)
+          else
+            RENDER_ARGS+=(--render-output assets/3d/boatswain-estate-preview.png)
+          fi
           PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}" blender --background --factory-startup --python blender/boatswain_estate_scene.py -- \
             --blend-output assets/3d/boatswain-estate.blend \
             --glb-output assets/3d/boatswain-estate.glb \
-            --render-output assets/3d/boatswain-estate-preview.png
+            "${RENDER_ARGS[@]}"
           test -s assets/3d/boatswain-estate.blend
           test -s assets/3d/boatswain-estate.glb
-          test -s assets/3d/boatswain-estate-preview.png
+          if [[ "${GITHUB_EVENT_NAME}" != "pull_request" ]]; then
+            test -s assets/3d/boatswain-estate-preview.png
+          fi
           if find assets/3d/characters/source -type f -print | grep -Eiq '\.(fbx|obj|glb|gltf)$'; then
             blender --background --factory-startup --python blender/import_makehuman_character.py -- \
               --input-dir assets/3d/characters/source --output-dir assets/3d/characters/runtime
