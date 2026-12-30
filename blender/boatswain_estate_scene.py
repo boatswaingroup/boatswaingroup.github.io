@@ -360,40 +360,82 @@ def create_150_acre_district_framework():
     for side in (-1,1):
         cube("Masterplan | entrance boulevard shoulder",(side*7.2,-151.5,.02),(2.0,303.0,.08),laterite,.03)
 
+    # Gross land-use zoning: 13 contiguous bands span the approved 1,000 m
+    # site length. Each band's width is derived directly from its acreage.
+    # Roads and green corridors are layered within these gross allocations,
+    # not added as extra acreage outside the 150-acre site.
     districts = [
-        ("crop-plantations","Crop Plantations",62,-365,215),
-        ("residential-estates","Residential Estates",25,0,-225),
-        ("roads-green-corridors","Roads & Green Corridors",18,0,0),
-        ("livestock-aquaculture","Livestock & Aquaculture",10,-255,100),
-        ("feed-mill","Feed Mill",4,-70,210),
-        ("greenhouse-nursery","Greenhouse & Nursery",5,125,210),
-        ("market-abattoir","Market & Abattoir",6,250,-210),
-        ("farm-input-market","Farm Input Market",2,80,-210),
-        ("storage-cold-chain","Storage & Cold Chain",5,-120,-210),
-        ("energy-farm","Energy Farm",3,375,175),
-        ("water-biogas","Water & Biogas",3,375,-30),
-        ("waste-management","Waste Management",2,375,-235),
-        ("community-training","Community & Training",5,120,95),
+        ("crop-plantations","Crop Plantations",62),
+        ("residential-estates","Residential Estates",25),
+        ("roads-green-corridors","Roads & Green Corridors",18),
+        ("livestock-aquaculture","Livestock & Aquaculture",10),
+        ("feed-mill","Feed Mill",4),
+        ("greenhouse-nursery","Greenhouse & Nursery",5),
+        ("market-abattoir","Market & Abattoir",6),
+        ("farm-input-market","Farm Input Market",2),
+        ("storage-cold-chain","Storage & Cold Chain",5),
+        ("energy-farm","Energy Farm",3),
+        ("water-biogas","Water & Biogas",3),
+        ("waste-management","Waste Management",2),
+        ("community-training","Community & Training",5),
     ]
-    for district_id, label, acres, x, y in districts:
-        marker = interaction_marker("District | "+label, "district-"+district_id,
-                                    "district-entry", (x,y,1.0))
-        marker["district_id"] = district_id
-        marker["district_name"] = label
-        marker["proposed_area_acres"] = acres
-        # Survey-independent wayfinding label for the concept model.
-        curve = bpy.data.curves.new("District sign | "+label, "FONT")
-        curve.body = label.upper()+"\\n"+str(acres)+" PROPOSED ACRES"
-        curve.size = 8.0
-        curve.extrude = .025
-        obj = bpy.data.objects.new("District wayfinding | "+district_id, curve)
+    site_width, site_depth = 1000.0, 607.028
+    acres_to_m2 = 4046.8564224
+    palette = [
+        (.25,.43,.18),(.72,.61,.38),(.37,.47,.34),(.48,.34,.22),
+        (.58,.39,.25),(.24,.48,.29),(.55,.31,.22),(.63,.48,.27),
+        (.42,.45,.43),(.30,.42,.25),(.18,.39,.48),(.39,.34,.30),(.48,.43,.29)
+    ]
+    y_cursor = -site_depth/2
+    for index, (district_id, label, acres) in enumerate(districts):
+        band_depth = acres * acres_to_m2 / site_width
+        y0, y1 = y_cursor, y_cursor + band_depth
+        zone_mat = material("District zoning | "+label, palette[index], .92)
+        # Conform the conceptual district footprint to the same synthetic
+        # terrain function used by the master terrain mesh.
+        nx_zone, ny_zone = 40, max(2, int(round(band_depth/8)))
+        verts, faces = [], []
+        for j in range(ny_zone+1):
+            y = y0 + band_depth*j/ny_zone
+            for i in range(nx_zone+1):
+                x = -site_width/2 + site_width*i/nx_zone
+                z = .85*math.sin(x*.0065)*math.cos(y*.008) + .42*math.sin((x+y)*.011)
+                z *= min(1.0,max(.2,(site_width/2-abs(x))/35),max(.2,(site_depth/2-abs(y))/28))
+                verts.append((x,y,z+.045))
+        for j in range(ny_zone):
+            for i in range(nx_zone):
+                a=j*(nx_zone+1)+i
+                faces.append((a,a+1,a+nx_zone+2,a+nx_zone+1))
+        mesh=bpy.data.meshes.new("District footprint | "+district_id)
+        mesh.from_pydata(verts,[],faces);mesh.materials.append(zone_mat);mesh.update()
+        zone=bpy.data.objects.new("District land-use zone | "+label,mesh)
+        bpy.context.collection.objects.link(zone)
+        zone["district_id"]=district_id
+        zone["district_name"]=label
+        zone["gross_area_acres"]=acres
+        zone["gross_area_m2"]=round(acres*acres_to_m2,3)
+        zone["area_method"]="1,000 m site width multiplied by derived band depth; conceptual gross allocation"
+        marker_x, marker_y = -430.0, (y0+y1)/2
+        marker=interaction_marker("District | "+label,"district-"+district_id,
+                                  "district-entry",(marker_x,marker_y,3.0))
+        marker["district_id"]=district_id
+        marker["district_name"]=label
+        marker["proposed_area_acres"]=acres
+        marker["gross_area_m2"]=round(acres*acres_to_m2,3)
+        curve=bpy.data.curves.new("District sign | "+label,"FONT")
+        curve.body=label.upper()+"\\n"+str(acres)+" GROSS ACRES"
+        curve.size=5.0
+        curve.extrude=.018
+        obj=bpy.data.objects.new("District wayfinding | "+district_id,curve)
         bpy.context.collection.objects.link(obj)
-        obj.location = (x,y,2.2)
-        obj.rotation_euler[0] = math.radians(90)
-        obj["district_id"] = district_id
-        obj["proposed_area_acres"] = acres
-        # Distinct entry plaza marks the district without pretending its final parcel boundary is surveyed.
-        cube("District entry apron | "+district_id,(x,y-12,.10),(18,8,.2),path_mat,.06)
+        obj.location=(marker_x,marker_y,4.0)
+        obj.rotation_euler[0]=math.radians(90)
+        obj["district_id"]=district_id
+        obj["gross_area_acres"]=acres
+        y_cursor=y1
+    if abs(y_cursor-site_depth/2) > .01:
+        raise RuntimeError("District gross acreage bands do not fill the approved 150-acre envelope")
+
 
 
 def add_building_facade_details(name, x, y, width, depth):
