@@ -36,7 +36,7 @@ ALTER TABLE "Plot"
 ALTER TABLE "Plot"
   ADD CONSTRAINT "Plot_spatialVerifiedBy_fkey"
   FOREIGN KEY ("spatialVerifiedBy") REFERENCES "Customer"("id")
-  ON DELETE SET NULL ON UPDATE CASCADE;
+  ON DELETE RESTRICT ON UPDATE CASCADE;
 
 CREATE INDEX "Plot_estateId_spatialVerified_idx"
   ON "Plot"("estateId", "spatialVerified")
