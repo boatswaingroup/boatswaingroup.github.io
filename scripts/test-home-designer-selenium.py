@@ -80,6 +80,9 @@ try:
     driver.set_page_load_timeout(25)
     browser_errors = []
     driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": """
+      // Keep Selenium's interaction/orientation suite light; the Playwright
+      // smoke suite separately loads and validates the full Blender GLB.
+      window.__BOATSWAIN_TEST_DISABLE_GLTF = true;
       // Simulate touch-first input so the phone/tablet orientation distinction
       // is tested independently of the desktop CI runner hardware.
       const nativeMatchMedia = window.matchMedia.bind(window);
