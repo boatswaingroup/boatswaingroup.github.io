@@ -72,6 +72,12 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     });
     scene.add(authoredEnvironment);
     authoredEnvironmentActive=true;
+    const plotGroundRay=new THREE.Raycaster();
+    livePlotMeshes.forEach(marker=>{
+      plotGroundRay.set(new THREE.Vector3(marker.position.x,30,marker.position.z),new THREE.Vector3(0,-1,0));
+      const hit=plotGroundRay.intersectObject(authoredEnvironment,true)[0];
+      if(hit)marker.position.y=hit.point.y+.24;
+    });
     // Hide the old procedural environment so it cannot double up with the
     // authored geometry. Keep the avatar, lights, camera and interaction UI.
     [ground,road,farmAccessRoad,footpath,streetLights,landscapeGroup,communityGroup,districtGroup,farm]
@@ -81,7 +87,7 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     plotGroup.visible=true;
     plotGroup.children.forEach(object=>{
       if(object.isLineSegments){object.visible=false;return;}
-      if(object.isMesh&&object.material){
+      if(object.isMesh&&object.material&&object.userData?.spatialVerified!==true){
         object.material.transparent=true;object.material.opacity=0;object.material.depthWrite=false;
       }
     });
@@ -722,10 +728,9 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
       plots.forEach((mesh,index)=>{mesh.userData={code:'MODEL-'+String(index+1).padStart(2,'0'),status:'concept',source:'concept'};mesh.material.color.set(colors.concept);});
       // A business record is not a spatial plot. Only a survey-verified worldX/worldZ pair may create a live 3D parcel marker.
       livePlotMeshes.forEach(mesh=>plotGroup.remove(mesh));livePlotMeshes.length=0;
-      livePlots.filter(item=>item.spatialVerified===true&&Number.isFinite(Number(item.worldX))&&Number.isFinite(Number(item.worldZ))&&typeof item.spatialReference==='string'&&item.spatialReference.trim()).forEach(item=>{
-        const side=Math.max(4,Math.min(80,Math.sqrt(Number(item.sizeSqm)||100)));
-        const marker=new THREE.Mesh(new THREE.BoxGeometry(side,.22,side),new THREE.MeshStandardMaterial({color:colors.available,roughness:.82,transparent:true,opacity:.72}));
-        marker.position.set(Number(item.worldX),.12,Number(item.worldZ));marker.userData={code:item.plotCode,id:item.id,status:item.status,source:'live',sizeSqm:item.sizeSqm,priceKobo:item.priceKobo,worldX:Number(item.worldX),worldZ:Number(item.worldZ),worldRotation:Number(item.worldRotation)||0,spatialVerified:true,spatialReference:item.spatialReference};marker.rotation.y=THREE.MathUtils.degToRad(Number(item.worldRotation)||0);
+      livePlots.filter(item=>item.spatialVerified===true&&Number.isFinite(Number(item.worldX))&&Number(item.worldX)>=-500&&Number(item.worldX)<=500&&Number.isFinite(Number(item.worldZ))&&Number(item.worldZ)>=-303.514&&Number(item.worldZ)<=303.514&&typeof item.spatialReference==='string'&&item.spatialReference.trim()).forEach(item=>{
+        const marker=new THREE.Mesh(new THREE.CylinderGeometry(1.35,1.35,.42,16),new THREE.MeshStandardMaterial({color:colors.available,roughness:.82,metalness:.08}));
+        marker.position.set(Number(item.worldX),.22,Number(item.worldZ));marker.userData={code:item.plotCode,id:item.id,status:item.status,source:'live',sizeSqm:item.sizeSqm,priceKobo:item.priceKobo,worldX:Number(item.worldX),worldZ:Number(item.worldZ),worldRotation:Number(item.worldRotation)||0,spatialVerified:true,spatialReference:item.spatialReference,markerType:'verified-location-pin'};marker.rotation.y=THREE.MathUtils.degToRad(Number(item.worldRotation)||0);
         marker.castShadow=true;marker.receiveShadow=true;plotGroup.add(marker);livePlotMeshes.push(marker);
       });
       if(detail)detail.textContent=livePlots.length?livePlots.length+' published available plot record(s) loaded; '+livePlotMeshes.length+' have verified spatial positions. Unmapped plots remain in the selector only.':(liveEstate?.name||'This estate')+' has no available plots published at the moment. Concept markers are not allocations.';
