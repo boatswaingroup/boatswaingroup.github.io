@@ -70,7 +70,7 @@ jobs:
           file assets/3d/boatswain-estate.glb
           ls -lh assets/3d/boatswain-estate.glb
       - name: Set up Node.js for fresh Blender asset browser acceptance
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '24'
       - name: Install Playwright Chromium for fresh Blender asset acceptance
