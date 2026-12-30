@@ -164,9 +164,6 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     window.__boatswainAuthoredWorld={loaded:false,error:String(error)};
   });
   };
-  window.addEventListener('resize',startAuthoredWorldLoad);
-  window.addEventListener('orientationchange',startAuthoredWorldLoad);
-  startAuthoredWorldLoad();
   scene.add(new THREE.HemisphereLight('#f5fff7', '#71836d', 2.1));
   const sun = new THREE.DirectionalLight('#fff2d3', 2.5);
   sun.position.set(-12, 24, 15); sun.castShadow = !compactDevice;
@@ -1051,6 +1048,11 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   });
   setStage(2);
   setCameraPreset('estate');
+  // Start the authored GLB only after every runtime registry, collision list,
+  // plot marker helper and animation callback has been initialized.
+  window.addEventListener('resize',startAuthoredWorldLoad);
+  window.addEventListener('orientationchange',startAuthoredWorldLoad);
+  startAuthoredWorldLoad();
   window.__boatswainEstateAvatar=avatar;
   window.__boatswainEstateReady=true;
   void loadEstateInventory();
