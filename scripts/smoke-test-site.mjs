@@ -76,6 +76,14 @@ try {
     throw new Error('Game World 3D module remained on its loading placeholder instead of rendering or showing a WebGL fallback');
   }
   await gamePage.waitForFunction(() => window.__boatswainEstateReady === true && !!window.__boatswainAvatarAppearance, null, { timeout: 10000 });
+  await gamePage.waitForFunction(() => {
+    const stats = window.__boatswainFrameStats;
+    return !!stats && stats.frameTimeMs > 0 && stats.deltaSeconds > 0 && stats.deltaSeconds <= 0.05;
+  }, null, { timeout: 10000 });
+  const frameStats = await gamePage.evaluate(() => window.__boatswainFrameStats);
+  if (!Number.isFinite(frameStats.fps) || frameStats.fps <= 0) {
+    throw new Error('Game World must expose valid measured frame timing: ' + JSON.stringify(frameStats));
+  }
   const visitorAppearance = await gamePage.evaluate(() => window.__boatswainAvatarAppearance);
   if (visitorAppearance.kind !== 'detailed-procedural-full-body' || visitorAppearance.meshCount < 45 ||
       !visitorAppearance.hair || !visitorAppearance.face ||

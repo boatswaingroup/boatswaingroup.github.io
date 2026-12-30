@@ -474,7 +474,7 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   let makeHumanMixer=null;
   let makeHumanActions={idle:null,walk:null};
   let makeHumanActiveAction=null;
-  const makeHumanClock=new THREE.Clock();
+  // The renderer's timestamp is the single authoritative simulation clock.
   function setMakeHumanMotion(moving){
     const next=moving?makeHumanActions.walk:makeHumanActions.idle;
     if(!next||next===makeHumanActiveAction)return;
@@ -899,9 +899,24 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   }
   function resize(){const w=mount.clientWidth||800,h=mount.clientHeight||470;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
   new ResizeObserver(resize).observe(mount);resize();
-  renderer.setAnimationLoop(()=>{
-    windmill.rotation.z-=.012;
-    fishSchool.rotation.y+=.0018;
+  let previousFrameTimestamp=null;
+  let smoothedFrameTimeMs=1000/60;
+  renderer.setAnimationLoop((timestamp)=>{
+    // Drive every moving system from elapsed wall-clock time, not a fixed
+    // per-frame increment. Clamp long background-tab pauses to avoid jumps.
+    const frameTimestamp=Number.isFinite(timestamp)?timestamp:performance.now();
+    const rawFrameTimeMs=previousFrameTimestamp===null?1000/60:Math.max(0,frameTimestamp-previousFrameTimestamp);
+    previousFrameTimestamp=frameTimestamp;
+    const deltaSeconds=THREE.MathUtils.clamp(rawFrameTimeMs/1000,0,0.05);
+    if(rawFrameTimeMs>0)smoothedFrameTimeMs+=(rawFrameTimeMs-smoothedFrameTimeMs)*0.12;
+    window.__boatswainFrameStats={
+      frameTimeMs:rawFrameTimeMs,
+      deltaSeconds,
+      fps:smoothedFrameTimeMs>0?1000/smoothedFrameTimeMs:0,
+      deltaClamped:rawFrameTimeMs>50
+    };
+    windmill.rotation.z-=0.72*deltaSeconds;
+    fishSchool.rotation.y+=0.108*deltaSeconds;
     if(worldInteractionPrompt&&window.__boatswainWorldAnchors?.length){
       const avatarPosition=avatar.getWorldPosition(new THREE.Vector3());
       const candidates=window.__boatswainWorldAnchors.map(anchor=>({anchor,position:anchor.object.getWorldPosition(new THREE.Vector3())}))
@@ -928,10 +943,10 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     const target=new THREE.Vector3(0,0,0);
     let visitorMoving=false;
     if(!renderer.xr.isPresenting&&!panoramicLook){
-      if(avatarWalking){const delta=Math.min(.05,renderer.info.render.frame?1/60:1/60);visitorMoving=moveAvatar(delta);cameraTarget.lerp(new THREE.Vector3(avatar.position.x,avatar.position.y+1.1,avatar.position.z),.16);camera.position.set(avatar.position.x+Math.sin(walkHeading)*4.2,avatar.position.y+2.35,avatar.position.z+Math.cos(walkHeading)*4.2);camera.lookAt(avatar.position.x-Math.sin(walkHeading)*2.2,avatar.position.y+1.48+walkPitch,avatar.position.z-Math.cos(walkHeading)*2.2);}
+      if(avatarWalking){visitorMoving=moveAvatar(deltaSeconds);cameraTarget.lerp(new THREE.Vector3(avatar.position.x,avatar.position.y+1.1,avatar.position.z),.16);camera.position.set(avatar.position.x+Math.sin(walkHeading)*4.2,avatar.position.y+2.35,avatar.position.z+Math.cos(walkHeading)*4.2);camera.lookAt(avatar.position.x-Math.sin(walkHeading)*2.2,avatar.position.y+1.48+walkPitch,avatar.position.z-Math.cos(walkHeading)*2.2);}
       else{cameraTarget.lerp(cameraGoal,.085);orbit+=(orbitGoal-orbit)*.085;tilt+=(tiltGoal-tilt)*.085;distance+=(distanceGoal-distance)*.085;camera.position.set(cameraTarget.x+Math.sin(orbit)*Math.cos(tilt)*distance,cameraTarget.y+Math.sin(tilt)*distance,cameraTarget.z+Math.cos(orbit)*Math.cos(tilt)*distance);camera.lookAt(cameraTarget);}
     }
-    if(makeHumanMixer){setMakeHumanMotion(visitorMoving);makeHumanMixer.update(makeHumanClock.getDelta());}
+    if(makeHumanMixer){setMakeHumanMotion(visitorMoving);makeHumanMixer.update(deltaSeconds);}
     renderer.render(scene,camera);
   });
   setStage(2);
