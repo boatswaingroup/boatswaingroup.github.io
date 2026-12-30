@@ -116,6 +116,8 @@ try {
     }));
     throw new Error('Blender GLB did not report a load result. Diagnostics: ' + JSON.stringify(diagnostics) + '. Browser errors: ' + (gameErrors.join(' | ') || 'none captured') + '. ' + error.message);
   }
+  const requireFullAsset = process.env.BOATSWAIN_EXPECT_FULL_AUTHORED_GLTF === 'true';
+  if (requireFullAsset) {
   const authoredWorldState = await gamePage.evaluate(() => window.__boatswainAuthoredWorld);
   if (authoredWorldState?.loaded !== true) {
     throw new Error('Blender GLB failed to load: ' + JSON.stringify(authoredWorldState) + '. Browser errors: ' + (gameErrors.join(' | ') || 'none captured'));
@@ -155,6 +157,17 @@ try {
   if (worldMetrics.operationalStock?.status !== 'unavailable') {
     throw new Error('The no-API smoke environment must not invent operational livestock stock: ' + JSON.stringify(worldMetrics.operationalStock));
   }
+  } else {
+    const authoredWorldState = await gamePage.evaluate(() => window.__boatswainAuthoredWorld);
+    if (authoredWorldState?.loaded !== true) {
+      throw new Error('Existing Blender GLB did not load in the repository smoke test: ' + JSON.stringify(authoredWorldState));
+    }
+    const operationalStock = await gamePage.evaluate(() => window.__boatswainOperationalFarmStock);
+    if (operationalStock?.status !== 'unavailable') {
+      throw new Error('The no-API smoke environment must not invent operational livestock stock: ' + JSON.stringify(operationalStock));
+    }
+    console.log('Full district/collision acceptance is run against the freshly exported GLB in build-estate-3d-assets workflow.');
+  }
   const visitorAppearance = await gamePage.evaluate(() => window.__boatswainAvatarAppearance);
   if (visitorAppearance.kind !== 'detailed-procedural-full-body' || visitorAppearance.meshCount < 45 ||
       !visitorAppearance.hair || !visitorAppearance.face ||
@@ -162,6 +175,7 @@ try {
     throw new Error('Game World visitor must render a detailed full-body character with hair, face, clothing and footwear: ' + JSON.stringify(visitorAppearance));
   }
   await gamePage.waitForFunction(() => window.__boatswainAnimalWorld?.source === 'Blender GLB', null, { timeout: 20000 });
+  if (requireFullAsset) {
   const animalWorldState = await gamePage.evaluate(() => ({
     count: window.__boatswainAnimalWorld?.count || 0,
     selectable: [...document.querySelectorAll('#estateAnimalPicker option')].filter(option => option.value).length,
@@ -200,6 +214,7 @@ try {
   await gamePage.locator('#estate3dCanvas canvas').evaluate(canvas => canvas.focus());
   await gamePage.keyboard.press('e');
   await gamePage.waitForFunction(() => window.__boatswainWorldInteraction?.lastActivated === 'farm-barn', null, { timeout: 5000 });
+  }
   await gamePage.evaluate(() => {
     const nativeMatchMedia = window.matchMedia.bind(window);
     window.matchMedia = query => query === '(pointer: coarse)'
