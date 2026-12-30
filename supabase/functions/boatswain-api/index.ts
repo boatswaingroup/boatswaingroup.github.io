@@ -863,7 +863,7 @@ Deno.serve(async (req: Request) => {
       })),priceStatus:"INDICATIVE_OBSERVATIONS_ONLY",message:"Quotes are manually recorded indicative observations. They are not live exchange prices or guaranteed buy-back offers."},200,origin);
     }
     if(req.method==="GET"&&path==="/api/staff/farm/care-plans"){
-      const {data,error}=await db.from("FarmCarePlan").select('id,assetId,title,startDate,months,plannedQuantity,monthlyCostKobo,currency,notes,createdBy,createdAt,costs:FarmCareCost(id,periodStart,description,quantity,unitCostKobo,actualCostKobo,serviceReference,recordedAt)').order("createdAt",{ascending:false}).limit(200);
+      const {data,error}=await db.from("FarmCarePlan").select('id,assetId,title,startDate,months,plannedQuantity,monthlyCostKobo,currency,notes,createdBy,createdAt,costs:FarmCareCost(id,periodStart,description,quantity,unitCostKobo,actualCostKobo,serviceReference,recordedAt,actualRecordedAt,actualRecordedBy)').order("createdAt",{ascending:false}).limit(200);
       if(error)throw error;
       return response({plans:data??[],message:"Care plan values are estimates. Actual service delivery and costs must be recorded separately."},200,origin);
     }
@@ -888,6 +888,20 @@ Deno.serve(async (req: Request) => {
       });
       if(error)return fail(error.message??"Unable to create farm care plan",400,origin);
       return response({plan:data,message:"Itemized care schedule saved. Each month has planned costs; record actual service and costs separately."},201,origin);
+    }
+    const farmCareCostMatch=path.match(/^\\/api\\/staff\\/farm\\/care-costs\\/([^/]+)\\/record$/);
+    if(req.method==="POST"&&farmCareCostMatch){
+      const costId=decodeURIComponent(farmCareCostMatch[1]),body=await readJson(req);
+      const actualCostKobo=Number(body?.actualCostKobo);
+      const serviceReference=typeof body?.serviceReference==="string"?body.serviceReference.trim():"";
+      if(!validId(costId)||!Number.isSafeInteger(actualCostKobo)||actualCostKobo<0||serviceReference.length<4||serviceReference.length>160){
+        return fail("Provide a planned care-cost line, a non-negative actual cost in kobo and a service/delivery reference",400,origin);
+      }
+      const {data,error}=await db.rpc("record_farm_care_cost",{
+        p_cost_id:costId,p_actual_cost_kobo:actualCostKobo,p_service_reference:serviceReference,p_staff_id:customer!.id
+      });
+      if(error)return fail(error.message??"Unable to record actual care cost",409,origin);
+      return response({cost:data,message:"Actual care cost recorded with staff identity and timestamp. This planned cost line cannot be overwritten; corrections require a separate adjustment record."},201,origin);
     }
     if (req.method === "GET" && path === "/api/staff/farm/orders") {
       const status=url.searchParams.get("status");
