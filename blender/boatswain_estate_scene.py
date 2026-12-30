@@ -93,6 +93,13 @@ def cube(name, location, scale, mat, bevel_amount=0.0):
     obj.dimensions = scale
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     assign(obj, mat)
+    lower_name = name.lower()
+    if ("collision |" in lower_name or " | walls" in lower_name or
+            "farm barn | body" in lower_name or "farm fence" in lower_name or
+            "pen | gate" in lower_name or "perimeter | low rendered wall" in lower_name or
+            "stone gate pier" in lower_name):
+        obj["boatswain_collision"] = True
+        obj["boatswain_collision_kind"] = "static-aabb"
     if bevel_amount:
         bevel(obj, bevel_amount)
     return obj
@@ -103,6 +110,10 @@ def cylinder(name, location, radius, depth, mat, vertices=24):
     obj = bpy.context.object
     obj.name = name
     assign(obj, mat)
+    lower_name = name.lower()
+    if "farm fence" in lower_name or "perimeter" in lower_name or "gate pier" in lower_name:
+        obj["boatswain_collision"] = True
+        obj["boatswain_collision_kind"] = "static-aabb"
     return obj
 
 
@@ -562,6 +573,171 @@ def create_demo_livestock():
         tail.rotation_euler[1]=math.radians(90);tail.parent=root;tail.matrix_parent_inverse.identity()
 
 
+
+def create_district_facility(name, district_id, facility_type, x, y, width, depth, height=5.0):
+    """Build a walkable facility shell with door access and simplified collision walls."""
+    cube("District facility | %s | foundation" % name, (x,y,.18), (width+.8,depth+.8,.36), concrete, .06)
+    wall_t = .32
+    door_w = min(3.2, width*.22)
+    side_w = max(.8, (width-door_w)/2)
+    front_y = y-depth/2
+    cube("Collision | %s | front wall left" % name, (x-(door_w+side_w)/2,front_y,height/2), (side_w,wall_t,height), wall_mat,.035)
+    cube("Collision | %s | front wall right" % name, (x+(door_w+side_w)/2,front_y,height/2), (side_w,wall_t,height), wall_mat,.035)
+    cube("Collision | %s | rear wall" % name, (x,y+depth/2,height/2), (width,wall_t,height), wall_mat,.035)
+    for side in (-1,1):
+        cube("Collision | %s | side wall" % name, (x+side*width/2,y,height/2), (wall_t,depth,height), wall_mat,.035)
+    cube("District facility | %s | roof" % name, (x,y,height+.18), (width+.65,depth+.65,.36), roof_mat,.05)
+    cube("District facility | %s | entrance apron" % name, (x,front_y-2.0,.09), (max(4.0,door_w+2.0),4.0,.18), path_mat,.035)
+    anchor=interaction_marker(name+" | facility entry","facility-"+district_id+"-"+facility_type,"facility-entry",(x,front_y-3.0,.5))
+    anchor["district_id"]=district_id
+    anchor["facility_type"]=facility_type
+    anchor["spatial_status"]="illustrative-concept"
+    return anchor
+
+
+def create_district_internal_layouts():
+    """Create conceptual internal blocks and access within (not outside) the 150-acre gross bands."""
+    districts=[
+        ("crop-plantations","Crop Plantations",62),
+        ("residential-estates","Residential Estates",25),
+        ("roads-green-corridors","Roads & Green Corridors",18),
+        ("livestock-aquaculture","Livestock & Aquaculture",10),
+        ("feed-mill","Feed Mill",4),
+        ("greenhouse-nursery","Greenhouse & Nursery",5),
+        ("market-abattoir","Market & Abattoir",6),
+        ("farm-input-market","Farm Input Market",2),
+        ("storage-cold-chain","Storage & Cold Chain",5),
+        ("energy-farm","Energy Farm",3),
+        ("water-biogas","Water & Biogas",3),
+        ("waste-management","Waste Management",2),
+        ("community-training","Community & Training",5),
+    ]
+    site_width,site_depth=1000.0,607.028
+    acres_to_m2=4046.8564224
+    y_cursor=-site_depth/2
+    collector_y=(-150.0,0.0,150.0)
+    block_centres=(-375.0,-125.0,125.0,375.0)
+    for district_id,label,acres in districts:
+        depth=acres*acres_to_m2/site_width
+        y0,y1=y_cursor,y_cursor+depth
+        centre=(y0+y1)/2
+        # Secondary 6 m access links are placed inside the gross district band.
+        # Existing 12 m collector roads remain the primary north/south/east/west network.
+        road_candidates=[]
+        if depth>=24:
+            road_candidates=[y0+depth*.34,y0+depth*.66] if depth>=80 else [centre]
+        for road_index,road_y in enumerate(road_candidates):
+            if min(abs(road_y-main_y) for main_y in collector_y)<8.5:
+                continue
+            cube("Internal access | %s | subbase %d"%(district_id,road_index+1),(0,road_y,-.09),(988.0,6.8,.18),concrete,.025)
+            cube("Internal access | %s | asphalt %d"%(district_id,road_index+1),(0,road_y,.015),(986.0,5.8,.12),asphalt_mat,.025)
+            for side in (-1,1):
+                cube("Internal access | %s | shoulder %d"%(district_id,road_index+1),(0,road_y+side*3.7,.015),(986.0,1.2,.06),road_mat,.02)
+        if depth>=80:
+            feature_y=(y0+depth*.18,y0+depth*.82)
+        elif depth>=24:
+            feature_y=(y0+depth*.25,y0+depth*.75)
+        else:
+            feature_y=(centre,)
+        if district_id=="crop-plantations":
+            soil=material("District crop loam | "+district_id,(.24,.15,.075),.98)
+            for block_index,x in enumerate(block_centres):
+                fy=feature_y[block_index%len(feature_y)]
+                for row in range(7):
+                    row_y=fy+(row-3)*3.2
+                    cube("Crop production bed | %s | %02d-%02d"%(district_id,block_index+1,row+1),(x,row_y,.18),(150.0,.95,.28),soil,.07)
+                    cube("Crop irrigation lateral | %s | %02d-%02d"%(district_id,block_index+1,row+1),(x,row_y+1.05,.08),(150.0,.16,.08),water,.025)
+                for tree_index in (-2,2):
+                    create_tree(x+tree_index*22,fy+15,1.1)
+                marker=interaction_marker("Plantation block | %02d"%(block_index+1),"block-"+district_id+"-"+str(block_index+1),"crop-block",(x,fy-18,.5))
+                marker["district_id"]=district_id;marker["gross_area_acres"]=acres/4
+        elif district_id=="residential-estates":
+            for block_index,x in enumerate(block_centres):
+                fy=feature_y[block_index%len(feature_y)]
+                create_house("Residential cluster %02d | home A"%(block_index+1),x-12,fy,8.5,7.5,wall_mat,roof_mat)
+                create_house("Residential cluster %02d | home B"%(block_index+1),x+12,fy,8.5,7.5,wall_mat,roof_mat)
+                cube("Residential block | %02d | shared access court"%(block_index+1),(x,fy-11,.08),(48.0,5.0,.16),path_mat,.025)
+                anchor=interaction_marker("Residential block %02d"%(block_index+1),"block-"+district_id+"-"+str(block_index+1),"residential-block",(x,fy-15,.5))
+                anchor["district_id"]=district_id;anchor["spatial_status"]="illustrative-concept"
+        elif district_id=="roads-green-corridors":
+            for block_index,x in enumerate(block_centres):
+                fy=feature_y[0]
+                for tree_index in range(7):
+                    create_tree(x-42+tree_index*14,fy+(-8 if block_index%2 else 8),1.25 if tree_index%2 else 1.05)
+                marker=interaction_marker("Green corridor node %02d"%(block_index+1),"block-"+district_id+"-"+str(block_index+1),"green-corridor",(x,fy,.5))
+                marker["district_id"]=district_id
+        elif district_id=="livestock-aquaculture":
+            for block_index,x in enumerate(block_centres):
+                fy=feature_y[block_index%len(feature_y)]
+                create_district_facility("Livestock shelter %02d"%(block_index+1),district_id,"livestock-shelter",x,fy,20.0,12.0,4.2)
+                for side in (-1,1):
+                    cube("Farm fence | livestock paddock rail",(x+side*18,fy,1.0),(.14,30.0,1.0),timber,.025)
+                    cube("Farm fence | livestock paddock end",(x,fy+side*15,1.0),(36.0,.14,1.0),timber,.025)
+                cube("Livestock water trough | %02d"%(block_index+1),(x+13,fy+7,.45),(4.0,1.2,.9),water,.06)
+                marker=interaction_marker("Livestock paddock %02d"%(block_index+1),"paddock-livestock-"+str(block_index+1),"livestock-paddock",(x-12,fy-18,.5))
+                marker["district_id"]=district_id;marker["operational_stock_link"]="none-until-verified"
+        elif district_id=="feed-mill":
+            x=-125.0;fy=centre
+            create_district_facility("Feed mill processing hall",district_id,"feed-mill",x,fy,38.0,25.0,7.0)
+            for offset in (-15,0,15):
+                cylinder("Feed mill silo | storage tank",(x+offset,fy+18,5.0),4.0,9.0,concrete,24)
+        elif district_id=="greenhouse-nursery":
+            for block_index,x in enumerate(block_centres):
+                fy=feature_y[block_index%len(feature_y)]
+                for bay in range(2):
+                    gx=x+(bay-.5)*16
+                    cube("Greenhouse | foundation",(gx,fy,.12),(14.0,12.0,.24),concrete,.04)
+                    for side in (-1,1):
+                        cube("Greenhouse | frame post",(gx+side*6.7,fy,2.0),(.16,12.0,4.0),timber)
+                    cube("Greenhouse | translucent roof",(gx,fy,4.0),(14.0,12.0,.12),glass)
+                    for row in (-1,1):
+                        cube("Greenhouse | growing bench",(gx,fy+row*2.8,.75),(11.0,1.0,.12),road_mat,.025)
+                marker=interaction_marker("Nursery block %02d"%(block_index+1),"block-"+district_id+"-"+str(block_index+1),"greenhouse-block",(x,fy-9,.5));marker["district_id"]=district_id
+        elif district_id=="market-abattoir":
+            for block_index,x in enumerate((-250.0,125.0)):
+                fy=feature_y[block_index%len(feature_y)]
+                create_district_facility("Produce market hall %02d"%(block_index+1),district_id,"market-hall",x,fy,32.0,20.0,5.5)
+                for stall in range(4):
+                    cube("Market | covered produce stall",(x-12+stall*8,fy-15,.12),(6.5,5.0,.24),timber,.04)
+            create_district_facility("Abattoir service block",district_id,"abattoir",375.0,centre,28.0,18.0,5.0)
+        elif district_id=="farm-input-market":
+            x=125.0;fy=centre
+            create_district_facility("Farm input and veterinary supply store",district_id,"farm-input-store",x,fy,18.0,8.0,4.0)
+        elif district_id=="storage-cold-chain":
+            for block_index,x in enumerate((-375.0,125.0)):
+                fy=feature_y[block_index%len(feature_y)]
+                create_district_facility("Cold-chain warehouse %02d"%(block_index+1),district_id,"cold-chain",x,fy,34.0,20.0,6.0)
+                for silo_index in range(2):
+                    cylinder("Storage silo | cold-chain reserve",(x+22+silo_index*9,fy,4.2),3.0,7.8,concrete,20)
+        elif district_id=="energy-farm":
+            x=125.0;fy=centre
+            for row in range(5):
+                for col in range(12):
+                    panel=cube("Solar array | panel",(x-35+col*6,fy-18+row*7,.85),(4.8,.12,2.6),glass,.025)
+                    panel.rotation_euler[0]=math.radians(-12)
+            marker=interaction_marker("Solar energy field","block-"+district_id,"solar-field",(x,fy-22,.5));marker["district_id"]=district_id
+        elif district_id=="water-biogas":
+            x=-125.0;fy=centre
+            bpy.ops.mesh.primitive_cylinder_add(vertices=48,radius=12,depth=.7,location=(x,fy,.35))
+            reservoir=bpy.context.object;reservoir.name="Water services | reservoir";assign(reservoir,water)
+            for offset in (-15,15):
+                cylinder("Biogas digester tank",(x+offset,fy+18,2.2),4.5,4.0,concrete,24)
+            create_district_facility("Water treatment and pump house",district_id,"water-treatment",x+35,fy,20.0,12.0,4.5)
+        elif district_id=="waste-management":
+            x=125.0;fy=centre
+            create_district_facility("Waste sorting and recycling shed",district_id,"waste-sorting",x,fy,20.0,8.0,4.0)
+            for bay in range(3):
+                cube("Waste management | compost bay",(x-15+bay*15,fy+9,.65),(12.0,8.0,1.3),road_mat,.06)
+        elif district_id=="community-training":
+            x=125.0;fy=centre
+            create_district_facility("Farm academy and training hall",district_id,"academy",x,fy,28.0,18.0,5.5)
+            create_district_facility("Community classroom",district_id,"classroom",-125.0,fy,18.0,12.0,4.2)
+        y_cursor=y1
+    if abs(y_cursor-site_depth/2)>.01:
+        raise RuntimeError("Internal district layout generator changed the 150-acre gross area envelope")
+
+
+
 def build_scene():
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
@@ -601,6 +777,7 @@ def build_scene():
     # Site base and circulation.
     create_site_terrain()
     create_150_acre_district_framework()
+    create_district_internal_layouts()
     create_asphalt_road()
     # Secondary paved streets give the residential blocks proper three-dimensional access.
     for y in (-10.5,10.5):
