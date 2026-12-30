@@ -29,7 +29,7 @@ No proprietary software subscription or third-party asset purchase is assumed. M
 
 ## 2. The 13 proposed districts
 
-The current runtime declares the following proposed district schedule (150 acres in total). These are planning labels and conceptual area allocations, not verified cadastral boundaries.
+The current runtime declares the following proposed district schedule (150 acres in total). These are planning labels and conceptual area allocations, not verified cadastral boundaries. To avoid waiting for unavailable survey files, the Blender scene now uses a human-scale rectangular planning envelope of 1,000 m × 607.028 m (about 607,028 m², or 150 acres), with a perimeter, 12 m collector-road framework, entrance boulevard and district wayfinding anchors. This is a realistic dimensional concept, not a claim about the actual shape or location of the land.
 
 | ID | District | Proposed acres |
 |---|---|---:|
@@ -209,7 +209,7 @@ The following cannot responsibly be fabricated by an animation script:
 - MakeHuman character direction and approved animation/motion references.
 - Device performance baseline and minimum supported phone specifications.
 
-Until these are supplied, the team can build a robust engine, reusable assets, test fixtures and clearly marked concept geometry, but cannot certify a true-scale, legally accurate digital twin.
+The user has instructed the team not to wait for survey uploads. Work therefore proceeds using the 1,000 m × 607.028 m planning envelope and clearly marked concept geometry. The team can build a true-scale-by-area navigable concept and robust engine, but cannot certify cadastral accuracy, legal plot boundaries, exact district footprints, contours or drainage without authoritative survey data.
 
 ## 10. Immediate repository implementation
 
