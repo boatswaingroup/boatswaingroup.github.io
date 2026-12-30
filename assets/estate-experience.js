@@ -16,7 +16,7 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   const isCompactPhonePortrait = () => matchMedia('(pointer: coarse)').matches &&
     Math.min(window.innerWidth,window.innerHeight)<=600 && window.innerHeight>window.innerWidth;
   const renderer = new THREE.WebGLRenderer({ antialias: !compactDevice, alpha: false, powerPreference: compactDevice ? 'low-power' : 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, compactDevice ? 1.25 : 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, compactDevice ? 1.0 : 2));
   renderer.shadowMap.enabled = !compactDevice;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   if (!compactDevice) {
@@ -48,6 +48,7 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   let authoredWorldLoadStarted=false;
   const startAuthoredWorldLoad=()=>{
     if(authoredWorldLoadStarted)return;
+    if(window.__BOATSWAIN_TEST_DISABLE_GLTF){assetStatus.textContent='Selenium procedural preview · authored GLB skipped by test harness';window.__boatswainAuthoredWorld={loaded:false,testStub:true};return;}
     if(isCompactPhonePortrait()){assetStatus.textContent='Rotate to landscape to load the full 3D estate.';return;}
     authoredWorldLoadStarted=true;
     authoredLoader.load('./assets/3d/boatswain-estate.glb',gltf=>{
