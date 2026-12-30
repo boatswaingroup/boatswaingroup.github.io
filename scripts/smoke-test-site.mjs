@@ -120,10 +120,20 @@ try {
   if (authoredWorldState?.loaded !== true) {
     throw new Error('Blender GLB failed to load: ' + JSON.stringify(authoredWorldState) + '. Browser errors: ' + (gameErrors.join(' | ') || 'none captured'));
   }
-  await gamePage.waitForFunction(() => {
-    const metrics = window.__boatswainWorldMetrics;
-    return metrics?.collisionObstacleCount > 0 && metrics?.districtCount === 13;
-  }, null, { timeout: 10000 });
+  try {
+    await gamePage.waitForFunction(() => {
+      const metrics = window.__boatswainWorldMetrics;
+      return metrics?.collisionObstacleCount > 0 && metrics?.districtCount === 13;
+    }, null, { timeout: 10000 });
+  } catch (error) {
+    const diagnostics = await gamePage.evaluate(() => ({
+      metrics: window.__boatswainWorldMetrics || null,
+      anchors: window.__boatswainWorldAnchors?.length ?? null,
+      districtAnchors: window.__boatswainWorldAnchors?.filter(anchor => anchor.type === 'district-entry').length ?? null,
+      collisionExtras: (() => { let count=0; window.__boatswainAuthoredWorld?.root?.traverse?.(object => { if(object.userData?.boatswain_collision===true) count++; }); return count; })()
+    }));
+    throw new Error('Blender world metrics failed acceptance. Diagnostics: ' + JSON.stringify(diagnostics) + '. Browser errors: ' + (gameErrors.join(' | ') || 'none captured') + '. ' + error.message);
+  }
   const worldMetrics = await gamePage.evaluate(() => ({
     world: window.__boatswainAuthoredWorld,
     metrics: window.__boatswainWorldMetrics,
