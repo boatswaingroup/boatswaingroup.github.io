@@ -1191,6 +1191,44 @@ body.game-mode .estate-visitor-tools .animal-care select{border-radius:5px}
 body.game-mode .game-orientation-icon{font-size:10px;letter-spacing:.2em;font-weight:800;color:#dce8dc;border-bottom:1px solid #ffffff30;padding-bottom:12px;margin-bottom:12px}
 </style>
 <script>
-(()=>{const params=new URLSearchParams(location.search);if(params.get('mode')!=='game')return;document.body.classList.add('game-mode');const gate=document.getElementById('gameOrientationGate');const status=document.getElementById('gameOrientationStatus');const isPhone=()=>Math.min(window.innerWidth,window.innerHeight)<=900;const isLandscape=()=>window.innerWidth>window.innerHeight;const update=()=>{const required=isPhone()&&!isLandscape();gate?.classList.toggle('is-required',required);document.body.classList.toggle('game-ready',!required);if(status)status.textContent=required?'Rotate your device to landscape. The game will unlock when the screen turns.':'Landscape mode ready. Welcome to the estate.';};document.getElementById('gameOrientationContinue')?.addEventListener('click',async()=>{try{await screen.orientation?.lock?.('landscape');}catch(e){if(status)status.textContent='Please rotate your phone manually; this browser does not allow automatic orientation locking.';}update();});window.addEventListener('orientationchange',update);window.addEventListener('resize',update);document.querySelectorAll('[data-game-district]').forEach(a=>a.addEventListener('click',()=>{const select=document.getElementById('estateDistrictSelect');if(select){select.value=a.dataset.gameDistrict;document.getElementById('estateExploreDistrict')?.click();}}));update();if(isPhone()&&!isLandscape()){try{screen.orientation?.lock?.('landscape').catch(()=>{});}catch(e){}}})();
+(()=>{
+  const params=new URLSearchParams(location.search);
+  if(params.get('mode')!=='game')return;
+  document.body.classList.add('game-mode');
+  const gate=document.getElementById('gameOrientationGate');
+  const status=document.getElementById('gameOrientationStatus');
+  const update=(dimensions={})=>{
+    const width=Number.isFinite(dimensions.width)?dimensions.width:window.innerWidth;
+    const height=Number.isFinite(dimensions.height)?dimensions.height:window.innerHeight;
+    const pointerCoarse=typeof dimensions.pointerCoarse==='boolean'?dimensions.pointerCoarse:matchMedia('(pointer: coarse)').matches;
+    const isPhone=pointerCoarse&&Math.min(width,height)<=600;
+    const isLandscape=width>height;
+    const required=isPhone&&!isLandscape;
+    gate?.classList.toggle('is-required',required);
+    if(!required){
+      document.body.classList.add('game-ready');
+      if(status)status.textContent='Landscape mode ready. Welcome to the estate.';
+    }else{
+      document.body.classList.remove('game-ready');
+      if(status)status.textContent='Rotate your device to landscape. The game will unlock when the screen turns.';
+    }
+    window.__boatswainGameOrientationState={width,height,pointerCoarse,isPhone,isLandscape,required};
+    return window.__boatswainGameOrientationState;
+  };
+  window.__boatswainGameOrientationUpdate=update;
+  document.getElementById('gameOrientationContinue')?.addEventListener('click',async()=>{
+    try{await screen.orientation?.lock?.('landscape');}
+    catch(e){if(status)status.textContent='Please rotate your phone manually; this browser does not allow automatic orientation locking.';}
+    update();
+  });
+  window.addEventListener('orientationchange',()=>update());
+  window.addEventListener('resize',()=>update());
+  document.querySelectorAll('[data-game-district]').forEach(a=>a.addEventListener('click',()=>{
+    const select=document.getElementById('estateDistrictSelect');
+    if(select){select.value=a.dataset.gameDistrict;document.getElementById('estateExploreDistrict')?.click();}
+  }));
+  const state=update();
+  if(state.required){try{screen.orientation?.lock?.('landscape').catch(()=>{});}catch(e){}}
+})();
 </script>
 </body></html>
