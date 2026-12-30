@@ -281,7 +281,7 @@ def create_site_terrain():
         for loop_index in polygon.loop_indices:
             vertex_index=mesh.loops[loop_index].vertex_index
             vx,vy,_=verts[vertex_index]
-            uv_layer.data[loop_index].uv=((vx+38)/76*6,(vy+29)/58*6)
+            uv_layer.data[loop_index].uv=((vx+500)/1000*24,(vy+303.514)/607.028*15)
     terrain = bpy.data.objects.new("Site | contoured terrain", mesh)
     bpy.context.collection.objects.link(terrain)
     for polygon in mesh.polygons:
@@ -354,6 +354,11 @@ def create_150_acre_district_framework():
         cube("Masterplan | 12m cross collector asphalt", (0, y, .015), (986.0, 11.0, .12), asphalt, .04)
         for side in (-1, 1):
             cube("Masterplan | cross collector shoulder", (0,y+side*7.2,.02), (986.0,2.0,.08), laterite,.03)
+    # Continuous 12 m entrance boulevard connects the south gate to the central spine.
+    cube("Masterplan | entrance boulevard subbase",(0,-151.5,-.11),(12.0,303.0,.22),concrete,.04)
+    cube("Masterplan | entrance boulevard asphalt",(0,-151.5,.015),(11.0,303.0,.12),asphalt,.04)
+    for side in (-1,1):
+        cube("Masterplan | entrance boulevard shoulder",(side*7.2,-151.5,.02),(2.0,303.0,.08),laterite,.03)
 
     districts = [
         ("crop-plantations","Crop Plantations",62,-365,215),
@@ -664,12 +669,12 @@ def build_scene():
         interaction_marker(label + " | interaction", marker_id, kind, location)
 
     # Camera and physically-based lighting.
-    bpy.ops.object.camera_add(location=(43, -54, 46))
+    bpy.ops.object.camera_add(location=(640, -820, 760))
     camera = bpy.context.object
     camera.name = "Boatswain | hero camera"
     target = Vector((0, 0, 0))
     camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
-    camera.data.lens = 48
+    camera.data.lens = 42
     bpy.context.scene.camera = camera
 
     bpy.ops.object.light_add(type="AREA", location=(-12, -18, 34))
@@ -724,7 +729,7 @@ def build_scene():
     # Set a useful material-preview viewport for artists opening the .blend.
     for area in bpy.context.screen.areas if bpy.context.screen else []:
         if area.type == "VIEW_3D":
-            area.spaces.active.region_3d.view_distance = 62
+            area.spaces.active.region_3d.view_distance = 820
             area.spaces.active.shading.type = "MATERIAL"
 
     return scene
