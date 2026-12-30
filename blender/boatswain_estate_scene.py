@@ -587,7 +587,6 @@ def create_district_facility(name, district_id, facility_type, x, y, width, dept
     for side in (-1,1):
         cube("Collision | %s | side wall" % name, (x+side*width/2,y,height/2), (wall_t,depth,height), wall_mat,.035)
     cube("District facility | %s | roof" % name, (x,y,height+.18), (width+.65,depth+.65,.36), roof_mat,.05)
-    cube("District facility | %s | entrance apron" % name, (x,front_y-2.0,.09), (max(4.0,door_w+2.0),4.0,.18), path_mat,.035)
     anchor=interaction_marker(name+" | facility entry","facility-"+district_id+"-"+facility_type,"facility-entry",(x,front_y-3.0,.5))
     anchor["district_id"]=district_id
     anchor["facility_type"]=facility_type
@@ -624,7 +623,7 @@ def create_district_internal_layouts():
         # Secondary 6 m access links are placed inside the gross district band.
         # Existing 12 m collector roads remain the primary north/south/east/west network.
         road_candidates=[]
-        if depth>=24:
+        if depth>=32:
             road_candidates=[y0+depth*.34,y0+depth*.66] if depth>=80 else [centre]
         for road_index,road_y in enumerate(road_candidates):
             if min(abs(road_y-main_y) for main_y in collector_y)<8.5:
@@ -635,7 +634,7 @@ def create_district_internal_layouts():
                 cube("Internal access | %s | shoulder %d"%(district_id,road_index+1),(0,road_y+side*3.7,.015),(986.0,1.2,.06),road_mat,.02)
         if depth>=80:
             feature_y=(y0+depth*.18,y0+depth*.82)
-        elif depth>=24:
+        elif depth>=32:
             feature_y=(y0+depth*.25,y0+depth*.75)
         else:
             feature_y=(centre,)
@@ -671,16 +670,16 @@ def create_district_internal_layouts():
                 fy=feature_y[block_index%len(feature_y)]
                 create_district_facility("Livestock shelter %02d"%(block_index+1),district_id,"livestock-shelter",x,fy,20.0,12.0,4.2)
                 for side in (-1,1):
-                    cube("Farm fence | livestock paddock rail",(x+side*18,fy,1.0),(.14,30.0,1.0),timber,.025)
-                    cube("Farm fence | livestock paddock end",(x,fy+side*15,1.0),(36.0,.14,1.0),timber,.025)
-                cube("Livestock water trough | %02d"%(block_index+1),(x+13,fy+7,.45),(4.0,1.2,.9),water,.06)
+                    cube("Farm fence | livestock paddock rail",(x+side*18,fy,1.0),(.14,18.0,1.0),timber,.025)
+                    cube("Farm fence | livestock paddock end",(x,fy+side*9,1.0),(36.0,.14,1.0),timber,.025)
+                cube("Livestock water trough | %02d"%(block_index+1),(x+13,fy+5,.45),(4.0,1.2,.9),water,.06)
                 marker=interaction_marker("Livestock paddock %02d"%(block_index+1),"paddock-livestock-"+str(block_index+1),"livestock-paddock",(x-12,fy-18,.5))
                 marker["district_id"]=district_id;marker["operational_stock_link"]="none-until-verified"
         elif district_id=="feed-mill":
             x=-125.0;fy=centre
-            create_district_facility("Feed mill processing hall",district_id,"feed-mill",x,fy,38.0,25.0,7.0)
-            for offset in (-15,0,15):
-                cylinder("Feed mill silo | storage tank",(x+offset,fy+18,5.0),4.0,9.0,concrete,24)
+            create_district_facility("Feed mill processing hall",district_id,"feed-mill",x,fy,34.0,12.0,7.0)
+            for offset in (24,34,44):
+                cylinder("Feed mill silo | storage tank",(x+offset,fy,5.0),3.2,9.0,concrete,24)
         elif district_id=="greenhouse-nursery":
             for block_index,x in enumerate(block_centres):
                 fy=feature_y[block_index%len(feature_y)]
@@ -696,38 +695,38 @@ def create_district_internal_layouts():
         elif district_id=="market-abattoir":
             for block_index,x in enumerate((-250.0,125.0)):
                 fy=feature_y[block_index%len(feature_y)]
-                create_district_facility("Produce market hall %02d"%(block_index+1),district_id,"market-hall",x,fy,32.0,20.0,5.5)
+                create_district_facility("Produce market hall %02d"%(block_index+1),district_id,"market-hall",x,fy,32.0,18.0,5.5)
                 for stall in range(4):
-                    cube("Market | covered produce stall",(x-12+stall*8,fy-15,.12),(6.5,5.0,.24),timber,.04)
-            create_district_facility("Abattoir service block",district_id,"abattoir",375.0,centre,28.0,18.0,5.0)
+                    cube("Market | covered produce stall",(x-18+stall*12,fy+12,.12),(8.0,4.0,.24),timber,.04)
+            create_district_facility("Abattoir service block",district_id,"abattoir",375.0,centre,28.0,16.0,5.0)
         elif district_id=="farm-input-market":
             x=125.0;fy=centre
-            create_district_facility("Farm input and veterinary supply store",district_id,"farm-input-store",x,fy,18.0,8.0,4.0)
+            create_district_facility("Farm input and veterinary supply store",district_id,"farm-input-store",x,fy,18.0,6.0,4.0)
         elif district_id=="storage-cold-chain":
             for block_index,x in enumerate((-375.0,125.0)):
                 fy=feature_y[block_index%len(feature_y)]
-                create_district_facility("Cold-chain warehouse %02d"%(block_index+1),district_id,"cold-chain",x,fy,34.0,20.0,6.0)
+                create_district_facility("Cold-chain warehouse %02d"%(block_index+1),district_id,"cold-chain",x,fy,34.0,16.0,6.0)
                 for silo_index in range(2):
-                    cylinder("Storage silo | cold-chain reserve",(x+22+silo_index*9,fy,4.2),3.0,7.8,concrete,20)
+                    cylinder("Storage silo | cold-chain reserve",(x+22+silo_index*9,fy,4.2),2.6,7.8,concrete,20)
         elif district_id=="energy-farm":
             x=125.0;fy=centre
-            for row in range(5):
+            for row in range(4):
                 for col in range(12):
-                    panel=cube("Solar array | panel",(x-35+col*6,fy-18+row*7,.85),(4.8,.12,2.6),glass,.025)
+                    panel=cube("Solar array | panel",(x-35+col*6,fy-4.5+row*3,.85),(4.8,.12,2.2),glass,.025)
                     panel.rotation_euler[0]=math.radians(-12)
             marker=interaction_marker("Solar energy field","block-"+district_id,"solar-field",(x,fy-22,.5));marker["district_id"]=district_id
         elif district_id=="water-biogas":
             x=-125.0;fy=centre
-            bpy.ops.mesh.primitive_cylinder_add(vertices=48,radius=12,depth=.7,location=(x,fy,.35))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=48,radius=4.5,depth=.7,location=(x,fy,.35))
             reservoir=bpy.context.object;reservoir.name="Water services | reservoir";assign(reservoir,water)
             for offset in (-15,15):
-                cylinder("Biogas digester tank",(x+offset,fy+18,2.2),4.5,4.0,concrete,24)
-            create_district_facility("Water treatment and pump house",district_id,"water-treatment",x+35,fy,20.0,12.0,4.5)
+                cylinder("Biogas digester tank",(x+offset,fy,2.2),3.2,4.0,concrete,24)
+            create_district_facility("Water treatment and pump house",district_id,"water-treatment",x+35,fy,20.0,10.0,4.5)
         elif district_id=="waste-management":
             x=125.0;fy=centre
-            create_district_facility("Waste sorting and recycling shed",district_id,"waste-sorting",x,fy,20.0,8.0,4.0)
+            create_district_facility("Waste sorting and recycling shed",district_id,"waste-sorting",x,fy,20.0,6.0,4.0)
             for bay in range(3):
-                cube("Waste management | compost bay",(x-15+bay*15,fy+9,.65),(12.0,8.0,1.3),road_mat,.06)
+                cube("Waste management | compost bay",(x-15+bay*15,fy+0,.65),(12.0,3.0,1.3),road_mat,.06)
         elif district_id=="community-training":
             x=125.0;fy=centre
             create_district_facility("Farm academy and training hall",district_id,"academy",x,fy,28.0,18.0,5.5)
