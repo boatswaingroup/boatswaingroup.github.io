@@ -24,7 +24,7 @@ jobs:
       - name: Audit all remote branches
         run: python3 scripts/audit_branch_consolidation.py
       - name: Upload branch consolidation report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: branch-consolidation-report
           path: branch-consolidation-report.json
