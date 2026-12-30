@@ -150,7 +150,7 @@ try {
     throw new Error('The 3D camera and visitor movement bounds must cover the full 1:1 site: ' + JSON.stringify(worldMetrics.metrics));
   }
   const collisionChecks = await gamePage.evaluate(() => {
-    const metrics = window.__boatswainWorldMetrics?.metrics;
+    const metrics = window.__boatswainWorldMetrics;
     if (!metrics || typeof metrics.canOccupy !== 'function' || !metrics.collisionProbe) return null;
     return {
       collisionProbeBlocked: !metrics.canOccupy(metrics.collisionProbe.x, metrics.collisionProbe.z),
