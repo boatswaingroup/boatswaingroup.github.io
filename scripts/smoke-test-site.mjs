@@ -52,6 +52,10 @@ try {
     window.open = (url) => { window.__boatswainOpenedUrl = String(url); return null; };
     // Exercise the intentional no-API fallback even though the production HTML
     // is configured with the Supabase project URL.
+    const nativeMatchMedia = window.matchMedia.bind(window);
+    window.matchMedia = query => query === '(pointer: coarse)'
+      ? { matches: true, media: query, addEventListener() {}, removeEventListener() {} }
+      : nativeMatchMedia(query);
     const originalQuerySelector = Document.prototype.querySelector;
     Document.prototype.querySelector = function (selector) {
       if (selector === 'meta[name="boatswain-api-url"]') return { content: '' };
@@ -98,6 +102,80 @@ try {
   if (!Number.isFinite(frameStats.fps) || frameStats.fps <= 0) {
     throw new Error('Game World must expose valid measured frame timing: ' + JSON.stringify(frameStats));
   }
+  try {
+    await gamePage.waitForFunction(() => {
+      const world = window.__boatswainAuthoredWorld;
+      return world?.loaded === true || world?.loaded === false;
+    }, null, { timeout: 30000 });
+  } catch (error) {
+    const diagnostics = await gamePage.evaluate(() => ({
+      authoredWorld: window.__boatswainAuthoredWorld || null,
+      worldMetrics: window.__boatswainWorldMetrics || null,
+      mountText: document.querySelector('#estate3dCanvas')?.textContent || '',
+      canvasPresent: !!document.querySelector('#estate3dCanvas canvas')
+    }));
+    throw new Error('Blender GLB did not report a load result. Diagnostics: ' + JSON.stringify(diagnostics) + '. Browser errors: ' + (gameErrors.join(' | ') || 'none captured') + '. ' + error.message);
+  }
+  const requireFullAsset = process.env.BOATSWAIN_EXPECT_FULL_AUTHORED_GLTF === 'true';
+  if (requireFullAsset) {
+  const authoredWorldState = await gamePage.evaluate(() => window.__boatswainAuthoredWorld);
+  if (authoredWorldState?.loaded !== true) {
+    throw new Error('Blender GLB failed to load: ' + JSON.stringify(authoredWorldState) + '. Browser errors: ' + (gameErrors.join(' | ') || 'none captured'));
+  }
+  try {
+    await gamePage.waitForFunction(() => {
+      const metrics = window.__boatswainWorldMetrics;
+      return metrics?.collisionObstacleCount > 0 && metrics?.districtCount === 13;
+    }, null, { timeout: 10000 });
+  } catch (error) {
+    const diagnostics = await gamePage.evaluate(() => ({
+      metrics: window.__boatswainWorldMetrics || null,
+      anchors: window.__boatswainWorldAnchors?.length ?? null,
+      districtAnchors: window.__boatswainWorldAnchors?.filter(anchor => anchor.type === 'district-entry').length ?? null,
+    }));
+    throw new Error('Blender world metrics failed acceptance. Diagnostics: ' + JSON.stringify(diagnostics) + '. Browser errors: ' + (gameErrors.join(' | ') || 'none captured') + '. ' + error.message);
+  }
+  const worldMetrics = await gamePage.evaluate(() => ({
+    world: window.__boatswainAuthoredWorld,
+    metrics: window.__boatswainWorldMetrics,
+    operationalStock: window.__boatswainOperationalFarmStock
+  }));
+  if (worldMetrics.world.siteWidthM !== 1000 || worldMetrics.world.siteDepthM !== 607.028 ||
+      worldMetrics.world.totalLandholdingAcres !== 500 || worldMetrics.world.currentProjectAcres !== 150 ||
+      worldMetrics.world.outsideCurrentProjectAcres !== 350) {
+    throw new Error('The runtime must expose the approved 150-acre project envelope separately from the 500-acre holding: ' + JSON.stringify(worldMetrics.world));
+  }
+  if (worldMetrics.metrics.cameraFar < 3000 || worldMetrics.metrics.overviewDistanceM < 1000 ||
+      worldMetrics.metrics.movementBounds.maxX < 499 || worldMetrics.metrics.movementBounds.maxZ < 302) {
+    throw new Error('The 3D camera and visitor movement bounds must cover the full 1:1 site: ' + JSON.stringify(worldMetrics.metrics));
+  }
+  const collisionChecks = await gamePage.evaluate(() => {
+    const metrics = window.__boatswainWorldMetrics;
+    if (!metrics || typeof metrics.canOccupy !== 'function' || !metrics.collisionProbe) return null;
+    return {
+      collisionProbeBlocked: !metrics.canOccupy(metrics.collisionProbe.x, metrics.collisionProbe.z),
+      outsideSiteBlocked: !metrics.canOccupy(501, 0),
+      siteCenterOpen: metrics.canOccupy(0, 0)
+    };
+  });
+  if (worldMetrics.metrics.collisionObstacleCount < 10 || !collisionChecks ||
+      !collisionChecks.collisionProbeBlocked || !collisionChecks.outsideSiteBlocked || !collisionChecks.siteCenterOpen) {
+    throw new Error('Static building/fence collisions and site perimeter movement limits are not working: ' + JSON.stringify({metrics:worldMetrics.metrics,collisionChecks}));
+  }
+  if (worldMetrics.operationalStock?.status !== 'unavailable') {
+    throw new Error('The no-API smoke environment must not invent operational livestock stock: ' + JSON.stringify(worldMetrics.operationalStock));
+  }
+  } else {
+    const authoredWorldState = await gamePage.evaluate(() => window.__boatswainAuthoredWorld);
+    if (authoredWorldState?.loaded !== true) {
+      throw new Error('Existing Blender GLB did not load in the repository smoke test: ' + JSON.stringify(authoredWorldState));
+    }
+    const operationalStock = await gamePage.evaluate(() => window.__boatswainOperationalFarmStock);
+    if (operationalStock?.status !== 'unavailable') {
+      throw new Error('The no-API smoke environment must not invent operational livestock stock: ' + JSON.stringify(operationalStock));
+    }
+    console.log('Full district/collision acceptance is run against the freshly exported GLB in build-estate-3d-assets workflow.');
+  }
   const visitorAppearance = await gamePage.evaluate(() => window.__boatswainAvatarAppearance);
   if (visitorAppearance.kind !== 'detailed-procedural-full-body' || visitorAppearance.meshCount < 45 ||
       !visitorAppearance.hair || !visitorAppearance.face ||
@@ -105,6 +183,7 @@ try {
     throw new Error('Game World visitor must render a detailed full-body character with hair, face, clothing and footwear: ' + JSON.stringify(visitorAppearance));
   }
   await gamePage.waitForFunction(() => window.__boatswainAnimalWorld?.source === 'Blender GLB', null, { timeout: 20000 });
+  if (requireFullAsset) {
   const animalWorldState = await gamePage.evaluate(() => ({
     count: window.__boatswainAnimalWorld?.count || 0,
     selectable: [...document.querySelectorAll('#estateAnimalPicker option')].filter(option => option.value).length,
@@ -143,6 +222,26 @@ try {
   await gamePage.locator('#estate3dCanvas canvas').evaluate(canvas => canvas.focus());
   await gamePage.keyboard.press('e');
   await gamePage.waitForFunction(() => window.__boatswainWorldInteraction?.lastActivated === 'farm-barn', null, { timeout: 5000 });
+  }
+  await gamePage.evaluate(() => {
+    const nativeMatchMedia = window.matchMedia.bind(window);
+    window.matchMedia = query => query === '(pointer: coarse)'
+      ? { matches: true, media: query, addEventListener() {}, removeEventListener() {} }
+      : nativeMatchMedia(query);
+    window.dispatchEvent(new Event('resize'));
+  });
+  await gamePage.setViewportSize({ width: 390, height: 844 });
+  await gamePage.waitForFunction(() => document.getElementById('gameOrientationGate')?.classList.contains('is-required'));
+  if (!(await gamePage.locator('#gameOrientationGate').isVisible())) throw new Error('Portrait phone must receive the landscape rotation gate');
+  await gamePage.setViewportSize({ width: 844, height: 390 });
+  await gamePage.waitForFunction(() => !document.getElementById('gameOrientationGate')?.classList.contains('is-required'));
+  if (await gamePage.locator('#gameOrientationGate').isVisible()) throw new Error('Landscape phone must enter Game World without a rotation gate');
+  await gamePage.setViewportSize({ width: 768, height: 1024 });
+  await gamePage.waitForTimeout(100);
+  if (await gamePage.locator('#gameOrientationGate').isVisible()) throw new Error('Portrait tablet must not be forced into landscape');
+  await gamePage.setViewportSize({ width: 1440, height: 900 });
+  await gamePage.waitForTimeout(100);
+  if (await gamePage.locator('#gameOrientationGate').isVisible()) throw new Error('Desktop must not show the phone rotation gate');
   await gamePage.close();
   if (!(await page.locator('#estateStage').count())) throw new Error('Estate development timeline control is missing');
   if (!(await page.locator('#estateDesignHome').isDisabled())) throw new Error('Home design handoff must wait until a plot is selected');

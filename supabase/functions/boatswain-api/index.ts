@@ -191,11 +191,12 @@ Deno.serve(async (req: Request) => {
       if (estateError) throw estateError;
       if (!estate) return fail("Estate not found", 404, origin);
       const { data: plots, error } = await db.from("Plot")
-        .select('id,"plotCode","sizeSqm","priceKobo",status')
+        .select('id,"plotCode","sizeSqm","priceKobo",status,"worldX","worldZ","worldRotation","spatialReference","spatialVerified","spatialVerifiedAt"')
         .eq("estateId", estate.id).eq("status", "AVAILABLE").order("plotCode");
       if (error) throw error;
       return response({ estate, plots: plots ?? [] }, 200, origin);
     }
+
 
     if (req.method === "POST" && path === "/api/enquiries") {
       const body = await readJson(req);
@@ -808,6 +809,40 @@ Deno.serve(async (req: Request) => {
     // Farm inventory is controlled by active administrators and written as an
     // append-only ledger. A market quote is an observation, never an executable
     // price or proof that a customer has bought or sold livestock.
+    const plotSpatialMatch = path.match(/^\/api\/staff\/estates\/([^/]+)\/plots\/([^/]+)\/spatial-location$/);
+    if (req.method === "PATCH" && plotSpatialMatch) {
+      if (customer?.role !== "ADMIN" || customer?.accountStatus !== "ACTIVE") {
+        return fail("Only an active Boatswain administrator may verify plot spatial positions",403,origin);
+      }
+      const estateId=decodeURIComponent(plotSpatialMatch[1]);
+      const plotId=decodeURIComponent(plotSpatialMatch[2]);
+      const body=await readJson(req);
+      const worldX=body?.worldX==null?null:Number(body.worldX);
+      const worldZ=body?.worldZ==null?null:Number(body.worldZ);
+      const worldRotation=body?.worldRotation==null?0:Number(body.worldRotation);
+      const spatialReference=typeof body?.spatialReference==="string"?body.spatialReference.trim():"";
+      const spatialVerified=body?.spatialVerified===true;
+      const hasAnyCoordinate=worldX!==null||worldZ!==null;
+      if ((worldX!==null&&!Number.isFinite(worldX))||(worldZ!==null&&!Number.isFinite(worldZ))||
+          (worldRotation!==null&&(!Number.isFinite(worldRotation)||Math.abs(worldRotation)>360))||
+          (hasAnyCoordinate&&(worldX===null||worldZ===null||spatialReference.length<3||spatialReference.length>160))||
+          (worldX!==null&&(worldX < -500 || worldX > 500))||
+          (worldZ!==null&&(worldZ < -303.514 || worldZ > 303.514))||
+          (spatialVerified&&(!hasAnyCoordinate||!spatialReference))) {
+        return fail("Provide both plot coordinates inside the approved 1,000 m × 607.028 m project envelope and a spatial reference before verification",400,origin);
+      }
+      const {data:plot,error}=await db.from("Plot").update({
+        worldX,worldZ,worldRotation,spatialReference:spatialReference||null,
+        spatialVerified,spatialVerifiedAt:spatialVerified?new Date().toISOString():null,
+        spatialVerifiedBy:spatialVerified?customer!.id:null
+      }).eq("id",plotId).eq("estateId",estateId)
+        .select('id,"plotCode","sizeSqm","priceKobo",status,"worldX","worldZ","worldRotation","spatialReference","spatialVerified","spatialVerifiedAt"')
+        .maybeSingle();
+      if(error)throw error;
+      if(!plot)return fail("Plot was not found in the selected estate",404,origin);
+      return response({plot,message:spatialVerified?"Plot position verified by an active administrator.":"Plot spatial position saved as unverified draft geometry."},200,origin);
+    }
+
     if (path.startsWith("/api/staff/farm/") &&
         (customer?.role !== "ADMIN" || customer?.accountStatus !== "ACTIVE")) {
       return fail("Only an active Boatswain administrator may manage farm inventory, inspect sale requests and approve market prices",403,origin);

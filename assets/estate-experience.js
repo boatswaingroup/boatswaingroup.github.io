@@ -9,13 +9,15 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   try {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#dce9df');
-  scene.fog = new THREE.Fog('#dce9df', 34, 92);
-  const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 180);
+  scene.fog = new THREE.Fog('#dce9df', 900, 2600);
+  const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 3200);
   camera.position.set(17, 19, 25);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   const compactDevice = matchMedia('(max-width: 700px), (pointer: coarse)').matches;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, compactDevice ? 1.25 : 2));
-  renderer.shadowMap.enabled = true;
+  const isCompactPhonePortrait = () => matchMedia('(pointer: coarse)').matches &&
+    Math.min(window.innerWidth,window.innerHeight)<=600 && window.innerHeight>window.innerWidth;
+  const renderer = new THREE.WebGLRenderer({ antialias: !compactDevice, alpha: false, powerPreference: compactDevice ? 'low-power' : 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, compactDevice ? 1.0 : 2));
+  renderer.shadowMap.enabled = !compactDevice;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   if (!compactDevice) {
     renderer.shadowMap.autoUpdate = true;
@@ -43,7 +45,13 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   let authoredEnvironmentActive=false;
   let nearbyWorldAnchor=null;
   let worldInteractionPrompt=null;
-  authoredLoader.load('./assets/3d/boatswain-estate.glb',gltf=>{
+  let authoredWorldLoadStarted=false;
+  const startAuthoredWorldLoad=()=>{
+    if(authoredWorldLoadStarted)return;
+    if(window.__BOATSWAIN_TEST_DISABLE_GLTF){assetStatus.textContent='Selenium procedural preview · authored GLB skipped by test harness';window.__boatswainAuthoredWorld={loaded:false,testStub:true};return;}
+    if(isCompactPhonePortrait()){assetStatus.textContent='Rotate to landscape to load the full 3D estate.';return;}
+    authoredWorldLoadStarted=true;
+    authoredLoader.load('./assets/3d/boatswain-estate.glb',gltf=>{
     authoredEnvironment=gltf.scene;
     authoredEnvironment.name='Boatswain Blender-authored estate master';
     // Remove hidden procedural animal meshes from raycast targets before adding
@@ -55,12 +63,16 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     }
     authoredEnvironment.traverse(object=>{
       if(object.isMesh){
-        object.castShadow=true;object.receiveShadow=true;
-        if(object.userData?.animalId && typeof animalTargets!=='undefined')animalTargets.push(object);
+        object.castShadow=!compactDevice;object.receiveShadow=!compactDevice;
+        if(object.userData?.animalId && typeof animalTargets!=='undefined'){object.userData.visualOnly=true;object.userData.operationalAssetId=null;animalTargets.push(object);}
+      }
+      if(object.userData?.animalId && !object.isMesh && object.children?.length){
+        animalRoots.push({object,animalId:object.userData.animalId,animalType:object.userData.animalType||'Animal',basePosition:object.position.clone(),baseRotation:object.rotation.clone(),phase:(String(object.userData.animalId).split('').reduce((sum,ch)=>sum+ch.charCodeAt(0),0)%97)/97*Math.PI*2});
       }
     });
     scene.add(authoredEnvironment);
     authoredEnvironmentActive=true;
+    livePlotMeshes.forEach(snapVerifiedPlotMarkerToTerrain);
     // Hide the old procedural environment so it cannot double up with the
     // authored geometry. Keep the avatar, lights, camera and interaction UI.
     [ground,road,farmAccessRoad,footpath,streetLights,landscapeGroup,communityGroup,districtGroup,farm]
@@ -70,14 +82,14 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     plotGroup.visible=true;
     plotGroup.children.forEach(object=>{
       if(object.isLineSegments){object.visible=false;return;}
-      if(object.isMesh&&object.material){
+      if(object.isMesh&&object.material&&object.userData?.spatialVerified!==true){
         object.material.transparent=true;object.material.opacity=0;object.material.depthWrite=false;
       }
     });
-    assetStatus.textContent='Blender 3D world loaded';
+    assetStatus.textContent='Blender 3D world loaded · 1:1 metric site';
     assetStatus.style.border='1px solid #d9b85d';
     if(detail)detail.textContent='Blender-authored estate and farm environment loaded. Select a plot or approach an animal to interact.';
-    window.__boatswainAuthoredWorld={loaded:true,source:'assets/3d/boatswain-estate.glb',coordinateSystem:'glTF Y-up (exported from Blender XYZ metres)'};
+    window.__boatswainAuthoredWorld={loaded:true,source:'assets/3d/boatswain-estate.glb',coordinateSystem:'glTF Y-up (exported from Blender XYZ metres)',siteWidthM:1000,siteDepthM:607.028,totalLandholdingAcres:500,currentProjectAcres:150,outsideCurrentProjectAcres:350};
     // The GLB contains interaction extras; preserve their IDs for raycast systems.
     const anchors=[];
     authoredEnvironment.traverse(object=>{
@@ -85,6 +97,23 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
       if(data.boatswain_interaction_id)anchors.push({id:data.boatswain_interaction_id,type:data.boatswain_interaction_type,object});
     });
     window.__boatswainWorldAnchors=anchors;
+    // Replace the small preview coordinates with the authored 1:1 district anchors.
+    anchors.filter(anchor=>anchor.type==='district-entry').forEach(anchor=>{
+      const districtId=String(anchor.id||'').replace(/^district-/,'');
+      const point=anchor.object.getWorldPosition(new THREE.Vector3());
+      districtTargets.set(districtId,new THREE.Vector3(0,0,point.z));
+    });
+    authoredEnvironment.traverse(object=>{
+      if(object.isMesh&&object.userData?.boatswain_collision===true){
+        object.updateWorldMatrix(true,false);
+        const bounds=new THREE.Box3().setFromObject(object);
+        if(!bounds.isEmpty())movementObstacles.push(bounds);
+      }
+    });
+    const collisionProbeBox=movementObstacles.find(box=>{const centre=box.getCenter(new THREE.Vector3());return Math.abs(centre.x)<490&&Math.abs(centre.z)<295;});
+    const collisionProbe=collisionProbeBox?{x:(collisionProbeBox.min.x+collisionProbeBox.max.x)/2,z:(collisionProbeBox.min.z+collisionProbeBox.max.z)/2}:null;
+    window.__boatswainWorldMetrics={siteWidthM:1000,siteDepthM:607.028,unitScale:'1 Blender unit = 1 metre',movementBounds:{...siteBounds},collisionObstacleCount:movementObstacles.length,districtCount:anchors.filter(anchor=>anchor.type==='district-entry').length,collisionProbe,canOccupy:(x,z)=>!pointBlocked(x,z),cameraFar:camera.far};
+    window.__boatswainAuthoredWorld.districtCount=anchors.filter(anchor=>anchor.type==='district-entry').length;
     const interactionNames={'home-design':'Home Designer','farm-zone':'Farm Barn','livestock-care':'Livestock Pens','crop-management':'Crop Fields','academy':'Farm Academy','property-management':'Property Desk','plot-selection':'Estate plot'};
     worldInteractionPrompt=document.createElement('div');
     worldInteractionPrompt.id='boatswainWorldInteractionPrompt';
@@ -134,9 +163,10 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     console.warn('[Boatswain 3D] Blender GLB failed to load; fallback scene retained.',error);
     window.__boatswainAuthoredWorld={loaded:false,error:String(error)};
   });
+  };
   scene.add(new THREE.HemisphereLight('#f5fff7', '#71836d', 2.1));
   const sun = new THREE.DirectionalLight('#fff2d3', 2.5);
-  sun.position.set(-12, 24, 15); sun.castShadow = true;
+  sun.position.set(-12, 24, 15); sun.castShadow = !compactDevice;
   sun.shadow.mapSize.set(compactDevice ? 1024 : 2048, compactDevice ? 1024 : 2048);
   sun.shadow.camera.left = -42; sun.shadow.camera.right = 42;
   sun.shadow.camera.top = 38; sun.shadow.camera.bottom = -38;
@@ -304,6 +334,7 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   const pond=new THREE.Mesh(new THREE.CircleGeometry(2.2,32),new THREE.MeshStandardMaterial({color:'#6daeb5',roughness:.25,metalness:.12}));
   pond.rotation.x=-Math.PI/2;pond.position.set(6,.02,6);farm.add(pond);
   const animalTargets=[];
+  const animalRoots=[];
   const animalMat=new THREE.MeshStandardMaterial({color:'#f0e8d8'});
   for(let i=0;i<4;i++){
     const x=7+i*1.25,z=-5,bodyMat=animalMat.clone();
@@ -598,21 +629,30 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     }
   }
   function setStartPoint(value){
-    if(value==='farm'){avatar.position.set(-22,0,0);setStage(3);setCameraPreset('farm');}
-    else if(value==='community'){avatar.position.set(0,0,-12);setStage(3);setCameraPreset('community');}
-    else if(value==='plot'&&selectedLivePlot){const point=selected?.userData.source==='live'?selected.position:new THREE.Vector3(14,0,-12);avatar.position.set(point.x,0,point.z+2);setStage(3);cameraGoal.copy(point);cameraGoal.z+=2;}
-    else{avatar.position.set(2,0,18);setStage(2);setCameraPreset('estate');}
+    const spawn=(districtId,offsetX=0,offsetZ=0)=>{const target=districtTargets.get(districtId);if(!target)return false;avatar.position.set(THREE.MathUtils.clamp(target.x+offsetX,siteBounds.minX,siteBounds.maxX),0,THREE.MathUtils.clamp(target.z+offsetZ,siteBounds.minZ,siteBounds.maxZ));return true;};
+    if(value==='farm'){if(!spawn('livestock-aquaculture',-12,12))avatar.position.set(-22,0,0);setStage(3);setCameraPreset('farm');}
+    else if(value==='community'){if(!spawn('community-training',-12,12))avatar.position.set(0,0,-12);setStage(3);setCameraPreset('community');}
+    else if(value==='plot'&&selectedLivePlot){
+      const spatial=selectedLivePlot.spatialVerified&&Number.isFinite(selectedLivePlot.worldX)&&Number.isFinite(selectedLivePlot.worldZ);
+      if(spatial)avatar.position.set(selectedLivePlot.worldX,0,selectedLivePlot.worldZ+3);
+      else{const target=districtTargets.get('residential-estates');if(target)avatar.position.set(target.x,0,target.z);}
+      setStage(3);cameraGoal.set(avatar.position.x,0,avatar.position.z);distanceGoal=spatial?45:650;
+    }else{avatar.position.set(2,0,18);setStage(2);setCameraPreset('estate');}
     avatarWalking=true;
     syncWalkControls();
   }
-  const movementRaycaster=new THREE.Raycaster();
   const movementObstacles=[];
-  function movementBlocked(dx,dz){
-    const length=Math.hypot(dx,dz);if(length<.00001)return false;
-    movementRaycaster.set(new THREE.Vector3(avatar.position.x, .82, avatar.position.z),new THREE.Vector3(dx/length,0,dz/length));
-    movementRaycaster.far=.82;
-    return movementRaycaster.intersectObjects(movementObstacles,true).length>0;
+  const siteBounds={minX:-499.25,maxX:499.25,minZ:-302.75,maxZ:302.75};
+  const avatarCollisionRadius=.58;
+  function pointBlocked(x,z){
+    if(x<siteBounds.minX||x>siteBounds.maxX||z<siteBounds.minZ||z>siteBounds.maxZ)return true;
+    const footY=avatar.position.y||0;
+    return movementObstacles.some(box=>{
+      if(box.max.y<footY+.05||box.min.y>footY+1.85)return false;
+      return x>box.min.x-avatarCollisionRadius&&x<box.max.x+avatarCollisionRadius&&z>box.min.z-avatarCollisionRadius&&z<box.max.z+avatarCollisionRadius;
+    });
   }
+  function movementBlocked(dx,dz){return pointBlocked(avatar.position.x+dx,avatar.position.z+dz);}
   function moveAvatar(delta){
     let strafe=0,forward=0;
     if(movementKeys.has('w')||movementKeys.has('arrowup'))forward+=1;
@@ -623,8 +663,8 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     const length=Math.hypot(strafe,forward);strafe/=length;forward/=length;
     const speed=4.2*delta,fx=-Math.sin(walkHeading),fz=-Math.cos(walkHeading),rx=Math.cos(walkHeading),rz=-Math.sin(walkHeading);
     const dx=(fx*forward+rx*strafe)*speed,dz=(fz*forward+rz*strafe)*speed;
-    if(!movementBlocked(dx,dz)){avatar.position.x=THREE.MathUtils.clamp(avatar.position.x+dx,-29,29);avatar.position.z=THREE.MathUtils.clamp(avatar.position.z+dz,-24,24);}
-    else{if(!movementBlocked(dx,0))avatar.position.x=THREE.MathUtils.clamp(avatar.position.x+dx,-29,29);if(!movementBlocked(0,dz))avatar.position.z=THREE.MathUtils.clamp(avatar.position.z+dz,-24,24);}
+    if(!movementBlocked(dx,dz)){avatar.position.x=THREE.MathUtils.clamp(avatar.position.x+dx,siteBounds.minX,siteBounds.maxX);avatar.position.z=THREE.MathUtils.clamp(avatar.position.z+dz,siteBounds.minZ,siteBounds.maxZ);}
+    else{if(!movementBlocked(dx,0))avatar.position.x=THREE.MathUtils.clamp(avatar.position.x+dx,siteBounds.minX,siteBounds.maxX);if(!movementBlocked(0,dz))avatar.position.z=THREE.MathUtils.clamp(avatar.position.z+dz,siteBounds.minZ,siteBounds.maxZ);}
     if(Math.abs(dx)+Math.abs(dz)>.0001)avatar.rotation.y=walkHeading;
     const swing=Math.sin(performance.now()*.012)*.62;armPivots[0].rotation.x=swing;armPivots[1].rotation.x=-swing;legPivots[0].rotation.x=-swing;legPivots[1].rotation.x=swing;
     return true;
@@ -642,16 +682,26 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   const designHomeButton=document.querySelector('#estateDesignHome');
   if(designHomeButton)designHomeButton.disabled=true;
   let liveEstate=null,livePlots=[],selectedLivePlot=null;
+  const livePlotMeshes=[];
+  function snapVerifiedPlotMarkerToTerrain(marker){
+    if(!authoredEnvironment||!marker)return;
+    const terrain=authoredEnvironment.getObjectByName('Site | contoured terrain');
+    if(!terrain)return;
+    const ray=new THREE.Raycaster();ray.set(new THREE.Vector3(marker.position.x,30,marker.position.z),new THREE.Vector3(0,-1,0));
+    const hit=ray.intersectObject(terrain,false)[0];if(hit)marker.position.y=hit.point.y+.24;
+  }
+  const plotPickerSpatialFields=['worldX','worldZ','worldRotation','spatialReference','spatialVerified'];
   const formatNaira=kobo=>{const amount=Number(kobo);return Number.isFinite(amount)?new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:2}).format(amount/100):'Price on request';};
   function choose(mesh){
     if(selected)selected.material.color.set(selected.userData.source==='live'?colors.available:colors.concept);
     selected=mesh;selected.material.color.set(colors.selected);
-    if(mesh.userData.source==='live'){selectedLivePlot={id:mesh.userData.id,code:mesh.userData.code,sizeSqm:mesh.userData.sizeSqm,priceKobo:mesh.userData.priceKobo};if(designHomeButton)designHomeButton.disabled=false;
+    if(mesh.userData.source==='live'){selectedLivePlot={id:mesh.userData.id,code:mesh.userData.code,sizeSqm:mesh.userData.sizeSqm,priceKobo:mesh.userData.priceKobo,worldX:mesh.userData.worldX,worldZ:mesh.userData.worldZ,spatialVerified:mesh.userData.spatialVerified===true,spatialReference:mesh.userData.spatialReference||null};if(designHomeButton)designHomeButton.disabled=false;
       const item=mesh.userData;
       if(plotPicker&&item.id)plotPicker.value=item.id;
       const size=item.sizeSqm?item.sizeSqm+' m²':'Size not published';
       const price=item.priceKobo!=null?formatNaira(item.priceKobo):'Price on request';
-      if(detail)detail.textContent=(liveEstate?.name||'Published estate')+' · '+item.code+' · Available · '+size+' · '+price+' · Model placement is illustrative, not a surveyed boundary.';
+      const spatialNote=item.spatialVerified?'Spatially verified ('+item.spatialReference+')':'Spatial coordinates not verified';
+      if(detail)detail.textContent=(liveEstate?.name||'Published estate')+' · '+item.code+' · Available · '+size+' · '+price+' · '+spatialNote+'.';
     }else if(detail){selectedLivePlot=null;if(designHomeButton)designHomeButton.disabled=true;
       detail.textContent=mesh.userData.code+' · Concept-only plot placement. No live plot record is connected to this position; choose a published plot from the inventory selectors.';
     }
@@ -674,12 +724,15 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
       });
       if(plotPicker)plotPicker.disabled=livePlots.length===0;
       selected=null;selectedLivePlot=null;if(designHomeButton)designHomeButton.disabled=true;
-      plots.forEach((mesh,index)=>{
-        const item=livePlots[index];
-        if(item){mesh.userData={code:item.plotCode,id:item.id,status:item.status,source:'live',sizeSqm:item.sizeSqm,priceKobo:item.priceKobo};mesh.material.color.set(colors.available);}
-        else{mesh.userData={code:'MODEL-'+String(index+1).padStart(2,'0'),status:'concept',source:'concept'};mesh.material.color.set(colors.concept);}
+      plots.forEach((mesh,index)=>{mesh.userData={code:'MODEL-'+String(index+1).padStart(2,'0'),status:'concept',source:'concept'};mesh.material.color.set(colors.concept);});
+      // A business record is not a spatial plot. Only a survey-verified worldX/worldZ pair may create a live 3D parcel marker.
+      livePlotMeshes.forEach(mesh=>plotGroup.remove(mesh));livePlotMeshes.length=0;
+      livePlots.filter(item=>item.spatialVerified===true&&Number.isFinite(Number(item.worldX))&&Number(item.worldX)>=-500&&Number(item.worldX)<=500&&Number.isFinite(Number(item.worldZ))&&Number(item.worldZ)>=-303.514&&Number(item.worldZ)<=303.514&&typeof item.spatialReference==='string'&&item.spatialReference.trim()).forEach(item=>{
+        const marker=new THREE.Mesh(new THREE.CylinderGeometry(1.35,1.35,.42,16),new THREE.MeshStandardMaterial({color:colors.available,roughness:.82,metalness:.08}));
+        marker.position.set(Number(item.worldX),.22,Number(item.worldZ));marker.userData={code:item.plotCode,id:item.id,status:item.status,source:'live',sizeSqm:item.sizeSqm,priceKobo:item.priceKobo,worldX:Number(item.worldX),worldZ:Number(item.worldZ),worldRotation:Number(item.worldRotation)||0,spatialVerified:true,spatialReference:item.spatialReference,markerType:'verified-location-pin'};marker.rotation.y=THREE.MathUtils.degToRad(Number(item.worldRotation)||0);snapVerifiedPlotMarkerToTerrain(marker);
+        marker.castShadow=true;marker.receiveShadow=true;plotGroup.add(marker);livePlotMeshes.push(marker);
       });
-      if(detail)detail.textContent=livePlots.length?Math.min(livePlots.length,plots.length)+' of '+livePlots.length+' available plot records are represented in the 3D concept layout. Choose a plot to inspect its published details.':(liveEstate?.name||'This estate')+' has no available plots published at the moment. The remaining 3D plots are concept placeholders.';
+      if(detail)detail.textContent=livePlots.length?livePlots.length+' published available plot record(s) loaded; '+livePlotMeshes.length+' have verified spatial positions. Unmapped plots remain in the selector only.':(liveEstate?.name||'This estate')+' has no available plots published at the moment. Concept markers are not allocations.';
       if(inventoryNote)inventoryNote.textContent=liveEstate?.name?liveEstate.name+': '+livePlots.length+' available plot record(s) loaded. Refreshed '+new Date().toLocaleTimeString()+'. Plot positions in this 3D concept are illustrative and are not surveyed boundaries.':'No published estate inventory is available. Showing concept placeholders only.';
     }catch(error){
       liveEstate=null;livePlots=[];if(plotPicker){plotPicker.disabled=true;const option=document.createElement('option');option.value='';option.textContent='Inventory unavailable';plotPicker.append(option);}
@@ -687,6 +740,23 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
       if(detail)detail.textContent='Live plot inventory could not be loaded. No plot availability is being represented as verified.';
       if(inventoryNote)inventoryNote.textContent='Live inventory connection unavailable. Please refresh later or contact Boatswain. The 3D scene remains a concept model.';
       console.warn('[Boatswain 3D] Estate inventory unavailable:',error);
+    }
+  }
+  async function loadOperationalFarmStock(){
+    const panel=document.createElement('div');panel.id='boatswainOperationalStockStatus';panel.setAttribute('role','status');panel.style.cssText='position:absolute;z-index:6;left:12px;bottom:12px;max-width:min(420px,calc(100% - 24px));padding:8px 11px;border-radius:9px;background:#102a24e8;border:1px solid #d9b85d88;color:#fff;font:12px/1.4 system-ui;pointer-events:none;';panel.textContent='Operational farm ledger: checking verified stock…';mount.append(panel);
+    if(!apiBase){panel.textContent='Operational farm ledger is not connected. Visible animals are demonstration models only.';window.__boatswainOperationalFarmStock={status:'unavailable',source:null,items:[]};return;}
+    try{
+      const response=await fetch(apiBase+'/api/farm/market',{cache:'no-store',headers:{Accept:'application/json'}});
+      if(!response.ok)throw new Error('Farm inventory request failed ('+response.status+')');
+      const payload=await response.json();const assets=Array.isArray(payload.assets)?payload.assets:[];
+      const items=assets.map(asset=>({assetId:asset.id,code:asset.code,name:asset.displayName,category:asset.category,unit:asset.unit,onHandQuantity:Number(asset.balance?.onHandQuantity||0),lastMovementAt:asset.balance?.lastMovementAt||null}));
+      window.__boatswainOperationalFarmStock={status:'loaded-read-only',source:'FarmInventoryBalance',updatedAt:new Date().toISOString(),items};
+      const stocked=items.filter(item=>Number.isFinite(item.onHandQuantity)&&item.onHandQuantity>0);
+      panel.textContent=stocked.length?'Operational farm ledger · recorded on-hand: '+stocked.map(item=>item.name+': '+item.onHandQuantity+' '+item.unit).join(' · ')+'. Physical counts are not independently confirmed by this screen.':'Operational farm ledger connected · no positive on-hand quantities are currently recorded. All visible animals are illustrative models, not physical stock.';
+    }catch(error){
+      window.__boatswainOperationalFarmStock={status:'unavailable',source:null,items:[],error:error.message};
+      panel.textContent='Operational farm ledger unavailable · visible animals are illustrative only; no stock or ownership is inferred.';
+      console.warn('[Boatswain 3D] Operational farm stock unavailable:',error);
     }
   }
   async function loadEstateInventory(){
@@ -709,22 +779,27 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   document.querySelector('#estateExploreDistrict')?.addEventListener('click',()=>{
     const id=document.querySelector('#estateDistrictSelect')?.value,definition=districtDefinitions.find(item=>item.id===id),target=districtTargets.get(id);
     if(!definition||!target)return;
-    stopTour();avatarWalking=false;movementKeys.clear();syncWalkControls();setStage(3);cameraGoal.copy(target);cameraGoal.y=.7;orbitGoal=0;tiltGoal=.62;distanceGoal=10;
+    stopTour();avatarWalking=false;movementKeys.clear();syncWalkControls();setStage(3);cameraGoal.copy(target);cameraGoal.y=.7;orbitGoal=0;tiltGoal=.7;distanceGoal=680;
     syncWalkControls();
-    const status=document.querySelector('#estateDistrictStatus');if(status)status.textContent=definition.description+' The 3D location is a conceptual marker, not a surveyed boundary.';
+    const status=document.querySelector('#estateDistrictStatus');if(status)status.textContent=definition.description+' Gross zone overview · internal blocks and access are conceptual planning geometry, not surveyed boundaries.';
   });
   document.querySelector('#estateMasterplanOverview')?.addEventListener('click',()=>{
-    stopTour();avatarWalking=false;movementKeys.clear();syncWalkControls();setStage(3);cameraGoal.set(0,0,0);orbitGoal=0;tiltGoal=.9;distanceGoal=48;
+    stopTour();avatarWalking=false;movementKeys.clear();syncWalkControls();setStage(3);cameraGoal.set(0,0,0);orbitGoal=0;tiltGoal=.9;distanceGoal=1120;
     const walkButton=document.querySelector('#estateWalkToggle');if(walkButton){walkButton.textContent='Walk as visitor';walkButton.setAttribute('aria-pressed','false');}
     const status=document.querySelector('#estateDistrictStatus');if(status)status.textContent='Whole estate overview · 150 proposed acres · 13 districts. Acreage follows the supplied concept schedule; site shape and exact positions await survey confirmation.';
   });
   estatePicker?.addEventListener('change',()=>loadEstatePlots(estatePicker.value));
   refreshInventoryButton?.addEventListener('click',async()=>{refreshInventoryButton.disabled=true;refreshInventoryButton.textContent='Refreshing…';try{await loadEstateInventory();}finally{refreshInventoryButton.disabled=false;refreshInventoryButton.textContent='Refresh inventory';}});
   plotPicker?.addEventListener('change',()=>{
-    const index=livePlots.findIndex(item=>item.id===plotPicker.value);
-    if(index<0)return;
-    if(index<plots.length)choose(plots[index]);
-    else{selected=null;selectedLivePlot={id:livePlots[index].id,code:livePlots[index].plotCode,sizeSqm:livePlots[index].sizeSqm,priceKobo:livePlots[index].priceKobo};if(designHomeButton)designHomeButton.disabled=false;if(detail)detail.textContent=(liveEstate?.name||'Estate')+' · '+livePlots[index].plotCode+' · Selected from live inventory. Its 3D location is not mapped yet; confirm its surveyed position and dimensions with Boatswain.';}
+    const item=livePlots.find(plot=>plot.id===plotPicker.value);
+    if(!item)return;
+    const mapped=livePlotMeshes.find(mesh=>mesh.userData.id===item.id);
+    if(mapped){choose(mapped);return;}
+    if(selected)selected.material.color.set(selected.userData.source==='live'?colors.available:colors.concept);
+    selected=null;selectedLivePlot={id:item.id,code:item.plotCode,sizeSqm:item.sizeSqm,priceKobo:item.priceKobo,spatialVerified:false};
+    if(designHomeButton)designHomeButton.disabled=false;
+    const target=districtTargets.get('residential-estates');if(target){cameraGoal.copy(target);distanceGoal=680;setStage(3);}
+    if(detail)detail.textContent=(liveEstate?.name||'Estate')+' · '+item.plotCode+' · Published available record. No verified spatial coordinates are recorded, so the 3D view shows the residential district overview only; this record is not placed on a concept marker.';
   });
   renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
   renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;dragMoved=false;dragButton=e.button;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture?.(e.pointerId);});
@@ -732,16 +807,16 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   renderer.domElement.addEventListener('pointerup',endDrag);
   renderer.domElement.addEventListener('pointercancel',endDrag);
   window.addEventListener('pointerup',endDrag);
-  renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();if(panoramicLook){camera.fov=Math.max(45,Math.min(90,camera.fov+e.deltaY*.035));camera.updateProjectionMatrix();}else distanceGoal=Math.max(18,Math.min(62,distanceGoal+e.deltaY*.025));},{passive:false});
+  renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();if(panoramicLook){camera.fov=Math.max(45,Math.min(90,camera.fov+e.deltaY*.035));camera.updateProjectionMatrix();}else distanceGoal=Math.max(10,Math.min(1400,distanceGoal+e.deltaY*.55));},{passive:false});
   renderer.domElement.addEventListener('touchstart',e=>{if(e.touches.length===2){pinching=true;pinchDistance=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);}},{passive:false});
-  renderer.domElement.addEventListener('touchmove',e=>{if(e.touches.length===2){e.preventDefault();pinching=true;const next=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(panoramicLook){camera.fov=Math.max(45,Math.min(90,camera.fov+(pinchDistance-next)*.045));camera.updateProjectionMatrix();}else distanceGoal=Math.max(18,Math.min(62,distanceGoal+(pinchDistance-next)*.035));pinchDistance=next;}},{passive:false});
+  renderer.domElement.addEventListener('touchmove',e=>{if(e.touches.length===2){e.preventDefault();pinching=true;const next=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(panoramicLook){camera.fov=Math.max(45,Math.min(90,camera.fov+(pinchDistance-next)*.045));camera.updateProjectionMatrix();}else distanceGoal=Math.max(10,Math.min(1400,distanceGoal+(pinchDistance-next)*.12));pinchDistance=next;}},{passive:false});
   renderer.domElement.addEventListener('touchend',e=>{if(e.touches.length<2){pinching=false;pinchDistance=0;}},{passive:true});
   window.addEventListener('pointermove',e=>{
     if(!dragging||renderer.xr.isPresenting||pinching)return;
     const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;
     if(Math.abs(dx)+Math.abs(dy)>5)dragMoved=true;
     if(panoramicLook){panoramaYaw-=dx*.0045;panoramaPitch=Math.max(-Math.PI/2+.08,Math.min(Math.PI/2-.08,panoramaPitch+dy*.0045));camera.rotation.order='YXZ';camera.rotation.set(panoramaPitch,panoramaYaw,0);}
-    else if(e.pointerType==='touch'||dragButton===0){if(avatarWalking){walkHeading-=dx*.005;walkPitch=Math.max(-.32,Math.min(.42,walkPitch+dy*.003));}else{orbitGoal-=dx*.006;tiltGoal=Math.max(.2,Math.min(1.2,tiltGoal+dy*.004));}}else if(dragButton===2){const pan=distance*.0018;cameraGoal.x-=dx*pan*Math.cos(orbit);cameraGoal.z+=dx*pan*Math.sin(orbit);cameraGoal.y+=dy*pan;}
+    else if(e.pointerType==='touch'||dragButton===0){if(avatarWalking){walkHeading-=dx*.005;walkPitch=Math.max(-.32,Math.min(.42,walkPitch+dy*.003));}else{orbitGoal-=dx*.006;tiltGoal=Math.max(.2,Math.min(1.2,tiltGoal+dy*.004));}}else if(dragButton===2){const pan=Math.max(.12,distance*.00065);cameraGoal.x=THREE.MathUtils.clamp(cameraGoal.x-dx*pan*Math.cos(orbit),-480,480);cameraGoal.z=THREE.MathUtils.clamp(cameraGoal.z+dx*pan*Math.sin(orbit),-285,285);cameraGoal.y+=dy*pan;}
   });
   renderer.domElement.addEventListener('click',e=>{
     if(dragMoved){dragMoved=false;return;}
@@ -764,7 +839,13 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   }
   function setCameraPreset(preset){
     avatarWalking=false;movementKeys.clear();syncWalkControls();
-    const presets={estate:{target:new THREE.Vector3(0,0,0),orbit:0,tilt:.62,distance:34},farm:{target:new THREE.Vector3(-22,0,0),orbit:-.25,tilt:.72,distance:29},community:{target:new THREE.Vector3(0,0,-10),orbit:.25,tilt:.58,distance:25},plots:{target:new THREE.Vector3(0,0,0),orbit:0,tilt:.78,distance:25}};
+    const district=(id,fallback)=>districtTargets.get(id)||fallback;
+    const presets={
+      estate:{target:new THREE.Vector3(0,0,0),orbit:0,tilt:.78,distance:1120},
+      farm:{target:district('livestock-aquaculture',new THREE.Vector3(-22,0,0)),orbit:-.25,tilt:.72,distance:185},
+      community:{target:district('community-training',new THREE.Vector3(0,0,-10)),orbit:.25,tilt:.68,distance:145},
+      plots:{target:district('residential-estates',new THREE.Vector3(0,0,0)),orbit:0,tilt:.78,distance:380}
+    };
     const view=presets[preset]||presets.estate;cameraGoal.copy(view.target);orbitGoal=view.orbit;tiltGoal=view.tilt;distanceGoal=view.distance;
   }
   const tourStops=['estate','farm','community','plots'];
@@ -790,7 +871,7 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   document.querySelector('#estateViewPlots')?.addEventListener('click',()=>{stopTour();setCameraPreset('plots');setStage(2)});
   document.querySelector('#estateViewFarm')?.addEventListener('click',()=>{stopTour();setCameraPreset('farm');setStage(3)});
   document.querySelector('#estateTour')?.addEventListener('click',startTour);
-  document.querySelector('#estateWalkToggle')?.addEventListener('click',()=>{avatarWalking=!avatarWalking;if(!avatarWalking)movementKeys.clear();else{walkHeading=avatar.rotation.y||0;walkPitch=0;}syncWalkControls();if(avatarWalking){cameraGoal.set(avatar.position.x,0,avatar.position.z);distanceGoal=11;tiltGoal=.34;}else{distanceGoal=34;tiltGoal=.62;}});
+  document.querySelector('#estateWalkToggle')?.addEventListener('click',()=>{avatarWalking=!avatarWalking;if(!avatarWalking)movementKeys.clear();else{walkHeading=avatar.rotation.y||0;walkPitch=0;}syncWalkControls();if(avatarWalking){cameraGoal.set(avatar.position.x,0,avatar.position.z);distanceGoal=11;tiltGoal=.34;}else{distanceGoal=160;tiltGoal=.62;}});
   document.querySelector('#estateStartPoint')?.addEventListener('change',e=>setStartPoint(e.target.value));
   document.querySelector('#estateAvatarRole')?.addEventListener('change',e=>setAvatarRole(e.target.value));
   document.querySelector('#estateAvatarSkin')?.addEventListener('change',e=>setAvatarSkin(e.target.value));
@@ -878,7 +959,7 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
       e.preventDefault();window.__boatswainActivateWorldAnchor?.(nearbyWorldAnchor);return;
     }
   });
-  window.addEventListener('keydown',e=>{if(!mount.contains(document.activeElement))return;const step=distance*.06;if(e.key==='ArrowLeft')cameraGoal.x-=step;if(e.key==='ArrowRight')cameraGoal.x+=step;if(e.key==='ArrowUp')cameraGoal.z-=step;if(e.key==='ArrowDown')cameraGoal.z+=step;if(e.key==='+'||e.key==='=')distanceGoal=Math.max(18,distanceGoal-2);if(e.key==='-')distanceGoal=Math.min(62,distanceGoal+2);});
+  window.addEventListener('keydown',e=>{if(!mount.contains(document.activeElement))return;const step=Math.max(2,Math.min(40,distance*.025));if(e.key==='ArrowLeft')cameraGoal.x=THREE.MathUtils.clamp(cameraGoal.x-step,-480,480);if(e.key==='ArrowRight')cameraGoal.x=THREE.MathUtils.clamp(cameraGoal.x+step,-480,480);if(e.key==='ArrowUp')cameraGoal.z=THREE.MathUtils.clamp(cameraGoal.z-step,-285,285);if(e.key==='ArrowDown')cameraGoal.z=THREE.MathUtils.clamp(cameraGoal.z+step,-285,285);if(e.key==='+'||e.key==='=')distanceGoal=Math.max(10,distanceGoal-10);if(e.key==='-')distanceGoal=Math.min(1400,distanceGoal+10);});
   const vrHost=document.querySelector('#estateVrButton');
   renderer.xr.addEventListener('sessionstart',()=>{
     panoramicLook=false;camera.fov=48;camera.updateProjectionMatrix();
@@ -901,7 +982,10 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   new ResizeObserver(resize).observe(mount);resize();
   let previousFrameTimestamp=null;
   let smoothedFrameTimeMs=1000/60;
+  let slowFrameSamples=0,healthyFrameSamples=0,qualityScale=1;
+  const maximumPixelRatio=Math.min(devicePixelRatio,compactDevice?1.0:2);
   renderer.setAnimationLoop((timestamp)=>{
+    if(isCompactPhonePortrait()){previousFrameTimestamp=Number.isFinite(timestamp)?timestamp:performance.now();return;}
     // Drive every moving system from elapsed wall-clock time, not a fixed
     // per-frame increment. Clamp long background-tab pauses to avoid jumps.
     const frameTimestamp=Number.isFinite(timestamp)?timestamp:performance.now();
@@ -909,14 +993,26 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     previousFrameTimestamp=frameTimestamp;
     const deltaSeconds=THREE.MathUtils.clamp(rawFrameTimeMs/1000,0,0.05);
     if(rawFrameTimeMs>0)smoothedFrameTimeMs+=(rawFrameTimeMs-smoothedFrameTimeMs)*0.12;
+    if(smoothedFrameTimeMs>34){slowFrameSamples++;healthyFrameSamples=0;}else if(smoothedFrameTimeMs<23){healthyFrameSamples++;slowFrameSamples=0;}else{slowFrameSamples=0;healthyFrameSamples=0;}
+    if(slowFrameSamples>=120&&qualityScale>.78){qualityScale=Math.max(.78,qualityScale-.1);renderer.setPixelRatio(maximumPixelRatio*qualityScale);slowFrameSamples=0;}
+    if(healthyFrameSamples>=600&&qualityScale<1){qualityScale=Math.min(1,qualityScale+.1);renderer.setPixelRatio(maximumPixelRatio*qualityScale);healthyFrameSamples=0;}
     window.__boatswainFrameStats={
       frameTimeMs:rawFrameTimeMs,
       deltaSeconds,
       fps:smoothedFrameTimeMs>0?1000/smoothedFrameTimeMs:0,
-      deltaClamped:rawFrameTimeMs>50
+      deltaClamped:rawFrameTimeMs>50,
+      qualityScale,
+      pixelRatio:renderer.getPixelRatio()
     };
     windmill.rotation.z-=0.72*deltaSeconds;
     fishSchool.rotation.y+=0.108*deltaSeconds;
+    const animationSeconds=frameTimestamp/1000;
+    animalRoots.forEach(root=>{
+      const {object,animalType,basePosition,baseRotation,phase}=root;
+      object.rotation.y=baseRotation.y+Math.sin(animationSeconds*.55+phase)*.035;
+      if(animalType==='Fish'){object.position.x=basePosition.x+Math.sin(animationSeconds*.8+phase)*.12;object.position.z=basePosition.z+Math.cos(animationSeconds*.65+phase)*.08;}
+      else object.position.y=basePosition.y+Math.sin(animationSeconds*1.4+phase)*.012;
+    });
     if(worldInteractionPrompt&&window.__boatswainWorldAnchors?.length){
       const avatarPosition=avatar.getWorldPosition(new THREE.Vector3());
       const candidates=window.__boatswainWorldAnchors.map(anchor=>({anchor,position:anchor.object.getWorldPosition(new THREE.Vector3())}))
@@ -947,13 +1043,20 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
       else{cameraTarget.lerp(cameraGoal,.085);orbit+=(orbitGoal-orbit)*.085;tilt+=(tiltGoal-tilt)*.085;distance+=(distanceGoal-distance)*.085;camera.position.set(cameraTarget.x+Math.sin(orbit)*Math.cos(tilt)*distance,cameraTarget.y+Math.sin(tilt)*distance,cameraTarget.z+Math.cos(orbit)*Math.cos(tilt)*distance);camera.lookAt(cameraTarget);}
     }
     if(makeHumanMixer){setMakeHumanMotion(visitorMoving);makeHumanMixer.update(deltaSeconds);}
+    if(window.__boatswainWorldMetrics)window.__boatswainWorldMetrics.overviewDistanceM=distanceGoal;
     renderer.render(scene,camera);
   });
   setStage(2);
   setCameraPreset('estate');
+  // Start the authored GLB only after every runtime registry, collision list,
+  // plot marker helper and animation callback has been initialized.
+  window.addEventListener('resize',startAuthoredWorldLoad);
+  window.addEventListener('orientationchange',startAuthoredWorldLoad);
+  startAuthoredWorldLoad();
   window.__boatswainEstateAvatar=avatar;
   window.__boatswainEstateReady=true;
   void loadEstateInventory();
+  void loadOperationalFarmStock();
   document.addEventListener('visibilitychange',()=>{if(document.hidden){stopTour();movementKeys.clear();avatarWalking=false;syncWalkControls();}});
   } catch (error) {
     console.error('[Boatswain 3D] Unable to initialize the interactive scene:', error);
