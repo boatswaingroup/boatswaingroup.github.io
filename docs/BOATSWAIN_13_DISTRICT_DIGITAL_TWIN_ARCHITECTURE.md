@@ -216,3 +216,29 @@ The user has instructed the team not to wait for survey uploads. Work therefore 
 The current branch begins with the first correctness fix: the Game World renderer now measures elapsed frame time, clamps unusually large deltas, reports frame-time/FPS diagnostics, and uses the same delta for humanoid movement, fish/windmill motion and MakeHuman animation mixer updates. The browser smoke test checks that measured frame timing is present and valid.
 
 This is the start of the production migration, not a claim that the physics engine, 13 completed districts, MakeHuman character or animal rigs are already delivered.
+
+## 10. Owner-approved 150-acre gross zoning model
+
+The estate master scene uses the owner's authorized 1:1 metric planning envelope of 1,000 m × 607.028 m (approximately 607,028.46 m² / 150 acres). The Blender scene now creates 13 contiguous conceptual land-use bands. Each band's depth is derived from its assigned acreage using 1 acre = 4,046.8564224 m² and the fixed 1,000 m site width. The 13 gross allocations total exactly 150 acres and their footprints close over the 607.028 m site depth.
+
+| District | Gross allocation |
+|---|---:|
+| Crop Plantations | 62 acres |
+| Residential Estates | 25 acres |
+| Roads & Green Corridors | 18 acres |
+| Livestock & Aquaculture | 10 acres |
+| Feed Mill | 4 acres |
+| Greenhouse & Nursery | 5 acres |
+| Market & Abattoir | 6 acres |
+| Farm Input Market | 2 acres |
+| Storage & Cold Chain | 5 acres |
+| Energy Farm | 3 acres |
+| Water & Biogas | 3 acres |
+| Waste Management | 2 acres |
+| Community & Training | 5 acres |
+| **Total** | **150 acres** |
+
+These are **gross concept zoning footprints**, not surveyed parcel boundaries. The collector roads, secondary access, drainage, green corridors and service routes must be coordinated inside this gross land-use budget; they must not be counted as additional land outside the 150-acre envelope. The bands provide a first area-proportional spatial framework, not the final best-fit site masterplan: individual districts still require internal subdivision into operational blocks, roads, setbacks, buffers, building pads, drainage and landscape zones. Final geometry must be refined for practical adjacency, access, environmental separation and operational flow while preserving each approved area allocation.
+
+The synthetic terrain mesh and zoning surfaces use the same procedural relief function so the coloured district footprints follow the rendered ground. This relief is a visualization aid, not measured topography. The 1:1 dimensions and gross acreage totals are owner-authorized implementation references; georeferenced boundary bearings, corner coordinates, levels and cadastral parcel lines have not been provided.
+
