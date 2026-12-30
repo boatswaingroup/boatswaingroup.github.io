@@ -101,7 +101,9 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
         if(!bounds.isEmpty())movementObstacles.push(bounds);
       }
     });
-    window.__boatswainWorldMetrics={siteWidthM:1000,siteDepthM:607.028,unitScale:'1 Blender unit = 1 metre',movementBounds:{...siteBounds},collisionObstacleCount:movementObstacles.length,districtCount:anchors.filter(anchor=>anchor.type==='district-entry').length,canOccupy:(x,z)=>!pointBlocked(x,z),cameraFar:camera.far};
+    const collisionProbeBox=movementObstacles.find(box=>{const centre=box.getCenter(new THREE.Vector3());return Math.abs(centre.x)<490&&Math.abs(centre.z)<295;});
+    const collisionProbe=collisionProbeBox?{x:(collisionProbeBox.min.x+collisionProbeBox.max.x)/2,z:(collisionProbeBox.min.z+collisionProbeBox.max.z)/2}:null;
+    window.__boatswainWorldMetrics={siteWidthM:1000,siteDepthM:607.028,unitScale:'1 Blender unit = 1 metre',movementBounds:{...siteBounds},collisionObstacleCount:movementObstacles.length,districtCount:anchors.filter(anchor=>anchor.type==='district-entry').length,collisionProbe,canOccupy:(x,z)=>!pointBlocked(x,z),cameraFar:camera.far};
     window.__boatswainAuthoredWorld.districtCount=anchors.filter(anchor=>anchor.type==='district-entry').length;
     const interactionNames={'home-design':'Home Designer','farm-zone':'Farm Barn','livestock-care':'Livestock Pens','crop-management':'Crop Fields','academy':'Farm Academy','property-management':'Property Desk','plot-selection':'Estate plot'};
     worldInteractionPrompt=document.createElement('div');
