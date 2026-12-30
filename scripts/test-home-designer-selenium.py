@@ -80,6 +80,12 @@ try:
     driver.set_page_load_timeout(25)
     browser_errors = []
     driver.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": """
+      // Simulate touch-first input so the phone/tablet orientation distinction
+      // is tested independently of the desktop CI runner hardware.
+      const nativeMatchMedia = window.matchMedia.bind(window);
+      window.matchMedia = query => query === '(pointer: coarse)'
+        ? { matches: true, media: query, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }
+        : nativeMatchMedia(query);
       window.addEventListener('error', e => {
         (window.__browserErrors ||= []).push((e.message || String(e.error)) + ' at ' + e.filename + ':' + e.lineno);
       });
@@ -109,6 +115,9 @@ try:
     wait = WebDriverWait(driver, 30)
     wait.until(lambda d: d.find_element(By.ID, "gameOrientationGate").is_displayed())
     assert "Turn your phone sideways" in driver.find_element(By.ID, "gameOrientationTitle").text, "Portrait users must receive a clear landscape instruction"
+    driver.set_window_size(768, 1024)
+    wait.until(lambda d: d.execute_script("return document.body.classList.contains('game-ready')"))
+    assert not driver.find_element(By.ID, "gameOrientationGate").is_displayed(), "Portrait tablet must not be forced into landscape"
     driver.set_window_size(1024, 768)
     wait.until(lambda d: d.execute_script("return document.body.classList.contains('game-ready')"))
     wait.until(lambda d: d.find_element(By.ID, "estate3dCanvas").is_displayed() and d.find_element(By.CSS_SELECTOR, "#estate3dCanvas canvas").is_displayed())
