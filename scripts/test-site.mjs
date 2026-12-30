@@ -53,6 +53,7 @@ const blenderWorkflow = await fs.readFile(new URL('../.github/workflows/build-es
 const glbValidator = await fs.readFile(new URL('../scripts/validate-estate-glb.py', import.meta.url), 'utf8');
 const browserSmoke = await fs.readFile(new URL('../scripts/smoke-test-site.mjs', import.meta.url), 'utf8');
 const plotSpatialMigration = await fs.readFile(new URL('../supabase/migrations/20261230130000_boatswain_plot_spatial_verification.sql', import.meta.url), 'utf8');
+const farmCareAuditMigration = await fs.readFile(new URL('../supabase/migrations/20261230150000_boatswain_farm_care_actual_cost_audit.sql', import.meta.url), 'utf8');
 assert.ok(blenderScene.includes('def build_scene()') && blenderScene.includes('bpy.ops.export_scene.gltf'), 'The authored estate scene must have a reproducible Blender GLB exporter');
 assert.ok(blenderWorkflow.includes('blender --background') && blenderWorkflow.includes('boatswain-estate.glb') && blenderWorkflow.includes('actions/upload-artifact@v4'), 'CI must build and retain the authored 3D estate GLB for review');
 assert.ok(glbValidator.includes('district_anchor_ids') && glbValidator.includes('collision_node_count < 10') && glbValidator.includes('internal_access_count < 1'), 'The generated GLB validator must enforce district anchors, collision meshes and internal access geometry');
@@ -64,6 +65,9 @@ assert.ok(blenderScene.includes('def create_150_acre_district_framework()') && /
 assert.ok(blenderScene.includes('def create_district_internal_layouts()') && blenderScene.includes('create_district_facility(') && blenderScene.includes('Internal access | %s | asphalt'), 'All 13 gross district zones must receive practical internal access and use-specific conceptual blocks');
 assert.ok(blenderScene.includes('facility_anchor_id="facility-%s-%s-%d-%d"'), 'Every generated facility entry anchor must have a stable unique identifier');
 assert.ok(plotSpatialMigration.includes('"spatialVerified" BOOLEAN NOT NULL DEFAULT false') && plotSpatialMigration.includes('Plot_spatial_verified_requirements_check'), 'Plot spatial positions must remain unverified by default and require auditable coordinates before display');
+assert.ok(farmCareAuditMigration.includes('actualRecordedAt') && farmCareAuditMigration.includes('actualRecordedBy') && farmCareAuditMigration.includes('record_farm_care_cost'), 'Actual care delivery costs must have timestamped staff audit fields and a database-enforced recording function');
+assert.ok(farmCareAuditMigration.includes('actualCostKobo" IS NULL') && farmCareAuditMigration.includes("role" = 'ADMIN') && farmCareAuditMigration.includes("accountStatus" = 'ACTIVE'), 'Actual care costs must be recorded once and only by an active administrator');
+assert.ok(financeApi.includes('/api/staff/farm/care-costs/') && financeApi.includes('record_farm_care_cost'), 'Staff must be able to record actual care service costs against planned monthly care lines');
 const designer = await fs.readFile(new URL('../home-designer.html', import.meta.url), 'utf8');
 assert.ok(designer.includes('window.__boatswainReturnToPlan=()=>') && designer.includes('window.__boatswainShowWalkView=(design)=>') && designer.includes('window.__boatswainDesignDocument=designDocument') && designer.includes('onclick="window.__boatswainReturnToPlan?.()"') && designer.includes('onclick="window.__boatswainShowWalkView?.('), 'Home Designer view transitions must be wired from the UI scope into the renderer scope');
 
