@@ -587,7 +587,7 @@ def create_district_facility(name, district_id, facility_type, x, y, width, dept
     for side in (-1,1):
         cube("Collision | %s | side wall" % name, (x+side*width/2,y,height/2), (wall_t,depth,height), wall_mat,.035)
     cube("District facility | %s | roof" % name, (x,y,height+.18), (width+.65,depth+.65,.36), roof_mat,.05)
-    anchor=interaction_marker(name+" | facility entry","facility-"+district_id+"-"+facility_type,"facility-entry",(x,front_y-3.0,.5))
+    anchor=interaction_marker(name+" | facility entry","facility-"+district_id+"-"+facility_type,"facility-entry",(x,front_y-.3,.5))
     anchor["district_id"]=district_id
     anchor["facility_type"]=facility_type
     anchor["spatial_status"]="illustrative-concept"
@@ -697,7 +697,7 @@ def create_district_internal_layouts():
                 fy=feature_y[block_index%len(feature_y)]
                 create_district_facility("Produce market hall %02d"%(block_index+1),district_id,"market-hall",x,fy,32.0,18.0,5.5)
                 for stall in range(4):
-                    cube("Market | covered produce stall",(x-18+stall*12,fy+8,.12),(8.0,4.0,.24),timber,.04)
+                    cube("Market | covered produce stall",(x-18+stall*12,fy+10.5,.12),(8.0,3.0,.24),timber,.04)
             create_district_facility("Abattoir service block",district_id,"abattoir",375.0,centre,28.0,16.0,5.0)
         elif district_id=="farm-input-market":
             x=125.0;fy=centre
@@ -712,7 +712,7 @@ def create_district_internal_layouts():
             x=125.0;fy=centre
             for row in range(4):
                 for col in range(12):
-                    panel=cube("Solar array | panel",(x-35+col*6,fy-4.5+row*3,.85),(4.8,.12,2.2),glass,.025)
+                    panel=cube("Solar array | panel",(x-35+col*6,fy-4.5+row*3,.85),(4.8,2.2,.12),glass,.025)
                     panel.rotation_euler[0]=math.radians(-12)
             marker=interaction_marker("Solar energy field","block-"+district_id,"solar-field",(x,fy-22,.5));marker["district_id"]=district_id
         elif district_id=="water-biogas":
