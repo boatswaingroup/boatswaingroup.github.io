@@ -17,6 +17,7 @@ if (districtAcres.length !== 13 || districtAcres.reduce((sum, acres) => sum + ac
 for (const required of ['District land-use zone | ', 'gross_area_acres', 'gross_area_m2', '607.028', '1,000 m site width']) {
   if (!blenderMaster.includes(required)) throw new Error('Blender master is missing proportional zoning requirement: ' + required);
 }
+if (!blenderMaster.includes('scene["total_landholding_acres"] = 500.0') || !blenderMaster.includes('scene["current_project_area_acres"] = 150.0') || !blenderMaster.includes('scene["remaining_land_outside_current_scope_acres"] = 350.0')) throw new Error('Digital twin must distinguish 500-acre holding, 150-acre project portion and 350 acres outside current scope');
 const mime = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
