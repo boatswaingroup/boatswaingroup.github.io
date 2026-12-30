@@ -12,10 +12,12 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   scene.fog = new THREE.Fog('#dce9df', 900, 2600);
   const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 3200);
   camera.position.set(17, 19, 25);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   const compactDevice = matchMedia('(max-width: 700px), (pointer: coarse)').matches;
+  const isCompactPhonePortrait = () => matchMedia('(pointer: coarse)').matches &&
+    Math.min(window.innerWidth,window.innerHeight)<=600 && window.innerHeight>window.innerWidth;
+  const renderer = new THREE.WebGLRenderer({ antialias: !compactDevice, alpha: false, powerPreference: compactDevice ? 'low-power' : 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, compactDevice ? 1.25 : 2));
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !compactDevice;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   if (!compactDevice) {
     renderer.shadowMap.autoUpdate = true;
@@ -43,7 +45,12 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   let authoredEnvironmentActive=false;
   let nearbyWorldAnchor=null;
   let worldInteractionPrompt=null;
-  authoredLoader.load('./assets/3d/boatswain-estate.glb',gltf=>{
+  let authoredWorldLoadStarted=false;
+  const startAuthoredWorldLoad=()=>{
+    if(authoredWorldLoadStarted)return;
+    if(isCompactPhonePortrait()){assetStatus.textContent='Rotate to landscape to load the full 3D estate.';return;}
+    authoredWorldLoadStarted=true;
+    authoredLoader.load('./assets/3d/boatswain-estate.glb',gltf=>{
     authoredEnvironment=gltf.scene;
     authoredEnvironment.name='Boatswain Blender-authored estate master';
     // Remove hidden procedural animal meshes from raycast targets before adding
@@ -55,7 +62,7 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     }
     authoredEnvironment.traverse(object=>{
       if(object.isMesh){
-        object.castShadow=true;object.receiveShadow=true;
+        object.castShadow=!compactDevice;object.receiveShadow=!compactDevice;
         if(object.userData?.animalId && typeof animalTargets!=='undefined'){object.userData.visualOnly=true;object.userData.operationalAssetId=null;animalTargets.push(object);}
       }
       if(object.userData?.animalId && !object.isMesh && object.children?.length){
@@ -154,9 +161,13 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     console.warn('[Boatswain 3D] Blender GLB failed to load; fallback scene retained.',error);
     window.__boatswainAuthoredWorld={loaded:false,error:String(error)};
   });
+  };
+  window.addEventListener('resize',startAuthoredWorldLoad);
+  window.addEventListener('orientationchange',startAuthoredWorldLoad);
+  startAuthoredWorldLoad();
   scene.add(new THREE.HemisphereLight('#f5fff7', '#71836d', 2.1));
   const sun = new THREE.DirectionalLight('#fff2d3', 2.5);
-  sun.position.set(-12, 24, 15); sun.castShadow = true;
+  sun.position.set(-12, 24, 15); sun.castShadow = !compactDevice;
   sun.shadow.mapSize.set(compactDevice ? 1024 : 2048, compactDevice ? 1024 : 2048);
   sun.shadow.camera.left = -42; sun.shadow.camera.right = 42;
   sun.shadow.camera.top = 38; sun.shadow.camera.bottom = -38;
@@ -969,6 +980,7 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   let slowFrameSamples=0,healthyFrameSamples=0,qualityScale=1;
   const maximumPixelRatio=Math.min(devicePixelRatio,compactDevice?1.25:2);
   renderer.setAnimationLoop((timestamp)=>{
+    if(isCompactPhonePortrait()){previousFrameTimestamp=Number.isFinite(timestamp)?timestamp:performance.now();return;}
     // Drive every moving system from elapsed wall-clock time, not a fixed
     // per-frame increment. Clamp long background-tab pauses to avoid jumps.
     const frameTimestamp=Number.isFinite(timestamp)?timestamp:performance.now();
