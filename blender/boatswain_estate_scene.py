@@ -6,8 +6,9 @@ Run:
     --glb-output assets/3d/boatswain-estate.glb
 
 The .blend is the editable source of truth. The .glb is the optimized runtime
-handoff for Three.js. Dimensions are in metres; plot positions are a visual
-1:1 metric dimensional reference authorized by the owner; internal parcel geometry remains design geometry.
+handoff for Three.js. The owner's total landholding is 500 acres; this scene
+models only the 150-acre current development portion. Dimensions are in metres;
+internal parcel geometry remains conceptual design geometry.
 """
 import argparse
 import math
@@ -361,7 +362,7 @@ def create_150_acre_district_framework():
         cube("Masterplan | entrance boulevard shoulder",(side*7.2,-151.5,.02),(2.0,303.0,.08),laterite,.03)
 
     # Gross land-use zoning: 13 contiguous bands span the approved 1,000 m
-    # site length. Each band's width is derived directly from its acreage.
+    # project-area length (150 acres only, within the 500-acre holding).
     # Roads and green corridors are layered within these gross allocations,
     # not added as extra acreage outside the 150-acre site.
     districts = [
@@ -757,17 +758,22 @@ def build_scene():
     scene.unit_settings.scale_length = 1.0
     scene.render.image_settings.color_mode = "RGBA"
     scene["project"] = "Boatswain Group"
-    scene["asset_status"] = "Detailed local estate/farm district concept — not the complete 150-acre masterplan"
+    scene["asset_status"] = "Detailed concept for the 150-acre development portion only — not the complete 500-acre landholding"
     scene["runtime_export"] = "glTF 2.0 binary (.glb)"
     scene["units"] = "metres"
     scene["current_visual_scene_extent_m"] = "1000 x 607.028"
+    scene["total_landholding_acres"] = 500.0
+    scene["current_project_area_acres"] = 150.0
+    scene["remaining_land_outside_current_scope_acres"] = 350.0
     scene["approved_site_area_acres"] = 150.0
     scene["approved_site_length_m"] = 1000.0
     scene["approved_site_width_m"] = 607.028
     scene["runtime_unit_scale"] = "1 Blender unit = 1 metre"
     scene["full_development_reference_area_acres"] = 150
-    scene["site_dimension_assumption"] = "1000 m x 607.028 m rectangular planning envelope; approximately 607028 m2 = 150 acres"
-    scene["full_site_geometry_status"] = "Owner-approved 1:1 metric 150-acre modelling envelope; georeferenced cadastral boundaries not supplied"
+    scene["total_landholding_area_acres"] = 500
+    scene["remaining_land_area_outside_scope_acres"] = 350
+    scene["site_dimension_assumption"] = "150-acre project portion within 500-acre total landholding; 1000 m x 607.028 m planning envelope; remaining 350 acres excluded from current project"
+    scene["full_site_geometry_status"] = "Owner-approved 1:1 metric envelope for 150-acre project portion only; total holding 500 acres; remaining 350 acres out of scope; georeferenced cadastral boundaries not supplied"
     scene["district_schedule_status"] = "13 owner-approved planning allocations totalling 150 acres; internal district polygons remain design geometry"
     scene["terrain_status"] = "Synthetic low-relief tropical terrain for visualization; not topographic survey"
 
