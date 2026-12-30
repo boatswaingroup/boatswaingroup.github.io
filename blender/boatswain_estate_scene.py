@@ -587,7 +587,8 @@ def create_district_facility(name, district_id, facility_type, x, y, width, dept
     for side in (-1,1):
         cube("Collision | %s | side wall" % name, (x+side*width/2,y,height/2), (wall_t,depth,height), wall_mat,.035)
     cube("District facility | %s | roof" % name, (x,y,height+.18), (width+.65,depth+.65,.36), roof_mat,.05)
-    anchor=interaction_marker(name+" | facility entry","facility-"+district_id+"-"+facility_type,"facility-entry",(x,front_y-.3,.5))
+    facility_anchor_id="facility-%s-%s-%d-%d"%(district_id,facility_type,int(round(x+500)),int(round(y+303.514)))
+    anchor=interaction_marker(name+" | facility entry",facility_anchor_id,"facility-entry",(x,front_y-.3,.5))
     anchor["district_id"]=district_id
     anchor["facility_type"]=facility_type
     anchor["spatial_status"]="illustrative-concept"
