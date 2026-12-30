@@ -98,6 +98,33 @@ try {
   if (!Number.isFinite(frameStats.fps) || frameStats.fps <= 0) {
     throw new Error('Game World must expose valid measured frame timing: ' + JSON.stringify(frameStats));
   }
+  await gamePage.waitForFunction(() => {
+    const world = window.__boatswainAuthoredWorld;
+    const metrics = window.__boatswainWorldMetrics;
+    return world?.loaded === true && metrics?.collisionObstacleCount > 0 && metrics?.districtCount === 13;
+  }, null, { timeout: 30000 });
+  const worldMetrics = await gamePage.evaluate(() => ({
+    world: window.__boatswainAuthoredWorld,
+    metrics: window.__boatswainWorldMetrics,
+    operationalStock: window.__boatswainOperationalFarmStock
+  }));
+  if (worldMetrics.world.siteWidthM !== 1000 || worldMetrics.world.siteDepthM !== 607.028 ||
+      worldMetrics.world.totalLandholdingAcres !== 500 || worldMetrics.world.currentProjectAcres !== 150 ||
+      worldMetrics.world.outsideCurrentProjectAcres !== 350) {
+    throw new Error('The runtime must expose the approved 150-acre project envelope separately from the 500-acre holding: ' + JSON.stringify(worldMetrics.world));
+  }
+  if (worldMetrics.metrics.cameraFar < 3000 || worldMetrics.metrics.overviewDistanceM < 1000 ||
+      worldMetrics.metrics.movementBounds.maxX < 499 || worldMetrics.metrics.movementBounds.maxZ < 302) {
+    throw new Error('The 3D camera and visitor movement bounds must cover the full 1:1 site: ' + JSON.stringify(worldMetrics.metrics));
+  }
+  if (worldMetrics.metrics.collisionObstacleCount < 10 || !worldMetrics.metrics.collisionProbe ||
+      worldMetrics.metrics.canOccupy(worldMetrics.metrics.collisionProbe.x, worldMetrics.metrics.collisionProbe.z) ||
+      worldMetrics.metrics.canOccupy(501, 0) || !worldMetrics.metrics.canOccupy(0, 0)) {
+    throw new Error('Static building/fence collisions and site perimeter movement limits are not working: ' + JSON.stringify(worldMetrics.metrics));
+  }
+  if (worldMetrics.operationalStock?.status !== 'unavailable') {
+    throw new Error('The no-API smoke environment must not invent operational livestock stock: ' + JSON.stringify(worldMetrics.operationalStock));
+  }
   const visitorAppearance = await gamePage.evaluate(() => window.__boatswainAvatarAppearance);
   if (visitorAppearance.kind !== 'detailed-procedural-full-body' || visitorAppearance.meshCount < 45 ||
       !visitorAppearance.hair || !visitorAppearance.face ||
