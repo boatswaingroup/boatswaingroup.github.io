@@ -670,9 +670,9 @@ def create_district_internal_layouts():
                 fy=feature_y[block_index%len(feature_y)]
                 create_district_facility("Livestock shelter %02d"%(block_index+1),district_id,"livestock-shelter",x,fy,20.0,12.0,4.2)
                 for side in (-1,1):
-                    cube("Farm fence | livestock paddock rail",(x+side*18,fy,1.0),(.14,18.0,1.0),timber,.025)
-                    cube("Farm fence | livestock paddock end",(x,fy+side*9,1.0),(36.0,.14,1.0),timber,.025)
-                cube("Livestock water trough | %02d"%(block_index+1),(x+13,fy+5,.45),(4.0,1.2,.9),water,.06)
+                    cube("Farm fence | livestock paddock rail",(x+side*18,fy,1.0),(.14,16.0,1.0),timber,.025)
+                    cube("Farm fence | livestock paddock end",(x,fy+side*8,1.0),(36.0,.14,1.0),timber,.025)
+                cube("Livestock water trough | %02d"%(block_index+1),(x+13,fy+4,.45),(4.0,1.2,.9),water,.06)
                 marker=interaction_marker("Livestock paddock %02d"%(block_index+1),"paddock-livestock-"+str(block_index+1),"livestock-paddock",(x-12,fy-18,.5))
                 marker["district_id"]=district_id;marker["operational_stock_link"]="none-until-verified"
         elif district_id=="feed-mill":
@@ -697,7 +697,7 @@ def create_district_internal_layouts():
                 fy=feature_y[block_index%len(feature_y)]
                 create_district_facility("Produce market hall %02d"%(block_index+1),district_id,"market-hall",x,fy,32.0,18.0,5.5)
                 for stall in range(4):
-                    cube("Market | covered produce stall",(x-18+stall*12,fy+12,.12),(8.0,4.0,.24),timber,.04)
+                    cube("Market | covered produce stall",(x-18+stall*12,fy+8,.12),(8.0,4.0,.24),timber,.04)
             create_district_facility("Abattoir service block",district_id,"abattoir",375.0,centre,28.0,16.0,5.0)
         elif district_id=="farm-input-market":
             x=125.0;fy=centre
