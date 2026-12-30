@@ -72,12 +72,7 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
     });
     scene.add(authoredEnvironment);
     authoredEnvironmentActive=true;
-    const plotGroundRay=new THREE.Raycaster();
-    livePlotMeshes.forEach(marker=>{
-      plotGroundRay.set(new THREE.Vector3(marker.position.x,30,marker.position.z),new THREE.Vector3(0,-1,0));
-      const hit=plotGroundRay.intersectObject(authoredEnvironment,true)[0];
-      if(hit)marker.position.y=hit.point.y+.24;
-    });
+    livePlotMeshes.forEach(snapVerifiedPlotMarkerToTerrain);
     // Hide the old procedural environment so it cannot double up with the
     // authored geometry. Keep the avatar, lights, camera and interaction UI.
     [ground,road,farmAccessRoad,footpath,streetLights,landscapeGroup,communityGroup,districtGroup,farm]
@@ -691,6 +686,13 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   if(designHomeButton)designHomeButton.disabled=true;
   let liveEstate=null,livePlots=[],selectedLivePlot=null;
   const livePlotMeshes=[];
+  function snapVerifiedPlotMarkerToTerrain(marker){
+    if(!authoredEnvironment||!marker)return;
+    const terrain=authoredEnvironment.getObjectByName('Site | contoured terrain');
+    if(!terrain)return;
+    const ray=new THREE.Raycaster();ray.set(new THREE.Vector3(marker.position.x,30,marker.position.z),new THREE.Vector3(0,-1,0));
+    const hit=ray.intersectObject(terrain,false)[0];if(hit)marker.position.y=hit.point.y+.24;
+  }
   const plotPickerSpatialFields=['worldX','worldZ','worldRotation','spatialReference','spatialVerified'];
   const formatNaira=kobo=>{const amount=Number(kobo);return Number.isFinite(amount)?new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:2}).format(amount/100):'Price on request';};
   function choose(mesh){
@@ -730,7 +732,7 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
       livePlotMeshes.forEach(mesh=>plotGroup.remove(mesh));livePlotMeshes.length=0;
       livePlots.filter(item=>item.spatialVerified===true&&Number.isFinite(Number(item.worldX))&&Number(item.worldX)>=-500&&Number(item.worldX)<=500&&Number.isFinite(Number(item.worldZ))&&Number(item.worldZ)>=-303.514&&Number(item.worldZ)<=303.514&&typeof item.spatialReference==='string'&&item.spatialReference.trim()).forEach(item=>{
         const marker=new THREE.Mesh(new THREE.CylinderGeometry(1.35,1.35,.42,16),new THREE.MeshStandardMaterial({color:colors.available,roughness:.82,metalness:.08}));
-        marker.position.set(Number(item.worldX),.22,Number(item.worldZ));marker.userData={code:item.plotCode,id:item.id,status:item.status,source:'live',sizeSqm:item.sizeSqm,priceKobo:item.priceKobo,worldX:Number(item.worldX),worldZ:Number(item.worldZ),worldRotation:Number(item.worldRotation)||0,spatialVerified:true,spatialReference:item.spatialReference,markerType:'verified-location-pin'};marker.rotation.y=THREE.MathUtils.degToRad(Number(item.worldRotation)||0);
+        marker.position.set(Number(item.worldX),.22,Number(item.worldZ));marker.userData={code:item.plotCode,id:item.id,status:item.status,source:'live',sizeSqm:item.sizeSqm,priceKobo:item.priceKobo,worldX:Number(item.worldX),worldZ:Number(item.worldZ),worldRotation:Number(item.worldRotation)||0,spatialVerified:true,spatialReference:item.spatialReference,markerType:'verified-location-pin'};marker.rotation.y=THREE.MathUtils.degToRad(Number(item.worldRotation)||0);snapVerifiedPlotMarkerToTerrain(marker);
         marker.castShadow=true;marker.receiveShadow=true;plotGroup.add(marker);livePlotMeshes.push(marker);
       });
       if(detail)detail.textContent=livePlots.length?livePlots.length+' published available plot record(s) loaded; '+livePlotMeshes.length+' have verified spatial positions. Unmapped plots remain in the selector only.':(liveEstate?.name||'This estate')+' has no available plots published at the moment. Concept markers are not allocations.';
