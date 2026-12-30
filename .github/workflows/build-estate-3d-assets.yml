@@ -61,6 +61,20 @@ jobs:
           python3 scripts/validate-estate-glb.py assets/3d/boatswain-estate.glb
           file assets/3d/boatswain-estate.glb
           ls -lh assets/3d/boatswain-estate.glb
+      - name: Set up Node.js for fresh Blender asset browser acceptance
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install Playwright Chromium for fresh Blender asset acceptance
+        run: |
+          npm init -y
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Smoke-test freshly exported 150-acre Blender world in Chromium
+        timeout-minutes: 5
+        env:
+          BOATSWAIN_EXPECT_FULL_AUTHORED_GLTF: 'true'
+        run: node scripts/smoke-test-site.mjs
       - name: Upload generated Blender assets for review
         uses: actions/upload-artifact@v4
         with:
