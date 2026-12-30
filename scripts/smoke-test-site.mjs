@@ -102,11 +102,28 @@ try {
   if (!Number.isFinite(frameStats.fps) || frameStats.fps <= 0) {
     throw new Error('Game World must expose valid measured frame timing: ' + JSON.stringify(frameStats));
   }
+  try {
+    await gamePage.waitForFunction(() => {
+      const world = window.__boatswainAuthoredWorld;
+      return world?.loaded === true || world?.loaded === false;
+    }, null, { timeout: 30000 });
+  } catch (error) {
+    const diagnostics = await gamePage.evaluate(() => ({
+      authoredWorld: window.__boatswainAuthoredWorld || null,
+      worldMetrics: window.__boatswainWorldMetrics || null,
+      mountText: document.querySelector('#estate3dCanvas')?.textContent || '',
+      canvasPresent: !!document.querySelector('#estate3dCanvas canvas')
+    }));
+    throw new Error('Blender GLB did not report a load result. Diagnostics: ' + JSON.stringify(diagnostics) + '. Browser errors: ' + (gameErrors.join(' | ') || 'none captured') + '. ' + error.message);
+  }
+  const authoredWorldState = await gamePage.evaluate(() => window.__boatswainAuthoredWorld);
+  if (authoredWorldState?.loaded !== true) {
+    throw new Error('Blender GLB failed to load: ' + JSON.stringify(authoredWorldState) + '. Browser errors: ' + (gameErrors.join(' | ') || 'none captured'));
+  }
   await gamePage.waitForFunction(() => {
-    const world = window.__boatswainAuthoredWorld;
     const metrics = window.__boatswainWorldMetrics;
-    return world?.loaded === true && metrics?.collisionObstacleCount > 0 && metrics?.districtCount === 13;
-  }, null, { timeout: 30000 });
+    return metrics?.collisionObstacleCount > 0 && metrics?.districtCount === 13;
+  }, null, { timeout: 10000 });
   const worldMetrics = await gamePage.evaluate(() => ({
     world: window.__boatswainAuthoredWorld,
     metrics: window.__boatswainWorldMetrics,
