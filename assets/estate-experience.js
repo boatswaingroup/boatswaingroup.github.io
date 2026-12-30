@@ -683,7 +683,8 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
       if(plotPicker&&item.id)plotPicker.value=item.id;
       const size=item.sizeSqm?item.sizeSqm+' m²':'Size not published';
       const price=item.priceKobo!=null?formatNaira(item.priceKobo):'Price on request';
-      if(detail)detail.textContent=(liveEstate?.name||'Published estate')+' · '+item.code+' · Available · '+size+' · '+price+' · Model placement is illustrative, not a surveyed boundary.';
+      const spatialNote=item.spatialVerified?'Spatially verified ('+item.spatialReference+')':'Spatial coordinates not verified';
+      if(detail)detail.textContent=(liveEstate?.name||'Published estate')+' · '+item.code+' · Available · '+size+' · '+price+' · '+spatialNote+'.';
     }else if(detail){selectedLivePlot=null;if(designHomeButton)designHomeButton.disabled=true;
       detail.textContent=mesh.userData.code+' · Concept-only plot placement. No live plot record is connected to this position; choose a published plot from the inventory selectors.';
     }
@@ -735,7 +736,7 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
       const items=assets.map(asset=>({assetId:asset.id,code:asset.code,name:asset.displayName,category:asset.category,unit:asset.unit,onHandQuantity:Number(asset.balance?.onHandQuantity||0),lastMovementAt:asset.balance?.lastMovementAt||null}));
       window.__boatswainOperationalFarmStock={status:'loaded-read-only',source:'FarmInventoryBalance',updatedAt:new Date().toISOString(),items};
       const stocked=items.filter(item=>Number.isFinite(item.onHandQuantity)&&item.onHandQuantity>0);
-      panel.textContent=stocked.length?'Verified farm ledger · '+stocked.map(item=>item.name+': '+item.onHandQuantity+' '+item.unit).join(' · '):'Verified farm ledger connected · no positive operational stock quantities are currently recorded. All visible animals are illustrative models, not physical stock.';
+      panel.textContent=stocked.length?'Operational farm ledger · recorded on-hand: '+stocked.map(item=>item.name+': '+item.onHandQuantity+' '+item.unit).join(' · ')+'. Physical counts are not independently confirmed by this screen.':'Operational farm ledger connected · no positive on-hand quantities are currently recorded. All visible animals are illustrative models, not physical stock.';
     }catch(error){
       window.__boatswainOperationalFarmStock={status:'unavailable',source:null,items:[],error:error.message};
       panel.textContent='Operational farm ledger unavailable · visible animals are illustrative only; no stock or ownership is inferred.';
