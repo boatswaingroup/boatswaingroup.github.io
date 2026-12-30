@@ -149,10 +149,18 @@ try {
       worldMetrics.metrics.movementBounds.maxX < 499 || worldMetrics.metrics.movementBounds.maxZ < 302) {
     throw new Error('The 3D camera and visitor movement bounds must cover the full 1:1 site: ' + JSON.stringify(worldMetrics.metrics));
   }
-  if (worldMetrics.metrics.collisionObstacleCount < 10 || !worldMetrics.metrics.collisionProbe ||
-      worldMetrics.metrics.canOccupy(worldMetrics.metrics.collisionProbe.x, worldMetrics.metrics.collisionProbe.z) ||
-      worldMetrics.metrics.canOccupy(501, 0) || !worldMetrics.metrics.canOccupy(0, 0)) {
-    throw new Error('Static building/fence collisions and site perimeter movement limits are not working: ' + JSON.stringify(worldMetrics.metrics));
+  const collisionChecks = await gamePage.evaluate(() => {
+    const metrics = window.__boatswainWorldMetrics?.metrics;
+    if (!metrics || typeof metrics.canOccupy !== 'function' || !metrics.collisionProbe) return null;
+    return {
+      collisionProbeBlocked: !metrics.canOccupy(metrics.collisionProbe.x, metrics.collisionProbe.z),
+      outsideSiteBlocked: !metrics.canOccupy(501, 0),
+      siteCenterOpen: metrics.canOccupy(0, 0)
+    };
+  });
+  if (worldMetrics.metrics.collisionObstacleCount < 10 || !collisionChecks ||
+      !collisionChecks.collisionProbeBlocked || !collisionChecks.outsideSiteBlocked || !collisionChecks.siteCenterOpen) {
+    throw new Error('Static building/fence collisions and site perimeter movement limits are not working: ' + JSON.stringify({metrics:worldMetrics.metrics,collisionChecks}));
   }
   if (worldMetrics.operationalStock?.status !== 'unavailable') {
     throw new Error('The no-API smoke environment must not invent operational livestock stock: ' + JSON.stringify(worldMetrics.operationalStock));
