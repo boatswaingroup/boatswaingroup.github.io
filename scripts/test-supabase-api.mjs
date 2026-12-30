@@ -80,8 +80,8 @@ for(const path of ['/api/me','/api/me/reservations','/api/me/payment-plans','/ap
 }
 const farmInteractionWrite=await request('/api/me/farm-world/interactions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({animalReference:'cow-1',animalType:'COW',actionType:'FEED'})});
 assert.equal(farmInteractionWrite.status,401,'Farm world interaction writes must reject unauthenticated access');
-const financeReviewWrite=await request('/api/staff/finance/fundings/test-funding-id/reviews',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({disposition:'MATCHED',reason:'unauthenticated test'})});
-assert.equal(financeReviewWrite.status,401,'Finance review writes must reject unauthenticated access');
+const financeReviewWrite=await requestRetry('/api/staff/finance/fundings/test-funding-id/reviews',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({disposition:'MATCHED',reason:'unauthenticated test'})});
+assert.equal(financeReviewWrite.status,401,'Finance review writes must reject unauthenticated access; received '+financeReviewWrite.status+' '+await financeReviewWrite.clone().text());
 const farmSaleReviewWrite=await requestRetry('/api/staff/farm/sale-requests/test-sale-request/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({decision:'ACCEPT',reason:'unauthenticated test'})});
 assert.equal(farmSaleReviewWrite.status,401,'Farm resale inspection must reject unauthenticated access; received '+farmSaleReviewWrite.status+' '+await farmSaleReviewWrite.clone().text());
 const authSettingsResponse=await fetch(supabaseUrl+'/auth/v1/settings',{headers:{apikey:publishableKey}});
