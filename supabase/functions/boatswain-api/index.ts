@@ -889,7 +889,7 @@ Deno.serve(async (req: Request) => {
       if(error)return fail(error.message??"Unable to create farm care plan",400,origin);
       return response({plan:data,message:"Itemized care schedule saved. Each month has planned costs; record actual service and costs separately."},201,origin);
     }
-    const farmCareCostMatch=path.match(/^\\/api\\/staff\\/farm\\/care-costs\\/([^/]+)\\/record$/);
+    const farmCareCostMatch=path.match(/^\/api\/staff\/farm\/care-costs\/([^/]+)\/record$/);
     if(req.method==="POST"&&farmCareCostMatch){
       const costId=decodeURIComponent(farmCareCostMatch[1]),body=await readJson(req);
       const actualCostKobo=Number(body?.actualCostKobo);
