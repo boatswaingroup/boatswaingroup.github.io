@@ -2,6 +2,8 @@ import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
 
+// Keep source bindings initialized before assertions that inspect them.
+
 const html = await fs.readFile(new URL('../index.html', import.meta.url), 'utf8');
 const pwaManifest = JSON.parse(await fs.readFile(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
 const serviceWorker = await fs.readFile(new URL('../sw.js', import.meta.url), 'utf8');
