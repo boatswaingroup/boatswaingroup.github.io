@@ -433,7 +433,7 @@ def create_150_acre_district_framework():
         obj["district_id"]=district_id
         obj["gross_area_acres"]=acres
         y_cursor=y1
-    if abs(y_cursor-site_depth/2-site_depth) > .01:
+    if abs(y_cursor-site_depth/2) > .01:
         raise RuntimeError("District gross acreage bands do not fill the approved 150-acre envelope")
 
 
