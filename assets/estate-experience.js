@@ -676,7 +676,7 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   function choose(mesh){
     if(selected)selected.material.color.set(selected.userData.source==='live'?colors.available:colors.concept);
     selected=mesh;selected.material.color.set(colors.selected);
-    if(mesh.userData.source==='live'){selectedLivePlot={id:mesh.userData.id,code:mesh.userData.code,sizeSqm:mesh.userData.sizeSqm,priceKobo:mesh.userData.priceKobo};if(designHomeButton)designHomeButton.disabled=false;
+    if(mesh.userData.source==='live'){selectedLivePlot={id:mesh.userData.id,code:mesh.userData.code,sizeSqm:mesh.userData.sizeSqm,priceKobo:mesh.userData.priceKobo,worldX:mesh.userData.worldX,worldZ:mesh.userData.worldZ,spatialVerified:mesh.userData.spatialVerified===true,spatialReference:mesh.userData.spatialReference||null};if(designHomeButton)designHomeButton.disabled=false;
       const item=mesh.userData;
       if(plotPicker&&item.id)plotPicker.value=item.id;
       const size=item.sizeSqm?item.sizeSqm+' m²':'Size not published';
@@ -706,12 +706,11 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
       selected=null;selectedLivePlot=null;if(designHomeButton)designHomeButton.disabled=true;
       plots.forEach((mesh,index)=>{mesh.userData={code:'MODEL-'+String(index+1).padStart(2,'0'),status:'concept',source:'concept'};mesh.material.color.set(colors.concept);});
       // A business record is not a spatial plot. Only a survey-verified worldX/worldZ pair may create a live 3D parcel marker.
-      plotGroup.children.filter?.(()=>false);
       livePlotMeshes.forEach(mesh=>plotGroup.remove(mesh));livePlotMeshes.length=0;
       livePlots.filter(item=>item.spatialVerified===true&&Number.isFinite(Number(item.worldX))&&Number.isFinite(Number(item.worldZ))&&typeof item.spatialReference==='string'&&item.spatialReference.trim()).forEach(item=>{
         const side=Math.max(4,Math.min(80,Math.sqrt(Number(item.sizeSqm)||100)));
         const marker=new THREE.Mesh(new THREE.BoxGeometry(side,.22,side),new THREE.MeshStandardMaterial({color:colors.available,roughness:.82,transparent:true,opacity:.72}));
-        marker.position.set(Number(item.worldX),.12,Number(item.worldZ));marker.userData={code:item.plotCode,id:item.id,status:item.status,source:'live',sizeSqm:item.sizeSqm,priceKobo:item.priceKobo,spatialVerified:true,spatialReference:item.spatialReference};
+        marker.position.set(Number(item.worldX),.12,Number(item.worldZ));marker.userData={code:item.plotCode,id:item.id,status:item.status,source:'live',sizeSqm:item.sizeSqm,priceKobo:item.priceKobo,worldX:Number(item.worldX),worldZ:Number(item.worldZ),worldRotation:Number(item.worldRotation)||0,spatialVerified:true,spatialReference:item.spatialReference};marker.rotation.y=THREE.MathUtils.degToRad(Number(item.worldRotation)||0);
         marker.castShadow=true;marker.receiveShadow=true;plotGroup.add(marker);livePlotMeshes.push(marker);
       });
       if(detail)detail.textContent=livePlots.length?livePlots.length+' published available plot record(s) loaded; '+livePlotMeshes.length+' have verified spatial positions. Unmapped plots remain in the selector only.':(liveEstate?.name||'This estate')+' has no available plots published at the moment. Concept markers are not allocations.';
