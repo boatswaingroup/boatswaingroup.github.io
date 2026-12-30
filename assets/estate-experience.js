@@ -979,7 +979,7 @@ if (mount && new URLSearchParams(window.location.search).get('mode') === 'game')
   let previousFrameTimestamp=null;
   let smoothedFrameTimeMs=1000/60;
   let slowFrameSamples=0,healthyFrameSamples=0,qualityScale=1;
-  const maximumPixelRatio=Math.min(devicePixelRatio,compactDevice?1.25:2);
+  const maximumPixelRatio=Math.min(devicePixelRatio,compactDevice?1.0:2);
   renderer.setAnimationLoop((timestamp)=>{
     if(isCompactPhonePortrait()){previousFrameTimestamp=Number.isFinite(timestamp)?timestamp:performance.now();return;}
     // Drive every moving system from elapsed wall-clock time, not a fixed
