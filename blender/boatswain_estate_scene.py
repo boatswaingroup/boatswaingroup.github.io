@@ -24,6 +24,7 @@ def args_after_double_dash():
     parser.add_argument("--blend-output", default="assets/3d/boatswain-estate.blend")
     parser.add_argument("--glb-output", default="assets/3d/boatswain-estate.glb")
     parser.add_argument("--render-output", default="assets/3d/boatswain-estate-preview.png")
+    parser.add_argument("--skip-render", action="store_true", help="Skip the non-runtime preview render")
     return parser.parse_args(raw)
 
 
@@ -992,9 +993,12 @@ def main():
         export_extras=True,
     )
     print("Boatswain Blender master saved:", blend_path)
-    bpy.context.scene.render.filepath = render_path
-    bpy.ops.render.render(write_still=True)
-    print("Boatswain Blender render saved:", render_path)
+    if not args.skip_render:
+        bpy.context.scene.render.filepath = render_path
+        bpy.ops.render.render(write_still=True)
+        print("Boatswain Blender render saved:", render_path)
+    else:
+        print("Skipping non-runtime preview render for pull-request asset validation.")
     print("Boatswain GLB runtime export saved:", glb_path)
 
 
