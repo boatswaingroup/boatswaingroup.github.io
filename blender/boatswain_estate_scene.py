@@ -921,9 +921,15 @@ def build_scene():
     except TypeError:
         # Ubuntu runners may package Blender 4.0; keep the scene exportable there.
         scene.render.engine = "BLENDER_EEVEE"
-    scene.render.resolution_x = 1920
-    scene.render.resolution_y = 1080
-    scene.render.resolution_percentage = 100
+    # The preview is a review thumbnail; keep CI rendering fast without
+    # reducing the geometry/material fidelity of the exported GLB.
+    scene.render.resolution_x = 1600
+    scene.render.resolution_y = 900
+    scene.render.resolution_percentage = 60
+    try:
+        scene.eevee.taa_render_samples = 16
+    except (AttributeError, TypeError):
+        pass
     scene.render.image_settings.file_format = "PNG"
     scene.render.film_transparent = False
     scene.world.color = (.22, .22, .22)
