@@ -256,14 +256,17 @@ def create_tree(x, y, scale=1.0):
 def create_site_terrain():
     """A gently contoured, subdivided tropical site surface with a natural edge."""
     verts, faces = [], []
-    nx, ny = 48, 38
+    # Conceptual 150-acre rectangular estate: 1,000 m x 607.028 m.
+    # This is a metric planning envelope, not a surveyed cadastral boundary.
+    site_width, site_depth = 1000.0, 607.028
+    nx, ny = 160, 98
     for j in range(ny + 1):
-        y = -29 + 58 * j / ny
+        y = -site_depth/2 + site_depth * j / ny
         for i in range(nx + 1):
-            x = -38 + 76 * i / nx
-            # Low-amplitude, broad undulations; circulation and building pads remain level.
-            z = .035 * math.sin(x * .19) * math.cos(y * .16) + .022 * math.sin((x + y) * .31)
-            z *= min(1.0, max(.15, (38 - abs(x)) / 7), max(.15, (29 - abs(y)) / 6))
+            x = -site_width/2 + site_width * i / nx
+            # Low-relief tropical planning terrain; synthetic until surveyed contours arrive.
+            z = .85 * math.sin(x * .0065) * math.cos(y * .008) + .42 * math.sin((x + y) * .011)
+            z *= min(1.0, max(.2, (site_width/2 - abs(x)) / 35), max(.2, (site_depth/2 - abs(y)) / 28))
             verts.append((x, y, z - .015))
     for j in range(ny):
         for i in range(nx):
@@ -285,7 +288,7 @@ def create_site_terrain():
         polygon.use_smooth = True
     solid = terrain.modifiers.new("Terrain depth", "SOLIDIFY")
     solid.thickness = .22
-    terrain["surface_type"] = "gently contoured tropical estate terrain"
+    terrain["surface_type"] = "conceptual 150-acre metric tropical estate terrain; synthetic relief, not survey"
     return terrain
 
 
@@ -311,31 +314,81 @@ def create_palm(x, y, scale=1.0):
 
 
 def create_site_edge():
-    """Perimeter boundary, entrance piers and a recognizable arrival gate."""
-    for x in range(-36, 37, 4):
-        # Leave the full gate opening unobstructed; front posts resume beyond the piers.
-        if x <= -8 or x >= 8:
-            cylinder("Estate perimeter | masonry post", (x, -27.5, .72), .13, 1.45, concrete, 12)
-        cylinder("Estate perimeter | masonry post", (x, 27.5, .72), .13, 1.45, concrete, 12)
-    for y in range(-24, 25, 4):
-        for x in (-37.5, 37.5):
+    """Metric 150-acre conceptual perimeter, controlled entrance and boundary."""
+    half_w, half_d = 500.0, 303.514
+    for x in range(-496, 497, 16):
+        if abs(x) > 12:
+            cylinder("Estate perimeter | masonry post", (x, -half_d, .72), .13, 1.45, concrete, 12)
+        cylinder("Estate perimeter | masonry post", (x, half_d, .72), .13, 1.45, concrete, 12)
+    for y in range(-296, 297, 16):
+        for x in (-half_w, half_w):
             cylinder("Estate perimeter | masonry post", (x, y, .72), .13, 1.45, concrete, 12)
-    # Keep the main arrival opening clear; the gate itself closes this controlled gap.
-    cube("Estate perimeter | front wall west", (-20.5, -27.5, .48), (34, .22, .9), wall_mat, .04)
-    cube("Estate perimeter | front wall east", (20.5, -27.5, .48), (34, .22, .9), wall_mat, .04)
-    cube("Estate perimeter | rear wall", (0, 27.5, .48), (75, .22, .9), wall_mat, .04)
-    for x in (-37.5, 37.5):
-        cube("Estate perimeter | low rendered wall", (x, 0, .48), (.22, 55, .9), wall_mat, .04)
-    # Main entrance interrupts the front boundary with gate piers and a sliding metal gate.
-    for x in (-3.7, 3.7):
-        cube("Main entrance | stone gate pier", (x, -27.5, 1.55), (.75, .75, 3.1), concrete, .08)
-        cube("Main entrance | pier cap", (x, -27.5, 3.15), (1.0, 1.0, .18), path_mat, .05)
-    for x in (-2.7, -1.8, -0.9, 0, .9, 1.8, 2.7):
-        cylinder("Main entrance | metal gate vertical", (x, -27.5, 1.35), .035, 2.4, timber, 8)
-    cube("Main entrance | gate top rail", (0, -27.5, 2.48), (6.2, .08, .08), timber)
-    cube("Main entrance | gate bottom rail", (0, -27.5, .22), (6.2, .08, .08), timber)
-    cube("Main entrance | estate name sign", (0, -27.5, 3.65), (5.2, .18, .72), timber, .08)
-    cube("Main entrance | sign inset", (0, -27.61, 3.65), (4.85, .035, .48), selected_mat, .025)
+    cube("Estate perimeter | front wall west", (-256, -half_d, .48), (488, .22, .9), wall_mat, .04)
+    cube("Estate perimeter | front wall east", (256, -half_d, .48), (488, .22, .9), wall_mat, .04)
+    cube("Estate perimeter | rear wall", (0, half_d, .48), (1000, .22, .9), wall_mat, .04)
+    for x in (-half_w, half_w):
+        cube("Estate perimeter | low rendered wall", (x, 0, .48), (.22, 607.028, .9), wall_mat, .04)
+    for x in (-7.0, 7.0):
+        cube("Main entrance | stone gate pier", (x, -half_d, 1.55), (.9, 1.1, 3.1), concrete, .08)
+        cube("Main entrance | pier cap", (x, -half_d, 3.15), (1.2, 1.2, .18), path_mat, .05)
+    for x in range(-6, 7, 2):
+        cylinder("Main entrance | metal gate vertical", (x, -half_d, 1.35), .035, 2.4, timber, 8)
+    cube("Main entrance | gate top rail", (0, -half_d, 2.48), (12.0, .08, .08), timber)
+    cube("Main entrance | gate bottom rail", (0, -half_d, .22), (12.0, .08, .08), timber)
+    cube("Main entrance | estate name sign", (0, -half_d, 3.65), (8.0, .18, .72), timber, .08)
+    cube("Main entrance | sign inset", (0, -half_d-.11, 3.65), (7.5, .035, .48), selected_mat, .025)
+
+
+def create_150_acre_district_framework():
+    """Conceptual district road framework and stable district interaction anchors."""
+    asphalt = asphalt_mat
+    laterite = road_mat
+    # Main east-west and north-south collector roads: 12 m carriageway.
+    for x in (-250.0, 0.0, 250.0):
+        cube("Masterplan | 12m collector road subbase", (x, 0, -.11), (12.0, 590.0, .22), concrete, .04)
+        cube("Masterplan | 12m collector road asphalt", (x, 0, .015), (11.0, 588.0, .12), asphalt, .04)
+        for side in (-1, 1):
+            cube("Masterplan | collector road shoulder", (x+side*7.2, 0, .02), (2.0, 588.0, .08), laterite, .03)
+    for y in (-150.0, 0.0, 150.0):
+        cube("Masterplan | 12m cross collector subbase", (0, y, -.11), (988.0, 12.0, .22), concrete, .04)
+        cube("Masterplan | 12m cross collector asphalt", (0, y, .015), (986.0, 11.0, .12), asphalt, .04)
+        for side in (-1, 1):
+            cube("Masterplan | cross collector shoulder", (0,y+side*7.2,.02), (986.0,2.0,.08), laterite,.03)
+
+    districts = [
+        ("crop-plantations","Crop Plantations",62,-365,215),
+        ("residential-estates","Residential Estates",25,0,-225),
+        ("roads-green-corridors","Roads & Green Corridors",18,0,0),
+        ("livestock-aquaculture","Livestock & Aquaculture",10,-255,100),
+        ("feed-mill","Feed Mill",4,-70,210),
+        ("greenhouse-nursery","Greenhouse & Nursery",5,125,210),
+        ("market-abattoir","Market & Abattoir",6,250,-210),
+        ("farm-input-market","Farm Input Market",2,80,-210),
+        ("storage-cold-chain","Storage & Cold Chain",5,-120,-210),
+        ("energy-farm","Energy Farm",3,375,175),
+        ("water-biogas","Water & Biogas",3,375,-30),
+        ("waste-management","Waste Management",2,375,-235),
+        ("community-training","Community & Training",5,120,95),
+    ]
+    for district_id, label, acres, x, y in districts:
+        marker = interaction_marker("District | "+label, "district-"+district_id,
+                                    "district-entry", (x,y,1.0))
+        marker["district_id"] = district_id
+        marker["district_name"] = label
+        marker["proposed_area_acres"] = acres
+        # Survey-independent wayfinding label for the concept model.
+        curve = bpy.data.curves.new("District sign | "+label, "FONT")
+        curve.body = label.upper()+"\\n"+str(acres)+" PROPOSED ACRES"
+        curve.size = 8.0
+        curve.extrude = .025
+        obj = bpy.data.objects.new("District wayfinding | "+district_id, curve)
+        bpy.context.collection.objects.link(obj)
+        obj.location = (x,y,2.2)
+        obj.rotation_euler[0] = math.radians(90)
+        obj["district_id"] = district_id
+        obj["proposed_area_acres"] = acres
+        # Distinct entry plaza marks the district without pretending its final parcel boundary is surveyed.
+        cube("District entry apron | "+district_id,(x,y-12,.10),(18,8,.2),path_mat,.06)
 
 
 def add_building_facade_details(name, x, y, width, depth):
@@ -499,6 +552,7 @@ def build_scene():
 
     # Site base and circulation.
     create_site_terrain()
+    create_150_acre_district_framework()
     create_asphalt_road()
     # Secondary paved streets give the residential blocks proper three-dimensional access.
     for y in (-10.5,10.5):
@@ -659,10 +713,13 @@ def build_scene():
     scene["asset_status"] = "Detailed local estate/farm district concept — not the complete 150-acre masterplan"
     scene["runtime_export"] = "glTF 2.0 binary (.glb)"
     scene["units"] = "metres"
-    scene["current_visual_scene_extent_m"] = "76 x 58"
-    scene["current_visual_scene_area_acres_approx"] = 1.09
+    scene["current_visual_scene_extent_m"] = "1000 x 607.028"
+    scene["conceptual_site_area_acres"] = 150.0
     scene["full_development_reference_area_acres"] = 150
-    scene["full_site_geometry_status"] = "Awaiting verified survey and approved masterplan"
+    scene["site_dimension_assumption"] = "1000 m x 607.028 m rectangular planning envelope; approximately 607028 m2 = 150 acres"
+    scene["full_site_geometry_status"] = "Conceptual human-scale metric masterplan; not cadastral survey or legal plot boundary"
+    scene["district_schedule_status"] = "13 planning districts with proposed acreage allocations; exact surveyed polygons pending"
+    scene["terrain_status"] = "Synthetic low-relief tropical terrain for visualization; not topographic survey"
 
     # Set a useful material-preview viewport for artists opening the .blend.
     for area in bpy.context.screen.areas if bpy.context.screen else []:
