@@ -118,10 +118,13 @@ try:
     wait = WebDriverWait(driver, 30)
     wait.until(lambda d: d.find_element(By.ID, "gameOrientationGate").is_displayed())
     assert "Turn your phone sideways" in driver.find_element(By.ID, "gameOrientationTitle").text, "Portrait users must receive a clear landscape instruction"
-    driver.set_window_size(768, 1024)
-    wait.until(lambda d: d.execute_script("return document.body.classList.contains('game-ready')"))
+    tablet_state = driver.execute_script("return window.__boatswainGameOrientationUpdate({width:768,height:1024,pointerCoarse:true})")
+    assert tablet_state["isPhone"] is False and tablet_state["required"] is False, "Portrait tablet must not be classified as a phone"
     assert not driver.find_element(By.ID, "gameOrientationGate").is_displayed(), "Portrait tablet must not be forced into landscape"
+    phone_state = driver.execute_script("return window.__boatswainGameOrientationUpdate({width:390,height:844,pointerCoarse:true})")
+    assert phone_state["required"] is True, "Portrait phone must retain the landscape gate"
     driver.set_window_size(1024, 768)
+    driver.execute_script("window.__boatswainGameOrientationUpdate({width:1024,height:768,pointerCoarse:true})")
     wait.until(lambda d: d.execute_script("return document.body.classList.contains('game-ready')"))
     wait.until(lambda d: d.find_element(By.ID, "estate3dCanvas").is_displayed() and d.find_element(By.CSS_SELECTOR, "#estate3dCanvas canvas").is_displayed())
     assert driver.find_element(By.ID, "estate3dCanvas").is_displayed(), "Game World must reveal the 3D scene in landscape"
