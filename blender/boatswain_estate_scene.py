@@ -632,7 +632,10 @@ def create_district_internal_layouts():
             cube("Internal access | %s | asphalt %d"%(district_id,road_index+1),(0,road_y,.015),(986.0,5.8,.12),asphalt_mat,.025)
             for side in (-1,1):
                 cube("Internal access | %s | shoulder %d"%(district_id,road_index+1),(0,road_y+side*3.7,.015),(986.0,1.2,.06),road_mat,.02)
-        if depth>=80:
+        if district_id=="livestock-aquaculture":
+            # Keep paddocks clear of the existing east-west collector at Z≈150 m.
+            feature_y=(y0+depth*.20,y0+depth*.32)
+        elif depth>=80:
             feature_y=(y0+depth*.18,y0+depth*.82)
         elif depth>=32:
             feature_y=(y0+depth*.25,y0+depth*.75)
