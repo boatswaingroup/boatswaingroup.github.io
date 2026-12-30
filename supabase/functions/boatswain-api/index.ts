@@ -191,7 +191,7 @@ Deno.serve(async (req: Request) => {
       if (estateError) throw estateError;
       if (!estate) return fail("Estate not found", 404, origin);
       const { data: plots, error } = await db.from("Plot")
-        .select('id,"plotCode","sizeSqm","priceKobo",status,"worldX","worldZ","worldRotation","spatialReference","spatialVerified","spatialVerifiedAt","spatialVerifiedBy"')
+        .select('id,"plotCode","sizeSqm","priceKobo",status,"worldX","worldZ","worldRotation","spatialReference","spatialVerified","spatialVerifiedAt"')
         .eq("estateId", estate.id).eq("status", "AVAILABLE").order("plotCode");
       if (error) throw error;
       return response({ estate, plots: plots ?? [] }, 200, origin);
@@ -836,7 +836,7 @@ Deno.serve(async (req: Request) => {
         spatialVerified,spatialVerifiedAt:spatialVerified?new Date().toISOString():null,
         spatialVerifiedBy:spatialVerified?customer!.id:null
       }).eq("id",plotId).eq("estateId",estateId)
-        .select('id,"plotCode","sizeSqm","priceKobo",status,"worldX","worldZ","worldRotation","spatialReference","spatialVerified","spatialVerifiedAt","spatialVerifiedBy"')
+        .select('id,"plotCode","sizeSqm","priceKobo",status,"worldX","worldZ","worldRotation","spatialReference","spatialVerified","spatialVerifiedAt"')
         .maybeSingle();
       if(error)throw error;
       if(!plot)return fail("Plot was not found in the selected estate",404,origin);
